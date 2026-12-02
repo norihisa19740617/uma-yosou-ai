@@ -46,6 +46,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><div><label>馬番</label><input id="horseNo" type="number" min="1" placeholder="例：5"></div><div><label>馬名</label><input id="horseName" placeholder="例：サンプルホース"></div></div>
 <div class="row"><div><label>騎手</label><input id="jockey" placeholder="騎手名"></div><div><label>JRA公式レーティング</label><input id="rating" type="number" min="0" max="150" placeholder="未確認なら空欄"></div></div>
 <div class="info">JRA公式レーティングの数値と、UMA独自の100点評価は別々に保存します。レーティングからの換算点（0〜15点）は試作版の仮ルールです。公式の採点方法ではありません。</div>
+<label>クラス実績（能力・過去成績の補正）</label>
+<select id="classRecord"><option value="">先にレース区分を選択</option></select>
+<div class="info" id="recordHelp">レース区分を選ぶと、該当する実績項目が表示されます。</div>
 <h3 style="font-size:14px;margin:14px 0 4px">UMA独自評価（85点分）</h3>
 <div class="row"><div><label>能力・過去成績（0〜15）</label><input id="ability" type="number" min="0" max="15" value="8"></div><div><label>コース・距離適性（0〜10）</label><input id="course" type="number" min="0" max="10" value="5"></div></div>
 <div class="row"><div><label>近走・調教（0〜10）</label><input id="form" type="number" min="0" max="10" value="5"></div><div><label>展開・脚質（0〜10）</label><input id="pace" type="number" min="0" max="10" value="5"></div></div>
@@ -65,7 +68,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
 </section>
-<footer>UMA予想AI 試作版 v0.3 · 入力データはこの端末内に保存されます</footer>
+<footer>UMA予想AI 試作版 v0.4 · 入力データはこの端末内に保存されます</footer>
 </main>
 <script src="app.js"></script>
 </body></html>
