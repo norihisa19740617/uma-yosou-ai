@@ -42,7 +42,25 @@ function updateRecordOptions(selected=''){
 }
 function classAdjustment(h){return adjustments[h.classRecord]||0;}
 function rawAbility(h){return Math.max(0,Math.min(15,(Number(h.ability)||0)+classAdjustment(h)));}
-function rawScore(h){return rawAbility(h)+['course','form','pace','condition','jockeyScore','draw','bias'].reduce((s,k)=>s+Math.max(0,Number(h[k])||0),0);}
+function currentScenario(){
+ const known=horses.filter(h=>h.runningStyle&&h.runningStyle!=='unknown');
+ const escapes=known.filter(h=>h.runningStyle==='escape').length;
+ const fronts=known.filter(h=>h.runningStyle==='front').length;
+ const frontCount=escapes+fronts;
+ if(escapes>=3||(escapes>=2&&frontCount>=5))return 'high';
+ if(escapes===0&&frontCount<=2)return 'slow';
+ return 'average';
+}
+function paceAdjustment(h){
+ if(!h.runningStyle||h.runningStyle==='unknown')return 0;
+ return paceImpact(h.runningStyle,currentScenario())*0.5;
+}
+function effectivePace(h){
+ return Math.max(0,Math.min(10,(Number(h.pace)||0)+paceAdjustment(h)));
+}
+function rawScore(h){
+ return rawAbility(h)+['course','form','condition','jockeyScore','draw','bias'].reduce((s,k)=>s+Math.max(0,Number(h[k])||0),0)+effectivePace(h);
+}
 function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 function score(h){const raw=rawScore(h),rp=ratingPoints(h);return rp===null?raw/85*100:raw+rp;}
 function styleLabel(h){return ({escape:'逃げ',front:'先行',stalker:'差し',closer:'追込',自在:'自在',unknown:'未確認'})[h.runningStyle||'unknown']||'未確認';}
@@ -55,10 +73,10 @@ function render(){
  if(!horses.length){$('horseList').innerHTML='<p class="muted">まだ馬が登録されていません。</p>';$('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>';return;}
  const sorted=[...horses].sort((a,b)=>score(b)-score(a));
  $('horseList').innerHTML=sorted.map((h,i)=>{
-  const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h);
+  const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h);
   const ratingText=rp===null?'未確認':`${esc(h.rating)}（換算 ${rp.toFixed(1)}点/15）`;
   const totalText=rp===null?`${score(h).toFixed(1)}点（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
@@ -112,10 +130,11 @@ $('runSimulation').onclick=()=>{
  if(!known.length){$('paceResult').innerHTML='脚質が未入力です。②出馬表の登録で各馬の脚質を選んでください。';return;}
  const count=k=>known.filter(h=>h.runningStyle===k).length;
  const escapes=count('escape'),fronts=count('front'),frontCount=escapes+fronts;
- let likely='average',reason='';
- if(escapes>=3||(escapes>=2&&frontCount>=5)){likely='high';reason='逃げ馬が複数おり、先行争いも激しくなる可能性があります。';}
- else if(escapes===0&&frontCount<=2){likely='slow';reason='逃げ馬が見当たらず、前に行く馬も少ないため落ち着く可能性があります。';}
- else {likely='average';reason='逃げ・先行の構成から、極端なペースにはなりにくい想定です。';}
+ const likely=currentScenario();
+ let reason='';
+ if(likely==='high')reason='逃げ馬が複数おり、先行争いも激しくなる可能性があります。';
+ else if(likely==='slow')reason='逃げ馬が見当たらず、前に行く馬も少ないため落ち着く可能性があります。';
+ else reason='逃げ・先行の構成から、極端なペースにはなりにくい想定です。';
  const names={slow:'スローペース',average:'平均ペース',high:'ハイペース'};
  const scenarios=['slow','average','high'];
  let out='<div class="info"><b>想定ペース：'+names[likely]+'</b><br>逃げ '+escapes+'頭／先行 '+fronts+'頭／脚質入力済み '+known.length+'頭<br>'+reason+'</div>';
@@ -124,7 +143,7 @@ $('runSimulation').onclick=()=>{
   const isLikely=sc===likely?'（今回の中心想定）':'';
   return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(paceImpact(h.runningStyle,sc))+'</div>').join('')+'</div>';
  }).join('');
- out+='<p class="muted" style="margin-top:10px">※脚質入力に基づく簡易シミュレーションです。枠順・騎手の出方・馬場・当日の気配は未反映です。展開評価は既存の100点評価に自動加算せず、別表示します。</p>';
+ out+='<p class="muted" style="margin-top:10px">※脚質入力に基づく簡易シミュレーションです。枠順・騎手の出方・馬場・当日の気配は未反映です。展開評価は既存の「展開・脚質」10点枠内だけに±最大1.0点で反映し、別項目として二重加算しません。</p>';
  $('paceResult').innerHTML=out;
 };
 
