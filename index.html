@@ -45,6 +45,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="notice" style="margin-top:10px">この試作版では画像を表示して確認できます。画像からの自動OCR読み取りは未実装です。馬名・番号は手入力してください。</div>
 <div class="row"><div><label>馬番</label><input id="horseNo" type="number" min="1" placeholder="例：5"></div><div><label>馬名</label><input id="horseName" placeholder="例：サンプルホース"></div></div>
 <div class="row"><div><label>騎手</label><input id="jockey" placeholder="騎手名"></div><div><label>JRA公式レーティング</label><input id="rating" type="number" min="0" max="150" placeholder="未確認なら空欄"></div></div>
+<label>脚質</label><select id="runningStyle"><option value="unknown">未確認</option><option value="escape">逃げ</option><option value="front">先行</option><option value="stalker">差し</option><option value="closer">追込</option><option value="自在">自在</option></select>
 <div class="info">JRA公式レーティングの数値と、UMA独自の100点評価は別々に保存します。レーティングからの換算点（0〜15点）は試作版の仮ルールです。公式の採点方法ではありません。</div>
 <label>クラス実績（能力・過去成績の補正）</label>
 <select id="classRecord"><option value="">先にレース区分を選択</option></select>
@@ -63,12 +64,18 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="actions"><button class="btn secondary" id="clearAll">登録馬を全削除</button></div>
 </section>
 <section class="card">
-<h2>④ 三連複の買い目</h2>
+<h2>④ 展開シミュレーション</h2>
+<p class="sub">各馬の脚質からスロー・平均・ハイの3パターンを比較します。</p>
+<div class="actions"><button class="btn" id="runSimulation">展開をシミュレーション</button></div>
+<div id="paceResult" style="margin-top:10px">各馬の脚質を登録してから実行してください。</div>
+</section>
+<section class="card">
+<h2>⑤ 三連複の買い目</h2>
 <div class="row"><div><label>1点あたりの金額（円）</label><input id="unit" type="number" value="100" min="100" step="100"></div><div><label>軸馬</label><select id="keyHorse"><option value="">自動選択（最高評価）</option></select></div></div>
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
 </section>
-<footer>UMA予想AI 試作版 v0.4 · 入力データはこの端末内に保存されます</footer>
+<footer>UMA予想AI 試作版 v0.5 · 入力データはこの端末内に保存されます</footer>
 </main>
 <script src="app.js"></script>
 </body></html>
