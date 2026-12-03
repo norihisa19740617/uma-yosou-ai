@@ -45,6 +45,7 @@ function rawAbility(h){return Math.max(0,Math.min(15,(Number(h.ability)||0)+clas
 function rawScore(h){return rawAbility(h)+['course','form','pace','condition','jockeyScore','draw','bias'].reduce((s,k)=>s+Math.max(0,Number(h[k])||0),0);}
 function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 function score(h){const raw=rawScore(h),rp=ratingPoints(h);return rp===null?raw/85*100:raw+rp;}
+function styleLabel(h){return ({escape:'逃げ',front:'先行',stalker:'差し',closer:'追込',自在:'自在',unknown:'未確認'})[h.runningStyle||'unknown']||'未確認';}
 function markFor(i){return ['◎','○','▲','☆','△'][i]||'・';}
 function persist(){localStorage.setItem('uma_horses',JSON.stringify(horses));render();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -57,12 +58,13 @@ function render(){
   const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h);
   const ratingText=rp===null?'未確認':`${esc(h.rating)}（換算 ${rp.toFixed(1)}点/15）`;
   const totalText=rp===null?`${score(h).toFixed(1)}点（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
 function clearForm(){
  ['horseNo','horseName','jockey','rating'].forEach(id=>$(id).value='');
+ $('runningStyle').value='unknown';
  $('classRecord').value='';
  const vals=[8,5,5,5,5,2,5,7];fields.forEach((k,i)=>$(k).value=vals[i]);
  $('addHorse').textContent='馬を登録する';$('addHorse').dataset.edit='';
@@ -71,14 +73,14 @@ $('raceType').onchange=()=>{updateClassOptions();};
 $('addHorse').onclick=()=>{
  const no=$('horseNo').value,name=$('horseName').value.trim();
  if(!no||!name){alert('馬番と馬名を入力してください。');return;}
- const h={id:$('addHorse').dataset.edit||String(Date.now()),no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value};
+ const h={id:$('addHorse').dataset.edit||String(Date.now()),no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value};
  fields.forEach(k=>h[k]=Number($(k).value)||0);
  const ix=horses.findIndex(x=>x.id===h.id);if(ix>=0)horses[ix]=h;else horses.push(h);
  persist();clearForm();
 };
 window.editHorse=id=>{
  const h=horses.find(x=>x.id===id);if(!h)return;
- $('horseNo').value=h.no;$('horseName').value=h.name;$('jockey').value=h.jockey;$('rating').value=h.rating||'';
+ $('horseNo').value=h.no;$('horseName').value=h.name;$('jockey').value=h.jockey;$('rating').value=h.rating||'';$('runningStyle').value=h.runningStyle||'unknown';
  fields.forEach(k=>$(k).value=h[k]??0);
  $('classRecord').value=h.classRecord||'';
  $('addHorse').dataset.edit=id;$('addHorse').textContent='変更を保存';
@@ -98,6 +100,34 @@ $('imageInput').onchange=e=>{
  const url=URL.createObjectURL(f);
  $('imagePreview').innerHTML=`<img src="${url}" alt="出馬表プレビュー" style="max-width:100%;max-height:260px;border-radius:9px"><div class="muted">${esc(f.name)}（画像プレビュー）</div>`;
 };
+
+function paceImpact(style,scenario){
+ const map={slow:{escape:2,front:2,stalker:-1,closer:-2,自在:0},average:{escape:0,front:1,stalker:1,closer:0,自在:1},high:{escape:-2,front:-1,stalker:2,closer:2,自在:0}};
+ return (map[scenario]||{})[style]??0;
+}
+function impactText(n){return n>=2?'有利':n===1?'やや有利':n===0?'中立':n===-1?'やや不利':'不利';}
+$('runSimulation').onclick=()=>{
+ if(!horses.length){$('paceResult').innerHTML='先に馬を登録してください。';return;}
+ const known=horses.filter(h=>h.runningStyle&&h.runningStyle!=='unknown');
+ if(!known.length){$('paceResult').innerHTML='脚質が未入力です。②出馬表の登録で各馬の脚質を選んでください。';return;}
+ const count=k=>known.filter(h=>h.runningStyle===k).length;
+ const escapes=count('escape'),fronts=count('front'),frontCount=escapes+fronts;
+ let likely='average',reason='';
+ if(escapes>=3||(escapes>=2&&frontCount>=5)){likely='high';reason='逃げ馬が複数おり、先行争いも激しくなる可能性があります。';}
+ else if(escapes===0&&frontCount<=2){likely='slow';reason='逃げ馬が見当たらず、前に行く馬も少ないため落ち着く可能性があります。';}
+ else {likely='average';reason='逃げ・先行の構成から、極端なペースにはなりにくい想定です。';}
+ const names={slow:'スローペース',average:'平均ペース',high:'ハイペース'};
+ const scenarios=['slow','average','high'];
+ let out='<div class="info"><b>想定ペース：'+names[likely]+'</b><br>逃げ '+escapes+'頭／先行 '+fronts+'頭／脚質入力済み '+known.length+'頭<br>'+reason+'</div>';
+ out+=scenarios.map(sc=>{
+  const sorted=[...known].sort((a,b)=>paceImpact(b.runningStyle,sc)-paceImpact(a.runningStyle,sc));
+  const isLikely=sc===likely?'（今回の中心想定）':'';
+  return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(paceImpact(h.runningStyle,sc))+'</div>').join('')+'</div>';
+ }).join('');
+ out+='<p class="muted" style="margin-top:10px">※脚質入力に基づく簡易シミュレーションです。枠順・騎手の出方・馬場・当日の気配は未反映です。展開評価は既存の100点評価に自動加算せず、別表示します。</p>';
+ $('paceResult').innerHTML=out;
+};
+
 function combos(arr){const out=[];for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++)out.push([arr[i],arr[j]]);return out;}
 $('makeTicket').onclick=()=>{
  if(horses.length<3){$('ticket').textContent='買い目作成には3頭以上の登録が必要です。';return;}
