@@ -116,14 +116,14 @@ $('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').va
 $('importEntries').onclick=()=>{
  const source=$('entryText').value.trim();
  if(!source){alert('出馬表からコピーした「馬番・馬名・騎手」の3列を貼り付けてください。');return;}
- const rows=source.split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean);
+ const rows=source.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
  const parsed=[];
  for(const line of rows){
-  const cols=line.split(/\\t|,/).map(x=>x.trim()).filter(Boolean);
+  const cols=line.split(/\t|,/).map(x=>x.trim()).filter(Boolean);
   if(cols.length<2)continue;
   const no=cols[0].replace(/番$/,'').trim();
   const name=cols[1].trim();
-  if(!/^\\d{1,2}$/.test(no)||!name||/^(馬番|枠番|番号)$/.test(no)||/^(馬名|競走馬名)$/.test(name))continue;
+  if(!/^\d{1,2}$/.test(no)||!name||/^(馬番|枠番|番号)$/.test(no)||/^(馬名|競走馬名)$/.test(name))continue;
   const jockey=cols[2]||'';
   parsed.push({no,name,jockey});
  }
