@@ -113,6 +113,34 @@ $('saveRace').onclick=()=>{
 };
 const race=JSON.parse(localStorage.getItem('uma_race')||'{}');
 $('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';updateClassOptions(race.raceClass||'');
+$('importEntries').onclick=()=>{
+ const source=$('entryText').value.trim();
+ if(!source){alert('出馬表からコピーした「馬番・馬名・騎手」の3列を貼り付けてください。');return;}
+ const rows=source.split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean);
+ const parsed=[];
+ for(const line of rows){
+  const cols=line.split(/\\t|,/).map(x=>x.trim()).filter(Boolean);
+  if(cols.length<2)continue;
+  const no=cols[0].replace(/番$/,'').trim();
+  const name=cols[1].trim();
+  if(!/^\\d{1,2}$/.test(no)||!name||/^(馬番|枠番|番号)$/.test(no)||/^(馬名|競走馬名)$/.test(name))continue;
+  const jockey=cols[2]||'';
+  parsed.push({no,name,jockey});
+ }
+ if(!parsed.length){alert('取り込める行がありません。1行ずつ「馬番\t馬名\t騎手」の順で貼り付けてください。');return;}
+ let added=0,updated=0;
+ for(const item of parsed){
+  const old=horses.find(x=>String(x.no)===item.no&&x.name===item.name);
+  if(old){old.jockey=item.jockey||old.jockey;updated++;}
+  else{
+   horses.push({id:String(Date.now())+'-'+item.no+'-'+added,no:item.no,name:item.name,jockey:item.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+   added++;
+  }
+ }
+ persist();
+ $('importResult').textContent=parsed.length+'頭を確認：新規 '+added+'頭、既存更新 '+updated+'頭。脚質・レーティング・評価点は未確認のままです。';
+ $('entryText').value='';
+}; 
 $('imageInput').onchange=e=>{
  const f=e.target.files[0];if(!f)return;
  const url=URL.createObjectURL(f);
