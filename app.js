@@ -187,3 +187,55 @@ $('makeTicket').onclick=()=>{
 };
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 render();
+// 出馬表画像のOCR読み取り機能
+const umaOcrButton = document.createElement('button');
+umaOcrButton.type = 'button';
+umaOcrButton.textContent = '画像から文字を読み取る';
+umaOcrButton.style.cssText = 'display:block;margin:12px 0;padding:12px;background:#287a45;color:white;border:0;border-radius:8px;font-size:16px;';
+$('imageInput').insertAdjacentElement('afterend', umaOcrButton);
+
+const umaOcrStatus = document.createElement('p');
+umaOcrStatus.style.cssText = 'margin:8px 0;color:var(--text);';
+umaOcrButton.insertAdjacentElement('afterend', umaOcrStatus);
+
+umaOcrButton.onclick = async () => {
+  const file = $('imageInput').files[0];
+
+  if (!file) {
+    alert('先に出馬表画像を選択してください。');
+    return;
+  }
+
+  try {
+    umaOcrButton.disabled = true;
+    umaOcrStatus.textContent = '文字を読み取っています...';
+
+    if (!window.Tesseract) {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      document.head.appendChild(script);
+
+      await new Promise((resolve, reject) => {
+        script.onload = resolve;
+        script.onerror = reject;
+      });
+    }
+
+    const worker = await window.Tesseract.createWorker('jpn+eng');
+
+    try {
+      const result = await worker.recognize(file);
+      $('entryText').value = result.data.text;
+      umaOcrStatus.textContent =
+        '読み取り完了！内容を確認して一括登録してください。';
+    } finally {
+      await worker.terminate();
+    }
+
+  } catch (error) {
+    umaOcrStatus.textContent =
+      '読み取りに失敗しました。通信環境を確認してください。';
+  } finally {
+    umaOcrButton.disabled = false;
+  }
+};
