@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id);
+るconst $=id=>document.getElementById(id);
 let horses=JSON.parse(localStorage.getItem('uma_horses')||'[]');
 const fields=['ability','course','form','pace','condition','jockeyScore','draw','bias'];
 const classOptions={
@@ -225,6 +225,16 @@ umaOcrButton.onclick = async () => {
 
     try {
       const bitmap = await createImageBitmap(file);
+const canvas = document.createElement('canvas');
+const cropY = Math.round(bitmap.height * 0.12);
+const cropHeight = Math.round(bitmap.height * 0.80);
+const scale = Math.max(2, Math.min(3, 2400 / bitmap.width));
+canvas.width = Math.round(bitmap.width * scale);
+canvas.height = Math.round(cropHeight * scale);
+const ctx = canvas.getContext('2d');
+ctx.drawImage(bitmap, 0, cropY, bitmap.width, cropHeight, 0, 0, canvas.width, canvas.height);
+const result = await worker.recognize(canvas);
+bitmap.close();
 const canvas = document.createElement('canvas');
 const scale = Math.max(2, Math.min(3, 2400 / bitmap.width));
 canvas.width = Math.round(bitmap.width * scale);
