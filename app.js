@@ -1,4 +1,4 @@
-るconst $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);
 let horses=JSON.parse(localStorage.getItem('uma_horses')||'[]');
 const fields=['ability','course','form','pace','condition','jockeyScore','draw','bias'];
 const classOptions={
