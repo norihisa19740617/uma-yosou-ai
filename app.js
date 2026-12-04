@@ -224,7 +224,15 @@ umaOcrButton.onclick = async () => {
     const worker = await window.Tesseract.createWorker('jpn+eng');
 
     try {
-      const result = await worker.recognize(file);
+      const bitmap = await createImageBitmap(file);
+const canvas = document.createElement('canvas');
+const scale = Math.max(2, Math.min(3, 2400 / bitmap.width));
+canvas.width = Math.round(bitmap.width * scale);
+canvas.height = Math.round(bitmap.height * scale);
+const ctx = canvas.getContext('2d');
+ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+const result = await worker.recognize(canvas);
+bitmap.close();
       $('entryText').value = result.data.text;
       umaOcrStatus.textContent =
         '読み取り完了！内容を確認して一括登録してください。';
