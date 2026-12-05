@@ -275,13 +275,22 @@ umaOcrButton.onclick = async () => {
           ? '画像の横幅が' + bitmap.width + 'pxと小さめです。可能なら元の大きな出馬表画像を使うと精度が上がります。 '
           : '';
         umaOcrStatus.textContent = qualityNote + '画像全体を高画質化して読み取っています...';
-        result = await worker.recognize(canvas);
+        result = await worker.recognize(canvas, {}, { text: true, tsv: true });
       } finally {
         bitmap.close();
       }
-      $('entryText').value = result.data.text;
+      $('entryText').value = result.data.text || '';
+      // TSVの座標・信頼度を使い、読み取り品質の目安を表示する
+      const tsv = result.data.tsv || '';
+      const tsvRows = tsv.split(/\r?\n/).slice(1).filter(Boolean);
+      const wordRows = tsvRows.map(row => row.split('\t')).filter(cols => cols.length >= 12 && (cols[11] || '').trim());
+      const lowConfidence = wordRows.filter(cols => Number(cols[10]) >= 0 && Number(cols[10]) < 65).length;
+      const lineKeys = new Set(wordRows.map(cols => [cols[2], cols[3], cols[4], cols[5]].join('-')));
+      const qualitySummary = wordRows.length
+        ? '認識文字 '+wordRows.length+'個／文字行 '+lineKeys.size+'行／低確信度 '+lowConfidence+'個。'
+        : '文字の位置・確信度情報を取得できませんでした。';
       umaOcrStatus.textContent =
-        '読み取り完了！上下を含む画像全体を読み取りました。馬番・馬名・騎手と頭数を確認してから一括登録してください。';
+        '読み取り完了。'+qualitySummary+' これは読み取り品質の目安です。馬番・馬名・騎手と頭数を画像と照合し、未確認のまま登録しないでください。';
     } finally {
       await worker.terminate();
     }
