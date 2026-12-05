@@ -141,10 +141,15 @@ $('importEntries').onclick=()=>{
  $('importResult').textContent=parsed.length+'頭を確認：新規 '+added+'頭、既存更新 '+updated+'頭。脚質・レーティング・評価点は未確認のままです。';
  $('entryText').value='';
 }; 
+let umaPreviewUrl = null;
 $('imageInput').onchange=e=>{
- const f=e.target.files[0];if(!f)return;
- const url=URL.createObjectURL(f);
- $('imagePreview').innerHTML=`<img src="${url}" alt="出馬表プレビュー" style="display:block;width:100%;max-height:420px;object-fit:contain;border-radius:9px"><div class="muted">${esc(f.name)}（画像プレビュー）</div>`;
+ const f=e.target.files[0];
+ if(umaPreviewUrl){URL.revokeObjectURL(umaPreviewUrl);umaPreviewUrl=null;}
+ if(!f){$('imagePreview').textContent='画像が選択されていません。';return;}
+ if(!f.type.startsWith('image/')){$('imagePreview').textContent='画像ファイルを選択してください。';e.target.value='';return;}
+ if(f.size>15*1024*1024){$('imagePreview').textContent='画像サイズは15MB以下にしてください。';e.target.value='';return;}
+ umaPreviewUrl=URL.createObjectURL(f);
+ $('imagePreview').innerHTML=`<img src="${umaPreviewUrl}" alt="出馬表プレビュー" style="display:block;width:100%;max-height:520px;object-fit:contain;border-radius:9px"><div class="muted">${esc(f.name)}（${(f.size/1024/1024).toFixed(1)}MB・画像プレビュー）</div>`;
 };
 
 function paceImpact(style,scenario){
