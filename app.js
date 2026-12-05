@@ -284,13 +284,25 @@ umaOcrButton.onclick = async () => {
       const tsv = result.data.tsv || '';
       const tsvRows = tsv.split(/\r?\n/).slice(1).filter(Boolean);
       const wordRows = tsvRows.map(row => row.split('\t')).filter(cols => cols.length >= 12 && (cols[11] || '').trim());
-      const lowConfidence = wordRows.filter(cols => Number(cols[10]) >= 0 && Number(cols[10]) < 65).length;
-      const lineKeys = new Set(wordRows.map(cols => [cols[2], cols[3], cols[4], cols[5]].join('-')));
+      const lowRows = wordRows.filter(cols => Number(cols[10]) >= 0 && Number(cols[10]) < 65);
+      const lineKeys = new Set(wordRows.map(cols => [cols[1], cols[2], cols[3], cols[4]].join('-')));
       const qualitySummary = wordRows.length
-        ? '認識文字 '+wordRows.length+'個／文字行 '+lineKeys.size+'行／低確信度 '+lowConfidence+'個。'
+        ? '認識文字 '+wordRows.length+'個／文字行 '+lineKeys.size+'行／低確信度 '+lowRows.length+'個。'
         : '文字の位置・確信度情報を取得できませんでした。';
-      umaOcrStatus.textContent =
-        '読み取り完了。'+qualitySummary+' これは読み取り品質の目安です。馬番・馬名・騎手と頭数を画像と照合し、未確認のまま登録しないでください。';
+      let review = document.getElementById('umaOcrReview');
+      if (!review) {
+        review = document.createElement('div');
+        review.id = 'umaOcrReview';
+        review.className = 'notice';
+        umaOcrStatus.insertAdjacentElement('afterend', review);
+      }
+      const uncertainWords = lowRows.slice(0, 12).map(cols => esc(cols[11])).filter(Boolean);
+      review.textContent = lowRows.length
+        ? '読み取り注意（確信度65未満・最大12件）：'+uncertainWords.join('／')
+        : (wordRows.length ? '低確信度の文字は検出されませんでした。ただし、馬名・馬番の正確さを保証するものではありません。' : '確信度情報がないため、画像と読み取り結果を目視で照合してください。');
+      umaOcrStatus.textContent = result.data.text
+        ? '読み取り完了。'+qualitySummary+' 馬番・馬名・騎手と頭数を画像と照合してください。'
+        : '文字を検出できませんでした。明るく鮮明な出馬表画像を選び直してください。';
     } finally {
       await worker.terminate();
     }
