@@ -225,19 +225,25 @@ umaOcrButton.onclick = async () => {
 
     try {
       const bitmap = await createImageBitmap(file);
-const canvas = document.createElement('canvas');
-const cropY = Math.round(bitmap.height * 0.12);
-const cropHeight = Math.round(bitmap.height * 0.80);
-const scale = Math.max(2, Math.min(3, 2400 / bitmap.width));
-canvas.width = Math.round(bitmap.width * scale);
-canvas.height = Math.round(cropHeight * scale);
-const ctx = canvas.getContext('2d');
-ctx.drawImage(bitmap, 0, cropY, bitmap.width, cropHeight, 0, 0, canvas.width, canvas.height);
-const result = await worker.recognize(canvas);
-bitmap.close();
+      let result;
+      try {
+        const canvas = document.createElement('canvas');
+        // 上下を切り取らず、出馬表画像の全体を読み取る
+        const maxSide = Math.max(bitmap.width, bitmap.height);
+        const scale = Math.max(1, Math.min(3, 2800 / maxSide));
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('画像処理を開始できませんでした');
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        umaOcrStatus.textContent = '画像全体を読み取っています...';
+        result = await worker.recognize(canvas);
+      } finally {
+        bitmap.close();
+      }
       $('entryText').value = result.data.text;
       umaOcrStatus.textContent =
-        '読み取り完了！内容を確認して一括登録してください。';
+        '読み取り完了！上下を含む画像全体を読み取りました。馬番・馬名・騎手と頭数を確認してから一括登録してください。';
     } finally {
       await worker.terminate();
     }
