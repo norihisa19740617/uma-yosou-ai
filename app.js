@@ -558,7 +558,10 @@ umaOcrButton.onclick = async () => {
         candidatePanel.appendChild(panelTitle);
         const panelNote = document.createElement('p');
         panelNote.className = 'muted';
-        panelNote.textContent = '馬番はOCR候補を仮入力しています。馬名・騎手は画像と照合して入力してください。全項目を確認するまで登録されません。';
+        const autoNameCount = uniqueCandidateRows.filter(item => (item.name || '').trim()).length;
+        const autoJockeyCount = uniqueCandidateRows.filter(item => (item.jockey || '').trim()).length;
+        panelNote.textContent = '馬番候補 ' + uniqueCandidateRows.length + '件。馬名は ' + autoNameCount +
+          '件、騎手は ' + autoJockeyCount + '件を画像の位置情報から仮抽出しました。空欄や誤認があり得るため、必ず画像と照合して修正してください。確認前の自動登録は行いません。';
         candidatePanel.appendChild(panelNote);
         const countLabel = document.createElement('label');
         countLabel.textContent = 'このレースの出走頭数（分かる場合に選択）';
@@ -571,6 +574,14 @@ umaOcrButton.onclick = async () => {
         candidatePanel.append(countLabel,expectedCount);
 
         const candidateInputs = [];
+        const candidateHeader = document.createElement('div');
+        candidateHeader.style.cssText = 'display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:10px;font-size:11px;color:var(--muted);';
+        ['馬番','馬名（自動候補）','騎手（自動候補）'].forEach(label => {
+          const cell = document.createElement('div');
+          cell.textContent = label;
+          candidateHeader.appendChild(cell);
+        });
+        candidatePanel.appendChild(candidateHeader);
         uniqueCandidateRows.forEach((item, index) => {
           const row = document.createElement('div');
           row.style.cssText = 'display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr);gap:6px;margin:8px 0;align-items:center;';
