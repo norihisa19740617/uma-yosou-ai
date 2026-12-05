@@ -345,16 +345,48 @@ umaOcrButton.onclick = async () => {
       if (!visualRows.length) {
         lineBody.textContent = '位置情報のある文字行を作成できませんでした。上の読み取り結果と画像を照合してください。';
       } else {
-        visualRows.slice(0, 80).forEach((row, index) => {
+        const candidateNumbers = new Set();
+        const candidateRows = [];
+        visualRows.slice(0, 120).forEach((row, index) => {
+          const ordered = row.words.sort((a,b) => a.left - b.left);
+          const tokens = ordered.map(w => w.text);
+          const numberMatches = [];
+          tokens.forEach((token, tokenIndex) => {
+            const normalized = token.replace(/[①-⑳]/g, ch => String('①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.indexOf(ch)+1))
+              .replace(/[番号]/g, '').replace(/[()（）]/g, '').trim();
+            if (/^(?:[1-9]|1[0-8])$/.test(normalized)) {
+              numberMatches.push({ number: Number(normalized), tokenIndex });
+            }
+          });
+          const average = ordered.reduce((sum,w) => sum + (Number.isFinite(w.confidence) ? w.confidence : 0), 0) / ordered.length;
+          const text = tokens.join('　');
           const line = document.createElement('div');
           line.style.cssText = 'padding:5px 0;border-bottom:1px solid var(--line);';
-          const average = row.words.reduce((sum,w) => sum + (Number.isFinite(w.confidence) ? w.confidence : 0), 0) / row.words.length;
-          line.textContent = (index + 1) + '行目：' + row.words.sort((a,b) => a.left - b.left).map(w => w.text).join('　') + ' 〔確信度目安 ' + Math.round(average) + '〕';
+          line.textContent = (index + 1) + '行目：' + text + ' 〔確信度目安 ' + Math.round(average) + '〕';
           lineBody.appendChild(line);
+          // 馬番らしい単独数字があり、同じ行に別の文字もある場合だけ候補扱いにする
+          if (numberMatches.length === 1 && tokens.length >= 2) {
+            const n = numberMatches[0].number;
+            candidateNumbers.add(n);
+            candidateRows.push({ number:n, text, average });
+            const tag = document.createElement('div');
+            tag.style.cssText = 'margin:2px 0 6px 12px;padding:5px 8px;border-left:3px solid #b88725;background:#fff9e9;font-size:12px;';
+            tag.textContent = '馬番候補 ' + n + '番（未確認）';
+            lineBody.appendChild(tag);
+          }
         });
-        if (visualRows.length > 80) {
+        const candidateSummary = document.createElement('div');
+        candidateSummary.style.cssText = 'margin:10px 0;padding:9px;background:#edf5ef;border-radius:8px;font-weight:700;';
+        const numberList = Array.from(candidateNumbers).sort((a,b)=>a-b);
+        const missing = Array.from({length:18},(_,i)=>i+1).filter(n=>!candidateNumbers.has(n));
+        candidateSummary.textContent = '馬番らしい数字の候補：' + numberList.length + '種類' +
+          (numberList.length ? '（' + numberList.join('・') + '）' : '（検出なし）') +
+          '。未検出番号（1〜18番の参考）：' + (missing.length ? missing.join('・') : 'なし') +
+          '。※枠番・年齢・着順などを誤認している可能性があるため、頭数の確定や自動登録には使いません。';
+        lineBody.insertBefore(candidateSummary, lineBody.firstChild);
+        if (visualRows.length > 120) {
           const more = document.createElement('p');
-          more.textContent = '以下省略：残り ' + (visualRows.length - 80) + '行';
+          more.textContent = '以下省略：残り ' + (visualRows.length - 120) + '行';
           lineBody.appendChild(more);
         }
       }
