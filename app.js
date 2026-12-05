@@ -235,13 +235,28 @@ umaOcrButton.onclick = async () => {
         const canvas = document.createElement('canvas');
         // 上下を切り取らず、出馬表画像の全体を読み取る
         const maxSide = Math.max(bitmap.width, bitmap.height);
-        const scale = Math.max(1, Math.min(3, 2800 / maxSide));
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        const ctx = canvas.getContext('2d');
+        // 小さなスマホ画像は最大4倍まで拡大。大きな画像は長辺2800px以内にする
+        const scale = Math.min(4, 2800 / maxSide);
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) throw new Error('画像処理を開始できませんでした');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        umaOcrStatus.textContent = '画像全体を読み取っています...';
+        // 薄い文字や小さな文字を読みやすくするため、グレースケール化してコントラストを調整
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = pixels.data;
+        for (let p = 0; p < data.length; p += 4) {
+          const gray = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+          const enhanced = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
+          data[p] = data[p + 1] = data[p + 2] = enhanced;
+        }
+        ctx.putImageData(pixels, 0, 0);
+        const qualityNote = bitmap.width < 600
+          ? '画像の横幅が' + bitmap.width + 'pxと小さめです。可能なら元の大きな出馬表画像を使うと精度が上がります。 '
+          : '';
+        umaOcrStatus.textContent = qualityNote + '画像全体を高画質化して読み取っています...';
         result = await worker.recognize(canvas);
       } finally {
         bitmap.close();
