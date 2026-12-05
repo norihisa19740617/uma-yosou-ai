@@ -250,6 +250,7 @@ umaOcrButton.onclick = async () => {
       const bitmap = await createImageBitmap(file);
       let result;
       let numberStripTsv = '';
+      let ocrCanvasHeight = 0;
       try {
         const canvas = document.createElement('canvas');
         // 上下を切り取らず、出馬表画像の全体を読み取る
@@ -258,6 +259,7 @@ umaOcrButton.onclick = async () => {
         const scale = Math.min(4, 2800 / maxSide);
         canvas.width = Math.max(1, Math.round(bitmap.width * scale));
         canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        ocrCanvasHeight = canvas.height;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) throw new Error('画像処理を開始できませんでした');
         ctx.imageSmoothingEnabled = true;
@@ -461,7 +463,7 @@ umaOcrButton.onclick = async () => {
           .filter(cols => Number(cols[6]) < 110)
           .map(cols => ({
             number:Number(normalizeNumber(cols[11])),
-            center:Math.round(Number(cols[7]) / 2 + canvas.height * 0.11) +
+            center:Math.round(Number(cols[7]) / 2 + ocrCanvasHeight * 0.11) +
               (Number(cols[9]) || 0) / 4
           }))
           .filter(a => Number.isInteger(a.number) && a.number >= 1 && a.number <= 18);
