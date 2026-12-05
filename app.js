@@ -276,6 +276,28 @@ umaOcrButton.onclick = async () => {
           : '';
         umaOcrStatus.textContent = qualityNote + '画像全体を高画質化して読み取っています...';
         result = await worker.recognize(canvas, {}, { text: true, tsv: true });
+
+        // 通常認識に加え、表の離れた列も拾いやすい「疎な文字配置」モードを試し、結果を比較
+        const primaryResult = result;
+        await worker.setParameters({
+          tessedit_pageseg_mode: '11',
+          preserve_interword_spaces: '1'
+        });
+        const sparseResult = await worker.recognize(canvas, {}, { text: true, tsv: true });
+        const countRecognizedWords = value => (value || '').split(/\\r?\\n/).slice(1)
+          .filter(line => {
+            const cols = line.split('\\t');
+            return cols.length >= 12 && (cols[11] || '').trim();
+          }).length;
+        const primaryWordCount = countRecognizedWords(primaryResult.data.tsv);
+        const sparseWordCount = countRecognizedWords(sparseResult.data.tsv);
+        if (sparseWordCount > primaryWordCount * 1.15) {
+          result = sparseResult;
+          umaOcrStatus.textContent = '表形式向けの追加認識で、より多くの文字を検出しました。結果を整理しています...';
+        } else {
+          result = primaryResult;
+          umaOcrStatus.textContent = '通常認識の方が適しているため、通常結果を採用しました。';
+        }
       } finally {
         bitmap.close();
       }
