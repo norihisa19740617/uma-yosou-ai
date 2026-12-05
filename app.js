@@ -423,6 +423,16 @@ umaOcrButton.onclick = async () => {
         panelNote.className = 'muted';
         panelNote.textContent = '馬番はOCR候補を仮入力しています。馬名・騎手は画像と照合して入力してください。全項目を確認するまで登録されません。';
         candidatePanel.appendChild(panelNote);
+        const countLabel = document.createElement('label');
+        countLabel.textContent = 'このレースの出走頭数（分かる場合に選択）';
+        countLabel.style.cssText = 'display:block;margin:10px 0 4px;font-size:12px;color:var(--muted);';
+        const expectedCount = document.createElement('select');
+        expectedCount.id = 'umaOcrExpectedCount';
+        expectedCount.style.cssText = 'width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:white;';
+        expectedCount.add(new Option('未設定（頭数照合なし）',''));
+        for (let n=1;n<=18;n++) expectedCount.add(new Option(n+'頭',String(n)));
+        candidatePanel.append(countLabel,expectedCount);
+
         const candidateInputs = [];
         candidateRows.forEach((item, index) => {
           const row = document.createElement('div');
@@ -454,6 +464,10 @@ umaOcrButton.onclick = async () => {
             jockey: x.jockeyInput.value.trim()
           }));
           const errors = [];
+          const expected = expectedCount.value;
+          if (expected && entries.length !== Number(expected)) {
+            errors.push('出走頭数は'+expected+'頭ですが、登録候補は'+entries.length+'頭です。画像を再確認してください');
+          }
           const seen = new Set();
           entries.forEach((entry,i) => {
             if (!/^(?:[1-9]|1[0-8])$/.test(entry.no) || !entry.name || !entry.jockey) {
