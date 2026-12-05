@@ -144,7 +144,7 @@ $('importEntries').onclick=()=>{
 $('imageInput').onchange=e=>{
  const f=e.target.files[0];if(!f)return;
  const url=URL.createObjectURL(f);
- $('imagePreview').innerHTML=`<img src="${url}" alt="出馬表プレビュー" style="max-width:100%;max-height:260px;border-radius:9px"><div class="muted">${esc(f.name)}（画像プレビュー）</div>`;
+ $('imagePreview').innerHTML=`<img src="${url}" alt="出馬表プレビュー" style="display:block;width:100%;max-height:420px;object-fit:contain;border-radius:9px"><div class="muted">${esc(f.name)}（画像プレビュー）</div>`;
 };
 
 function paceImpact(style,scenario){
@@ -192,7 +192,7 @@ const umaOcrButton = document.createElement('button');
 umaOcrButton.type = 'button';
 umaOcrButton.textContent = '画像から文字を読み取る';
 umaOcrButton.style.cssText = 'display:block;margin:12px 0;padding:12px;background:#287a45;color:white;border:0;border-radius:8px;font-size:16px;';
-$('imageInput').insertAdjacentElement('afterend', umaOcrButton);
+$('imagePreview').insertAdjacentElement('afterend', umaOcrButton);
 
 const umaOcrStatus = document.createElement('p');
 umaOcrStatus.style.cssText = 'margin:8px 0;color:var(--text);';
