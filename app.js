@@ -305,7 +305,7 @@ umaOcrButton.onclick = async () => {
       // TSVの座標・信頼度を使い、読み取り品質の目安を表示する
       const tsv = result.data.tsv || '';
       const tsvRows = tsv.split(/\r?\n/).slice(1).filter(Boolean);
-      const wordRows = tsvRows.map(row => row.split('\t')).filter(cols => cols.length >= 12 && (cols[11] || '').trim());
+      const wordRows = tsvRows.map(row => row.split('\t')).filter(cols => cols.length >= 12 && cols[0] === '5' && (cols[11] || '').trim());
       const lowRows = wordRows.filter(cols => Number(cols[10]) >= 0 && Number(cols[10]) < 65);
       const lineKeys = new Set(wordRows.map(cols => [cols[1], cols[2], cols[3], cols[4]].join('-')));
       const qualitySummary = wordRows.length
@@ -328,6 +328,7 @@ umaOcrButton.onclick = async () => {
         left: Number(cols[6]) || 0,
         top: Number(cols[7]) || 0,
         height: Number(cols[9]) || 0,
+        width: Number(cols[8]) || 0,
         confidence: Number(cols[10]),
         text: (cols[11] || '').trim()
       })).filter(w => w.text);
@@ -422,6 +423,64 @@ umaOcrButton.onclick = async () => {
         });
         const uniqueCandidateRows = Array.from(bestCandidateByNumber.values()).sort((a,b)=>a.number-b.number);
         const duplicateCandidateRows = candidateRows.length - uniqueCandidateRows.length;
+        // 馬番列を縦位置の基準点にし、同じ出走馬の馬名・騎手を列位置から拾う
+        // 画面幅に対する比率を使うため、画像の拡大率が変わっても列判定を維持できる
+        const imageRight = Math.max(...positioned.map(w => w.left + (w.width || 0)), 1);
+        const normalizeNumber = value => value
+          .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+          .replace(/[①-⑳]/g, ch => String('①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.indexOf(ch)+1))
+          .replace(/[番号.．]/g, '').replace(/[()（）]/g, '').trim();
+        const anchors = positioned
+          .filter(w => w.left < imageRight * 0.09)
+          .map(w => ({ number:Number(normalizeNumber(w.text)), center:w.top+w.height/2 }))
+          .filter(a => Number.isInteger(a.number) && a.number >= 1 && a.number <= 18)
+          .sort((a,b) => a.center-b.center);
+        const uniqueAnchors = [];
+        for (const anchor of anchors) {
+          const existing = uniqueAnchors.find(a => a.number === anchor.number && Math.abs(a.center-anchor.center) < typicalHeight*2);
+          if (!existing) uniqueAnchors.push(anchor);
+        }
+        uniqueAnchors.sort((a,b) => a.center-b.center);
+        if (uniqueAnchors.length >= 3) {
+          candidateRows.length = 0;
+          candidateNumbers.clear();
+          const gaps = uniqueAnchors.slice(1).map((a,i)=>a.center-uniqueAnchors[i].center).filter(n=>n>0).sort((a,b)=>a-b);
+          const rowGap = gaps.length ? gaps[Math.floor(gaps.length/2)] : typicalHeight*4;
+          const makeColumnText = (words, leftRatio, rightRatio, anchorCenter) => {
+            const inColumn = words.filter(w => {
+              const x=(w.left+(w.width||0)/2)/imageRight;
+              const y=w.top+w.height/2;
+              return x>=leftRatio && x<=rightRatio && y>=anchorCenter-rowGap*0.48 && y<=anchorCenter+rowGap*0.48;
+            });
+            if (!inColumn.length) return '';
+            const lines=[];
+            inColumn.sort((a,b)=>(a.top+a.height/2)-(b.top+b.height/2)||a.left-b.left);
+            for (const word of inColumn) {
+              const cy=word.top+word.height/2;
+              let line=lines.find(item=>Math.abs(item.center-cy)<=Math.max(5,typicalHeight*0.65));
+              if(!line){line={center:cy,words:[]};lines.push(line);}
+              line.words.push(word);
+              line.center=line.words.reduce((sum,w)=>sum+w.top+w.height/2,0)/line.words.length;
+            }
+            lines.sort((a,b)=>a.center-b.center);
+            return lines[0].words.sort((a,b)=>a.left-b.left).map(w=>w.text).join('');
+          };
+          uniqueAnchors.forEach((anchor,index) => {
+            const previous=uniqueAnchors[index-1];
+            const next=uniqueAnchors[index+1];
+            const rowTop=previous?(previous.center+anchor.center)/2:anchor.center-rowGap/2;
+            const rowBottom=next?(anchor.center+next.center)/2:anchor.center+rowGap/2;
+            const rowWords=positioned.filter(w=>{
+              const cy=w.top+w.height/2;
+              return cy>=rowTop && cy<rowBottom;
+            });
+            const name=makeColumnText(rowWords,0.17,0.44,anchor.center);
+            const jockey=makeColumnText(rowWords,0.59,0.77,anchor.center);
+            candidateNumbers.add(anchor.number);
+            candidateRows.push({number:anchor.number,text:'',name,jockey,average:0,score:0});
+          });
+        }
+
         const candidateSummary = document.createElement('div');
         candidateSummary.style.cssText = 'margin:10px 0;padding:9px;background:#edf5ef;border-radius:8px;font-weight:700;';
         const numberList = Array.from(candidateNumbers).sort((a,b)=>a-b);
@@ -467,10 +526,10 @@ umaOcrButton.onclick = async () => {
           noInput.type = 'number'; noInput.min = '1'; noInput.max = '18'; noInput.value = String(item.number);
           noInput.setAttribute('aria-label', (index+1)+'行目 馬番');
           const nameInput = document.createElement('input');
-          nameInput.type = 'text'; nameInput.placeholder = '馬名を確認して入力';
+          nameInput.type = 'text'; nameInput.placeholder = '馬名を確認して入力'; nameInput.value = item.name || '';
           nameInput.setAttribute('aria-label', (index+1)+'行目 馬名');
           const jockeyInput = document.createElement('input');
-          jockeyInput.type = 'text'; jockeyInput.placeholder = '騎手名を確認して入力';
+          jockeyInput.type = 'text'; jockeyInput.placeholder = '騎手名を確認して入力'; jockeyInput.value = item.jockey || '';
           jockeyInput.setAttribute('aria-label', (index+1)+'行目 騎手');
           [noInput,nameInput,jockeyInput].forEach(input => { input.style.minWidth='0'; input.style.padding='8px 5px'; input.style.fontSize='12px'; });
           row.append(noInput,nameInput,jockeyInput);
