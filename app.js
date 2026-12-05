@@ -447,8 +447,8 @@ umaOcrButton.onclick = async () => {
           const current = bestCandidateByNumber.get(item.number);
           if (!current || item.score > current.score) bestCandidateByNumber.set(item.number, item);
         });
-        const uniqueCandidateRows = Array.from(bestCandidateByNumber.values()).sort((a,b)=>a.number-b.number);
-        const duplicateCandidateRows = candidateRows.length - uniqueCandidateRows.length;
+        let uniqueCandidateRows = Array.from(bestCandidateByNumber.values()).sort((a,b)=>a.number-b.number);
+        let duplicateCandidateRows = candidateRows.length - uniqueCandidateRows.length;
         // 馬番列を縦位置の基準点にし、同じ出走馬の馬名・騎手を列位置から拾う
         // 画面幅に対する比率を使うため、画像の拡大率が変わっても列判定を維持できる
         const imageRight = Math.max(...positioned.map(w => w.left + (w.width || 0)), 1);
@@ -518,6 +518,20 @@ umaOcrButton.onclick = async () => {
             candidateRows.push({number:anchor.number,text:'',name,jockey,average:0,score:0});
           });
         }
+
+        // 左端の馬番位置から列別に再構成した結果を、登録パネルにも反映する。
+        // 先に作った仮候補のままだと、馬名・騎手の抽出結果が画面に反映されないため再集計する。
+        const refreshedBestByNumber = new Map();
+        candidateRows.forEach(item => {
+          const current = refreshedBestByNumber.get(item.number);
+          const hasFields = Boolean((item.name || '').trim() || (item.jockey || '').trim());
+          const currentHasFields = current && Boolean((current.name || '').trim() || (current.jockey || '').trim());
+          if (!current || (hasFields && !currentHasFields) || (hasFields === currentHasFields && item.score > current.score)) {
+            refreshedBestByNumber.set(item.number, item);
+          }
+        });
+        uniqueCandidateRows = Array.from(refreshedBestByNumber.values()).sort((a,b)=>a.number-b.number);
+        duplicateCandidateRows = candidateRows.length - uniqueCandidateRows.length;
 
         const candidateSummary = document.createElement('div');
         candidateSummary.style.cssText = 'margin:10px 0;padding:9px;background:#edf5ef;border-radius:8px;font-weight:700;';
