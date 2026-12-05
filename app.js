@@ -333,18 +333,33 @@ umaOcrButton.onclick = async () => {
       })).filter(w => w.text);
       const heights = positioned.map(w => w.height).filter(h => h > 0).sort((a,b) => a-b);
       const typicalHeight = heights.length ? heights[Math.floor(heights.length / 2)] : 16;
-      const rowTolerance = Math.max(9, typicalHeight * 0.7);
+      // 行間が狭い出馬表で隣の行を誤って結合しないよう、固定基準ではなく
+      // 各行の文字中心の中央値に最も近い行へ割り当てる（連鎖的な行結合を防止）
+      const rowTolerance = Math.max(5, Math.min(12, typicalHeight * 0.55));
       const visualRows = [];
       positioned.sort((a,b) => (a.top + a.height/2) - (b.top + b.height/2) || a.left - b.left);
       for (const word of positioned) {
         const center = word.top + word.height / 2;
-        let target = visualRows.find(row => Math.abs(row.center - center) <= rowTolerance);
+        let target = null;
+        let nearestDistance = Infinity;
+        for (const row of visualRows) {
+          const distance = Math.abs(row.center - center);
+          if (distance <= rowTolerance && distance < nearestDistance) {
+            target = row;
+            nearestDistance = distance;
+          }
+        }
         if (!target) {
-          target = { center, words: [] };
+          target = { center, words: [], centers: [] };
           visualRows.push(target);
         }
         target.words.push(word);
-        target.center = target.words.reduce((sum,w) => sum + w.top + w.height/2, 0) / target.words.length;
+        target.centers.push(center);
+        const sortedCenters = target.centers.slice().sort((a,b) => a-b);
+        const middle = Math.floor(sortedCenters.length / 2);
+        target.center = sortedCenters.length % 2
+          ? sortedCenters[middle]
+          : (sortedCenters[middle - 1] + sortedCenters[middle]) / 2;
       }
       visualRows.sort((a,b) => a.center - b.center);
       let lineReview = document.getElementById('umaOcrLines');
