@@ -115,32 +115,50 @@ const race=JSON.parse(localStorage.getItem('uma_race')||'{}');
 $('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';updateClassOptions(race.raceClass||'');
 $('importEntries').onclick=()=>{
  const source=$('entryText').value.trim();
- if(!source){alert('出馬表からコピーした「馬番・馬名・騎手」の3列を貼り付けてください。');return;}
+ if(!source){alert('馬番・馬名・騎手の3列を入力してください。');return;}
  const rows=source.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
- const parsed=[];
- for(const line of rows){
-  const cols=line.split(/\t|,/).map(x=>x.trim()).filter(Boolean);
-  if(cols.length<2)continue;
-  const no=cols[0].replace(/番$/,'').trim();
-  const name=cols[1].trim();
-  if(!/^\d{1,2}$/.test(no)||!name||/^(馬番|枠番|番号)$/.test(no)||/^(馬名|競走馬名)$/.test(name))continue;
-  const jockey=cols[2]||'';
+ const parsed=[],errors=[],seen=new Map();
+ rows.forEach((line,index)=>{
+  const cols=line.split(/\t|,/).map(x=>x.trim());
+  if(/^(馬番|番号|枠番)$/i.test(cols[0]||''))return;
+  const no=(cols[0]||'').replace(/番$/,'').trim();
+  const name=cols[1]||'',jockey=cols[2]||'';
+  if(!/^([1-9]|1[0-8])$/.test(no)||!name||!jockey||cols.length<3){
+   errors.push((index+1)+'行目：馬番・馬名・騎手の3列を確認してください');
+   return;
+  }
+  if(seen.has(no)){
+   errors.push((index+1)+'行目：馬番'+no+'が重複しています');
+   return;
+  }
+  seen.set(no,name);
   parsed.push({no,name,jockey});
+ });
+ if(errors.length){
+  $('importResult').textContent='登録を中止しました。入力を修正してください。 '+errors.slice(0,5).join('／');
+  alert('入力内容に不備があるため、今回は登録していません。結果欄のエラーを確認してください。');
+  return;
  }
- if(!parsed.length){alert('取り込める行がありません。1行ずつ「馬番\t馬名\t騎手」の順で貼り付けてください。');return;}
+ if(!parsed.length){alert('有効な行がありません。1行ずつ「馬番\t馬名\t騎手」の順で入力してください。');return;}
+ const conflicts=parsed.filter(item=>horses.some(h=>String(h.no)===item.no&&h.name!==item.name));
+ if(conflicts.length){
+  $('importResult').textContent='登録を中止しました。既存データと馬番が重複：'+conflicts.map(x=>x.no+'番').join('、');
+  alert('既存の登録馬と馬番が重複しています。既存データを確認してください。');
+  return;
+ }
  let added=0,updated=0;
  for(const item of parsed){
   const old=horses.find(x=>String(x.no)===item.no&&x.name===item.name);
-  if(old){old.jockey=item.jockey||old.jockey;updated++;}
+  if(old){old.jockey=item.jockey;updated++;}
   else{
    horses.push({id:String(Date.now())+'-'+item.no+'-'+added,no:item.no,name:item.name,jockey:item.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
    added++;
   }
  }
  persist();
- $('importResult').textContent=parsed.length+'頭を確認：新規 '+added+'頭、既存更新 '+updated+'頭。脚質・レーティング・評価点は未確認のままです。';
+ $('importResult').textContent=parsed.length+'頭を登録：新規 '+added+'頭、既存更新 '+updated+'頭。脚質・レーティング・評価点は未確認です。';
  $('entryText').value='';
-}; 
+};
 let umaPreviewUrl = null;
 $('imageInput').onchange=e=>{
  const f=e.target.files[0];
