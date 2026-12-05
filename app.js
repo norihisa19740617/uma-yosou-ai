@@ -384,6 +384,83 @@ umaOcrButton.onclick = async () => {
           '。未検出番号（1〜18番の参考）：' + (missing.length ? missing.join('・') : 'なし') +
           '。※枠番・年齢・着順などを誤認している可能性があるため、頭数の確定や自動登録には使いません。';
         lineBody.insertBefore(candidateSummary, lineBody.firstChild);
+
+        // 馬番候補ごとに馬名・騎手を確認できる仮登録欄を作成（未確認のまま登録しない）
+        let candidatePanel = document.getElementById('umaOcrCandidatePanel');
+        if (!candidatePanel) {
+          candidatePanel = document.createElement('section');
+          candidatePanel.id = 'umaOcrCandidatePanel';
+          candidatePanel.style.cssText = 'margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#f7faf7;';
+          lineReview.insertAdjacentElement('afterend', candidatePanel);
+        }
+        candidatePanel.textContent = '';
+        const panelTitle = document.createElement('b');
+        panelTitle.textContent = '馬番・馬名・騎手の登録候補（確認・修正用）';
+        candidatePanel.appendChild(panelTitle);
+        const panelNote = document.createElement('p');
+        panelNote.className = 'muted';
+        panelNote.textContent = '馬番はOCR候補を仮入力しています。馬名・騎手は画像と照合して入力してください。全項目を確認するまで登録されません。';
+        candidatePanel.appendChild(panelNote);
+        const candidateInputs = [];
+        candidateRows.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr);gap:6px;margin:8px 0;align-items:center;';
+          const noInput = document.createElement('input');
+          noInput.type = 'number'; noInput.min = '1'; noInput.max = '18'; noInput.value = String(item.number);
+          noInput.setAttribute('aria-label', (index+1)+'行目 馬番');
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text'; nameInput.placeholder = '馬名を確認して入力';
+          nameInput.setAttribute('aria-label', (index+1)+'行目 馬名');
+          const jockeyInput = document.createElement('input');
+          jockeyInput.type = 'text'; jockeyInput.placeholder = '騎手名を確認して入力';
+          jockeyInput.setAttribute('aria-label', (index+1)+'行目 騎手');
+          [noInput,nameInput,jockeyInput].forEach(input => { input.style.minWidth='0'; input.style.padding='8px 5px'; input.style.fontSize='12px'; });
+          row.append(noInput,nameInput,jockeyInput);
+          candidatePanel.appendChild(row);
+          candidateInputs.push({noInput,nameInput,jockeyInput});
+        });
+        const registerCandidates = document.createElement('button');
+        registerCandidates.type = 'button';
+        registerCandidates.textContent = '確認した候補を一括登録';
+        registerCandidates.className = 'btn';
+        registerCandidates.style.cssText = 'width:100%;margin-top:8px;';
+        registerCandidates.disabled = candidateInputs.length === 0;
+        registerCandidates.onclick = () => {
+          const entries = candidateInputs.map(x => ({
+            no: x.noInput.value.trim(),
+            name: x.nameInput.value.trim(),
+            jockey: x.jockeyInput.value.trim()
+          }));
+          const errors = [];
+          const seen = new Set();
+          entries.forEach((entry,i) => {
+            if (!/^(?:[1-9]|1[0-8])$/.test(entry.no) || !entry.name || !entry.jockey) {
+              errors.push((i+1)+'行目の馬番・馬名・騎手を確認してください');
+            }
+            if (seen.has(entry.no)) errors.push('馬番'+entry.no+'番が重複しています');
+            seen.add(entry.no);
+          });
+          const conflicts = entries.filter(entry => horses.some(h => String(h.no)===entry.no && h.name!==entry.name));
+          if (conflicts.length) errors.push('既存データと馬番が重複：'+conflicts.map(x=>x.no+'番').join('、'));
+          if (errors.length) {
+            alert('登録を中止しました。\\n'+errors.slice(0,8).join('\\n'));
+            return;
+          }
+          let added=0,updated=0;
+          entries.forEach(entry => {
+            const old=horses.find(h=>String(h.no)===entry.no && h.name===entry.name);
+            if (old) { old.jockey=entry.jockey; updated++; }
+            else {
+              horses.push({id:String(Date.now())+'-ocr-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+              added++;
+            }
+          });
+          persist();
+          $('importResult').textContent='画像OCR候補から '+entries.length+'頭を登録：新規 '+added+'頭、既存更新 '+updated+'頭。評価・脚質・レーティングは未確認です。';
+          alert(entries.length+'頭を登録しました。評価・脚質・レーティングは必要に応じて入力してください。');
+        };
+        candidatePanel.appendChild(registerCandidates);
+
         if (visualRows.length > 120) {
           const more = document.createElement('p');
           more.textContent = '以下省略：残り ' + (visualRows.length - 120) + '行';
