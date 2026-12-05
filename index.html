@@ -48,7 +48,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <textarea id="entryText" rows="5" placeholder="1\t馬名\t騎手名&#10;2\t馬名\t騎手名"></textarea>
 <div class="actions"><button class="btn" id="importEntries" type="button">予備入力した馬を一括登録</button></div>
 <div id="importResult" class="muted" style="margin-top:7px"></div>
-<div class="notice" style="margin-top:10px">自動登録前に、読み取り頭数・馬番の重複・抜けを確認する機能を追加していきます。読み取り結果を未確認のまま登録しないでください。</div>
+<div class="notice" style="margin-top:10px">OCR候補の確認欄で、馬番・馬名・騎手・出走頭数を照合してから登録してください。未確認の候補は登録しないでください。</div>
 <div class="row"><div><label>馬番</label><input id="horseNo" type="number" min="1" placeholder="例：5"></div><div><label>馬名</label><input id="horseName" placeholder="例：サンプルホース"></div></div>
 <div class="row"><div><label>騎手</label><input id="jockey" placeholder="騎手名"></div><div><label>JRA公式レーティング</label><input id="rating" type="number" min="0" max="150" placeholder="未確認なら空欄"></div></div>
 <label>脚質</label><select id="runningStyle"><option value="unknown">未確認</option><option value="escape">逃げ</option><option value="front">先行</option><option value="stalker">差し</option><option value="closer">追込</option><option value="自在">自在</option></select>
@@ -83,5 +83,5 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <footer>UMA予想AI 試作版 v0.7 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 </body></html>
