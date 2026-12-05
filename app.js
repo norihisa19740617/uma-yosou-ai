@@ -471,7 +471,9 @@ umaOcrButton.onclick = async () => {
           .filter(w => w.left < imageRight * 0.09)
           .map(w => ({ number:Number(normalizeNumber(w.text)), center:w.top+w.height/2 }))
           .filter(a => Number.isInteger(a.number) && a.number >= 1 && a.number <= 18);
-        const anchors = (stripAnchors.length >= 3 ? stripAnchors : fullImageAnchors)
+        // 専用列OCRだけに頼ると、馬番の一部が読めなかった際に行ごと欠落する。
+        // 全体OCRの左端候補も併用し、同じ馬番・同じ高さの重複だけを統合する。
+        const anchors = [...stripAnchors, ...fullImageAnchors]
           .sort((a,b) => a.center-b.center);
         const uniqueAnchors = [];
         for (const anchor of anchors) {
@@ -513,7 +515,11 @@ umaOcrButton.onclick = async () => {
               return cy>=rowTop && cy<rowBottom;
             });
             const name=makeColumnText(rowWords,0.17,0.44,anchor.center);
-            const jockey=makeColumnText(rowWords,0.59,0.77,anchor.center);
+            const rawJockey=makeColumnText(rowWords,0.59,0.82,anchor.center);
+            // 馬体重・増減などが騎手欄に連結されるケースがあるため、
+            // 日本語の氏名らしい部分だけを候補として残す（最終確認は必須）。
+            const jockeyParts=(rawJockey.match(/[一-龯々〆ヵヶぁ-ゖァ-ヺー]{2,}/g)||[]);
+            const jockey=jockeyParts.length ? jockeyParts.join('') : '';
             candidateNumbers.add(anchor.number);
             candidateRows.push({number:anchor.number,text:'',name,jockey,average:0,score:0});
           });
