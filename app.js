@@ -287,9 +287,9 @@ umaOcrButton.onclick = async () => {
           preserve_interword_spaces: '1'
         });
         const sparseResult = await worker.recognize(canvas, {}, { text: true, tsv: true });
-        const countRecognizedWords = value => (value || '').split(/\\r?\\n/).slice(1)
+        const countRecognizedWords = value => (value || '').split(/\r?\n/).slice(1)
           .filter(line => {
-            const cols = line.split('\\t');
+            const cols = line.split('\t');
             return cols.length >= 12 && (cols[11] || '').trim();
           }).length;
         const primaryWordCount = countRecognizedWords(primaryResult.data.tsv);
@@ -456,8 +456,8 @@ umaOcrButton.onclick = async () => {
           .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
           .replace(/[①-⑳]/g, ch => String('①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.indexOf(ch)+1))
           .replace(/[番号.．]/g, '').replace(/[()（）]/g, '').trim();
-        const stripRows = numberStripTsv.split(/\\r?\\n/).slice(1)
-          .map(line => line.split('\\t'))
+        const stripRows = numberStripTsv.split(/\r?\n/).slice(1)
+          .map(line => line.split('\t'))
           .filter(cols => cols.length >= 12 && cols[0] === '5' && (cols[11] || '').trim());
         const stripAnchors = stripRows
           .filter(cols => Number(cols[6]) < 110)
