@@ -405,13 +405,23 @@ umaOcrButton.onclick = async () => {
           if (numberMatches.length === 1 && tokens.length >= 2) {
             const n = numberMatches[0].number;
             candidateNumbers.add(n);
-            candidateRows.push({ number:n, text, average });
+            const textQuality = Array.from(text.replace(/[0-9０-９①-⑳]/g, '').replace(/\s/g, '')).length;
+            candidateRows.push({ number:n, text, average, score: average + Math.min(30, textQuality * 2) });
             const tag = document.createElement('div');
             tag.style.cssText = 'margin:2px 0 6px 12px;padding:5px 8px;border-left:3px solid #b88725;background:#fff9e9;font-size:12px;';
             tag.textContent = '馬番候補 ' + n + '番（未確認）';
             lineBody.appendChild(tag);
           }
         });
+        // 同じ馬番が別のOCR行にも現れた場合、候補欄は馬番ごとに1件へ整理する。
+        // 文字の確信度と、数字以外の文字量を合わせて代表行を選ぶ。
+        const bestCandidateByNumber = new Map();
+        candidateRows.forEach(item => {
+          const current = bestCandidateByNumber.get(item.number);
+          if (!current || item.score > current.score) bestCandidateByNumber.set(item.number, item);
+        });
+        const uniqueCandidateRows = Array.from(bestCandidateByNumber.values()).sort((a,b)=>a.number-b.number);
+        const duplicateCandidateRows = candidateRows.length - uniqueCandidateRows.length;
         const candidateSummary = document.createElement('div');
         candidateSummary.style.cssText = 'margin:10px 0;padding:9px;background:#edf5ef;border-radius:8px;font-weight:700;';
         const numberList = Array.from(candidateNumbers).sort((a,b)=>a-b);
@@ -419,6 +429,7 @@ umaOcrButton.onclick = async () => {
         candidateSummary.textContent = '馬番らしい数字の候補：' + numberList.length + '種類' +
           (numberList.length ? '（' + numberList.join('・') + '）' : '（検出なし）') +
           '。未検出番号（1〜18番の参考）：' + (missing.length ? missing.join('・') : 'なし') +
+          (duplicateCandidateRows ? '。重複候補行 '+duplicateCandidateRows+'件は馬番ごとに整理しました' : '') +
           '。※枠番・年齢・着順などを誤認している可能性があるため、頭数の確定や自動登録には使いません。';
         lineBody.insertBefore(candidateSummary, lineBody.firstChild);
 
@@ -449,7 +460,7 @@ umaOcrButton.onclick = async () => {
         candidatePanel.append(countLabel,expectedCount);
 
         const candidateInputs = [];
-        candidateRows.forEach((item, index) => {
+        uniqueCandidateRows.forEach((item, index) => {
           const row = document.createElement('div');
           row.style.cssText = 'display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr);gap:6px;margin:8px 0;align-items:center;';
           const noInput = document.createElement('input');
