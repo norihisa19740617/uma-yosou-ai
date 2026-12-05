@@ -249,6 +249,7 @@ umaOcrButton.onclick = async () => {
     try {
       const bitmap = await createImageBitmap(file);
       let result;
+      let numberStripTsv = '';
       try {
         const canvas = document.createElement('canvas');
         // 上下を切り取らず、出馬表画像の全体を読み取る
@@ -297,6 +298,29 @@ umaOcrButton.onclick = async () => {
         } else {
           result = primaryResult;
           umaOcrStatus.textContent = '通常認識の方が適しているため、通常結果を採用しました。';
+        }
+
+        // 馬番は小さく独立した左端列にあるため、左端だけを切り出して数字認識を追加
+        const stripX = 0;
+        const stripY = Math.round(canvas.height * 0.11);
+        const stripWidth = Math.max(1, Math.round(canvas.width * 0.10));
+        const stripHeight = Math.max(1, Math.round(canvas.height * 0.79));
+        const numberCanvas = document.createElement('canvas');
+        numberCanvas.width = stripWidth * 2;
+        numberCanvas.height = stripHeight * 2;
+        const numberContext = numberCanvas.getContext('2d');
+        if (numberContext) {
+          numberContext.imageSmoothingEnabled = true;
+          numberContext.imageSmoothingQuality = 'high';
+          numberContext.drawImage(canvas, stripX, stripY, stripWidth, stripHeight,
+            0, 0, numberCanvas.width, numberCanvas.height);
+          await worker.setParameters({
+            tessedit_pageseg_mode: '6',
+            preserve_interword_spaces: '1'
+          });
+          const numberResult = await worker.recognize(numberCanvas, {}, { text: true, tsv: true });
+          numberStripTsv = numberResult.data.tsv || '';
+          umaOcrStatus.textContent = '馬番専用の追加読み取りを行いました。候補を照合しています...';
         }
       } finally {
         bitmap.close();
@@ -430,10 +454,22 @@ umaOcrButton.onclick = async () => {
           .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
           .replace(/[①-⑳]/g, ch => String('①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.indexOf(ch)+1))
           .replace(/[番号.．]/g, '').replace(/[()（）]/g, '').trim();
-        const anchors = positioned
+        const stripRows = numberStripTsv.split(/\\r?\\n/).slice(1)
+          .map(line => line.split('\\t'))
+          .filter(cols => cols.length >= 12 && cols[0] === '5' && (cols[11] || '').trim());
+        const stripAnchors = stripRows
+          .filter(cols => Number(cols[6]) < 110)
+          .map(cols => ({
+            number:Number(normalizeNumber(cols[11])),
+            center:Math.round(Number(cols[7]) / 2 + canvas.height * 0.11) +
+              (Number(cols[9]) || 0) / 4
+          }))
+          .filter(a => Number.isInteger(a.number) && a.number >= 1 && a.number <= 18);
+        const fullImageAnchors = positioned
           .filter(w => w.left < imageRight * 0.09)
           .map(w => ({ number:Number(normalizeNumber(w.text)), center:w.top+w.height/2 }))
-          .filter(a => Number.isInteger(a.number) && a.number >= 1 && a.number <= 18)
+          .filter(a => Number.isInteger(a.number) && a.number >= 1 && a.number <= 18);
+        const anchors = (stripAnchors.length >= 3 ? stripAnchors : fullImageAnchors)
           .sort((a,b) => a.center-b.center);
         const uniqueAnchors = [];
         for (const anchor of anchors) {
