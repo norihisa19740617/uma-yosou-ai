@@ -39,16 +39,16 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <section class="card">
 <h2>② 出馬表の登録</h2>
-<p class="sub">画像を選ぶか、馬名などを手入力して登録します。</p>
+<p class="sub">出馬表画像を選択し、画像全体を読み取って全頭登録する方式を目指しています。</p>
 <label>出馬表画像（読み込み・確認用）</label><input id="imageInput" type="file" accept="image/*">
 <div id="imagePreview" class="muted" style="margin-top:7px"></div>
-<div class="info" style="margin-top:10px">無料のJRA公式出馬表を開き、表の「馬番・馬名・騎手」をコピーして下に貼り付けると、複数頭をまとめて登録できます。自動取得APIではなく、公式ページからのコピー取り込み方式です。</div>
+<div class="info" style="margin-top:10px">画像OCRを主な取り込み方法として改善中です。読み取り結果は誤認識の可能性があるため、馬番・馬名・騎手と頭数を確認してから登録します。</div>
 <div class="actions"><button class="btn secondary" type="button" onclick="window.open('https://www.jra.go.jp/keiba/','_blank','noopener')">JRA公式 出馬表を開く</button></div>
-<label>出馬表テキスト（馬番・馬名・騎手の順にタブ区切り）</label>
+<label>予備入力（OCRがうまく読み取れない場合のみ）</label>
 <textarea id="entryText" rows="5" placeholder="1\t馬名\t騎手名&#10;2\t馬名\t騎手名"></textarea>
-<div class="actions"><button class="btn" id="importEntries" type="button">貼り付けた出馬表を一括登録</button></div>
+<div class="actions"><button class="btn" id="importEntries" type="button">予備入力した馬を一括登録</button></div>
 <div id="importResult" class="muted" style="margin-top:7px"></div>
-<div class="notice" style="margin-top:10px">OCRは補助機能です。読み取り結果には誤認識や抜けがあるため、全頭の馬番・馬名・騎手を確認・修正してから登録してください。</div>
+<div class="notice" style="margin-top:10px">自動登録前に、読み取り頭数・馬番の重複・抜けを確認する機能を追加していきます。読み取り結果を未確認のまま登録しないでください。</div>
 <div class="row"><div><label>馬番</label><input id="horseNo" type="number" min="1" placeholder="例：5"></div><div><label>馬名</label><input id="horseName" placeholder="例：サンプルホース"></div></div>
 <div class="row"><div><label>騎手</label><input id="jockey" placeholder="騎手名"></div><div><label>JRA公式レーティング</label><input id="rating" type="number" min="0" max="150" placeholder="未確認なら空欄"></div></div>
 <label>脚質</label><select id="runningStyle"><option value="unknown">未確認</option><option value="escape">逃げ</option><option value="front">先行</option><option value="stalker">差し</option><option value="closer">追込</option><option value="自在">自在</option></select>
@@ -83,5 +83,5 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <footer>UMA予想AI 試作版 v0.7 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body></html>
