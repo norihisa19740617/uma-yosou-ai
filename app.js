@@ -300,8 +300,66 @@ umaOcrButton.onclick = async () => {
       review.textContent = lowRows.length
         ? '読み取り注意（確信度65未満・最大12件）：'+uncertainWords.join('／')
         : (wordRows.length ? '低確信度の文字は検出されませんでした。ただし、馬名・馬番の正確さを保証するものではありません。' : '確信度情報がないため、画像と読み取り結果を目視で照合してください。');
+
+      // TSVの座標を使い、同じ高さにある文字を横方向につないで候補行を作る
+      const positioned = wordRows.map(cols => ({
+        left: Number(cols[6]) || 0,
+        top: Number(cols[7]) || 0,
+        height: Number(cols[9]) || 0,
+        confidence: Number(cols[10]),
+        text: (cols[11] || '').trim()
+      })).filter(w => w.text);
+      const heights = positioned.map(w => w.height).filter(h => h > 0).sort((a,b) => a-b);
+      const typicalHeight = heights.length ? heights[Math.floor(heights.length / 2)] : 16;
+      const rowTolerance = Math.max(9, typicalHeight * 0.7);
+      const visualRows = [];
+      positioned.sort((a,b) => (a.top + a.height/2) - (b.top + b.height/2) || a.left - b.left);
+      for (const word of positioned) {
+        const center = word.top + word.height / 2;
+        let target = visualRows.find(row => Math.abs(row.center - center) <= rowTolerance);
+        if (!target) {
+          target = { center, words: [] };
+          visualRows.push(target);
+        }
+        target.words.push(word);
+        target.center = target.words.reduce((sum,w) => sum + w.top + w.height/2, 0) / target.words.length;
+      }
+      visualRows.sort((a,b) => a.center - b.center);
+      let lineReview = document.getElementById('umaOcrLines');
+      if (!lineReview) {
+        lineReview = document.createElement('details');
+        lineReview.id = 'umaOcrLines';
+        lineReview.style.cssText = 'margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;';
+        const summary = document.createElement('summary');
+        summary.textContent = '読み取り文字を位置順に確認（登録前の照合用）';
+        summary.style.cssText = 'font-weight:700;cursor:pointer;font-size:13px;';
+        lineReview.appendChild(summary);
+        const body = document.createElement('div');
+        body.id = 'umaOcrLineRows';
+        body.style.cssText = 'margin-top:8px;font-size:12px;line-height:1.7;white-space:normal;';
+        lineReview.appendChild(body);
+        review.insertAdjacentElement('afterend', lineReview);
+      }
+      const lineBody = document.getElementById('umaOcrLineRows');
+      lineBody.textContent = '';
+      if (!visualRows.length) {
+        lineBody.textContent = '位置情報のある文字行を作成できませんでした。上の読み取り結果と画像を照合してください。';
+      } else {
+        visualRows.slice(0, 80).forEach((row, index) => {
+          const line = document.createElement('div');
+          line.style.cssText = 'padding:5px 0;border-bottom:1px solid var(--line);';
+          const average = row.words.reduce((sum,w) => sum + (Number.isFinite(w.confidence) ? w.confidence : 0), 0) / row.words.length;
+          line.textContent = (index + 1) + '行目：' + row.words.sort((a,b) => a.left - b.left).map(w => w.text).join('　') + ' 〔確信度目安 ' + Math.round(average) + '〕';
+          lineBody.appendChild(line);
+        });
+        if (visualRows.length > 80) {
+          const more = document.createElement('p');
+          more.textContent = '以下省略：残り ' + (visualRows.length - 80) + '行';
+          lineBody.appendChild(more);
+        }
+      }
       umaOcrStatus.textContent = result.data.text
-        ? '読み取り完了。'+qualitySummary+' 馬番・馬名・騎手と頭数を画像と照合してください。'
+        ? '読み取り完了。'+qualitySummary+' 下の「読み取り文字を位置順に確認」を開くと、画像内の高さごとに文字を並べて確認できます。馬番・馬名・騎手と頭数を画像と照合してください。'
         : '文字を検出できませんでした。明るく鮮明な出馬表画像を選び直してください。';
     } finally {
       await worker.terminate();
