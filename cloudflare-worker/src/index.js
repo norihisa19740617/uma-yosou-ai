@@ -131,6 +131,7 @@ async function getRaceInfo(date, venue, raceNo) {
     startTime:timeMatch ? timeMatch[1].padStart(2, "0") + ":" + timeMatch[2] : "",
     fieldSize:distanceMatch[3] || "",
     type:classification.type, raceClass:classification.raceClass,
+    cardCname,
     source:JRA_BASE + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(cardCname),
     fetchedAt:new Date().toISOString()
   };
@@ -198,11 +199,119 @@ async function getTrack(venue, publishedPaths) {
     source: JRA_BASE + path
   };
 }
+
+function classCellText(row, className) {
+  const match = row.match(new RegExp(
+    '<td\\b[^>]*class=["\\'][^"\\']*\\b' + className + '\\b[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/td>', "i"
+  ));
+  return match ? htmlText(match[1]) : "";
+}
+function classElementBlock(html, tagName, className) {
+  const match = html.match(new RegExp(
+    '<' + tagName + '\\b[^>]*class=["\\'][^"\\']*\\b' + className + '\\b[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/' + tagName + '>', "i"
+  ));
+  return match ? match[1] : "";
+}
+function parseJraRaceEntries(html, expectedCount) {
+  const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match => match[1]);
+  const candidates = rows.filter(row =>
+    /<td\\b[^>]*class=["'][^"']*\\bnum\\b[^"']*["']/i.test(row) &&
+    /<td\\b[^>]*class=["'][^"']*\\bhorse\\b[^"']*["']/i.test(row)
+  );
+  const entries = [];
+  const skipped = [];
+  for (const row of candidates) {
+    const no = classCellText(row, "num").replace(/番/g, "").trim();
+    const horseCell = classElementBlock(row, "td", "horse");
+    const nameBlock = classElementBlock(horseCell, "div", "name") ||
+      classElementBlock(horseCell, "span", "name") || horseCell;
+    const nameAnchor = nameBlock.match(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const name = nameAnchor ? htmlText(nameAnchor[1]) : "";
+    const jockeyText = classCellText(row, "jockey");
+    const jockeyParts = jockeyText.split(/\\s+/).filter(Boolean);
+    const jockey = jockeyParts.length >= 4 ? jockeyParts.slice(3).join(" ") : "";
+    const sexAge = jockeyParts[0] || "";
+    const weightCarried = jockeyParts.length >= 3 ? jockeyParts[1] + " " + jockeyParts[2] : "";
+    const frameCell = row.match(/<td\\b[^>]*class=["'][^"']*\\bwaku\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i);
+    const frameAlt = frameCell ? frameCell[1].match(/alt=["'](?:枠)?([1-8])/i) : null;
+    const frameNo = frameAlt ? frameAlt[1] : classCellText(row, "waku").replace(/\\D/g, "");
+    if (!/^([1-9]|1[0-8])$/.test(no) || !name || !jockey) {
+      skipped.push({ no, name, jockey, reason: "馬番・馬名・騎手のいずれかを読み取れません" });
+      continue;
+    }
+    entries.push({
+      no, name, jockey,
+      frameNo: /^([1-8])$/.test(frameNo) ? frameNo : "",
+      sexAge, weightCarried,
+      status: /出走取消|競走除外|取消|除外/.test(htmlText(row)) ? "withdrawn" : "active"
+    });
+  }
+  const numbers = entries.map(item => Number(item.no));
+  const duplicates = [...new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i))];
+  const complete = Number.isInteger(Number(expectedCount)) &&
+    entries.length === Number(expectedCount) &&
+    candidates.length === Number(expectedCount) &&
+    skipped.length === 0 &&
+    duplicates.length === 0;
+  return {
+    complete,
+    expectedCount: Number(expectedCount) || null,
+    candidateRows: candidates.length,
+    parsedCount: entries.length,
+    skipped,
+    duplicates,
+    entries
+  };
+}
+async function getRaceEntries(date, venue, raceNo) {
+  const race = await getRaceInfo(date, venue, raceNo);
+  const response = await fetch(race.source, {
+    headers: {
+      "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+      "Referer":JRA_BASE + "/"
+    }
+  });
+  if (!response.ok) throw new Error("JRA公式の詳細出馬表を取得できません: HTTP " + response.status);
+  const bytes = await response.arrayBuffer();
+  const html = new TextDecoder("shift_jis").decode(bytes);
+  const parsed = parseJraRaceEntries(html, race.fieldSize);
+  if (!parsed.complete) {
+    return {
+      ok:false,
+      error:"JRA公式出馬表の全頭照合に失敗しました。安全のため登録用データとして確定しません。",
+      race,
+      diagnostics:{
+        pageTitle:(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1] ? htmlText((html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]) : "",
+        tableFound:/<table\\b[^>]*class=["'][^"']*\\bbasic\\b/i.test(html),
+        candidateRows:parsed.candidateRows,
+        parsedCount:parsed.parsedCount,
+        expectedCount:parsed.expectedCount,
+        skipped:parsed.skipped,
+        duplicates:parsed.duplicates
+      }
+    };
+  }
+  return { ok:true, data:{ race, entries:parsed.entries, count:parsed.entries.length, source:"JRA公式詳細出馬表" } };
+}
+
 export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
+    if (url.pathname === "/entries") {
+      const date = url.searchParams.get("date") || "";
+      const venue = url.searchParams.get("venue") || "";
+      const raceNo = url.searchParams.get("no") || "";
+      try {
+        const result = await getRaceEntries(date, venue, raceNo);
+        return Response.json(result, { status: result.ok ? 200 : 502, headers: cors });
+      } catch (error) {
+        return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
     if (url.pathname === "/race") {
       const date = url.searchParams.get("date") || "";
       const venue = url.searchParams.get("venue") || "";
