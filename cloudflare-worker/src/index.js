@@ -213,10 +213,10 @@ function classElementBlock(html, tagName, className) {
   return match ? match[1] : "";
 }
 function parseJraRaceEntries(html, expectedCount) {
-  const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match => match[1]);
+  const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const candidates = rows.filter(row =>
-    /<td\\b[^>]*class=["'][^"']*\\bnum\\b[^"']*["']/i.test(row) &&
-    /<td\\b[^>]*class=["'][^"']*\\bhorse\\b[^"']*["']/i.test(row)
+    /<td\b[^>]*class=["'][^"']*\bnum\b[^"']*["']/i.test(row) &&
+    /<td\b[^>]*class=["'][^"']*\bhorse\b[^"']*["']/i.test(row)
   );
   const entries = [];
   const skipped = [];
@@ -225,14 +225,14 @@ function parseJraRaceEntries(html, expectedCount) {
     const horseCell = classElementBlock(row, "td", "horse");
     const nameBlock = classElementBlock(horseCell, "div", "name") ||
       classElementBlock(horseCell, "span", "name") || horseCell;
-    const nameAnchor = nameBlock.match(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const nameAnchor = nameBlock.match(/<a\b[^>]*>([\s\S]*?)<\/a>/i);
     const name = nameAnchor ? htmlText(nameAnchor[1]) : "";
     const jockeyText = classCellText(row, "jockey");
-    const jockeyParts = jockeyText.split(/\\s+/).filter(Boolean);
+    const jockeyParts = jockeyText.split(/\s+/).filter(Boolean);
     const jockey = jockeyParts.length >= 4 ? jockeyParts.slice(3).join(" ") : "";
     const sexAge = jockeyParts[0] || "";
     const weightCarried = jockeyParts.length >= 3 ? jockeyParts[1] + " " + jockeyParts[2] : "";
-    const frameCell = row.match(/<td\\b[^>]*class=["'][^"']*\\bwaku\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i);
+    const frameCell = row.match(/<td\b[^>]*class=["'][^"']*\bwaku\b[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
     const frameAlt = frameCell ? frameCell[1].match(/alt=["'](?:枠)?([1-8])/i) : null;
     const frameNo = frameAlt ? frameAlt[1] : classCellText(row, "waku").replace(/\\D/g, "");
     if (!/^([1-9]|1[0-8])$/.test(no) || !name || !jockey) {
@@ -283,7 +283,7 @@ async function getRaceEntries(date, venue, raceNo) {
       error:"JRA公式出馬表の全頭照合に失敗しました。安全のため登録用データとして確定しません。",
       race,
       diagnostics:{
-        pageTitle:(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1] ? htmlText((html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]) : "",
+        pageTitle:(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1] ? htmlText((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]) : "",
         tableFound:/<table\\b[^>]*class=["'][^"']*\\bbasic\\b/i.test(html),
         candidateRows:parsed.candidateRows,
         parsedCount:parsed.parsedCount,
