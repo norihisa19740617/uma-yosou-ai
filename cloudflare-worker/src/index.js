@@ -313,8 +313,11 @@ function parseJraHorseProfile(html) {
     const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match => htmlText(match[1]));
     if (cells.length < 12 || !/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0] || "")) continue;
     const distance = (cells[3] || "").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
+    const raceHref = row.match(/accessS\.html\?CNAME=([^"'&]+)/i);
+    let raceCname = "";
+    if (raceHref) { try { raceCname = decodeURIComponent(raceHref[1]); } catch (_) { raceCname = raceHref[1]; } }
     runs.push({
-      date:cells[0], venue:cells[1] || "", raceName:cells[2] || "",
+      date:cells[0], venue:cells[1] || "", raceName:cells[2] || "", raceCname,
       surface:distance?.[1] === "芝" ? "芝" : distance?.[1] ? "ダート" : "",
       distance:distance ? Number(distance[2].replace(/,/g,"")) : null,
       going:cells[4] || "", fieldSize:Number(cells[5]) || null,
@@ -326,6 +329,67 @@ function parseJraHorseProfile(html) {
     });
   }
   return { name:title ? htmlText(title[1]).replace(/放牧|現役|抹消/g,"").trim() : "", runs };
+}
+function jraMarginLengths(value) {
+  let s=String(value||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/／/g,"/").replace(/　/g," ").trim();
+  if(!s || s==="同着" || s==="－" || s==="-" )return 0;
+  if(s.includes("ハナ"))return .1;
+  if(s.includes("アタマ"))return .2;
+  if(s.includes("クビ"))return .3;
+  if(s.includes("大差"))return 10;
+  const mixed=s.match(/^(\d+)\s+(1\/2|3\/4)$/);
+  if(mixed)return Number(mixed[1])+(mixed[2]==="1/2"?.5:.75);
+  const fraction=s.match(/(\d+)\s*\/\s*(2|4)/);
+  if(fraction)return Number(fraction[1])/Number(fraction[2]);
+  const number=s.match(/\d+(?:\.\d+)?/);
+  return number?Number(number[0]):null;
+}
+function parseJraRaceMargins(html) {
+  const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
+  const result=new Map();
+  let cumulative=0;
+  for(const row of rows){
+    const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>htmlText(match[1]));
+    if(cells.length<9 || !/^\d+$/.test(cells[0]||"") || !cells[3])continue;
+    const finish=Number(cells[0]), marginText=cells[8]||"";
+    const gap=finish===1?0:jraMarginLengths(marginText);
+    if(gap===null)continue;
+    cumulative=finish===1?0:cumulative+gap;
+    result.set(cells[3],{finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true});
+  }
+  return result;
+}
+async function fetchJraRaceMargins(cnames) {
+  const results=new Map();
+  const unique=[...new Set(cnames.filter(cname=>/^pw01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,60);
+  for(let i=0;i<unique.length;i+=4){
+    const batch=unique.slice(i,i+4);
+    const fetched=await Promise.all(batch.map(async cname=>{
+      try{
+        const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
+          headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"}
+        });
+        if(!response.ok)throw new Error("HTTP "+response.status);
+        const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        return [cname,parseJraRaceMargins(html)];
+      }catch(_){return [cname,null];}
+    }));
+    fetched.forEach(([cname,map])=>{if(map)results.set(cname,map);});
+  }
+  return results;
+}
+async function enrichJraHorseMargins(profiles) {
+  const targets=[];
+  profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,5).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
+  const raceResults=await fetchJraRaceMargins(targets);
+  profiles.filter(p=>p.ok).forEach(profile=>{
+    profile.runs.forEach(run=>{
+      if(!run.raceCname)return;
+      const margin=raceResults.get(run.raceCname)?.get(profile.name);
+      if(margin)Object.assign(run,margin);
+    });
+    profile.marginFetchedCount=profile.runs.filter(run=>run.marginFetched).length;
+  });
 }
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^pw01dud[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
@@ -355,6 +419,7 @@ async function getJraHorseProfiles(cnames) {
     }));
     results.push(...fetched);
   }
+  await enrichJraHorseMargins(results);
   return results;
 }
 
