@@ -671,3 +671,67 @@ umaOcrButton.onclick = async () => {
     umaOcrButton.disabled = false;
   }
 };
+
+
+// 当日馬場情報：開催日・競馬場単位で保存し、同条件の各レースから共通参照する
+const TRACK_STORE_KEY = 'uma_track_conditions_v1';
+function currentTrackKey() {
+  const date = $('raceDate').value;
+  const venue = $('venue').value.trim();
+  return date && venue ? date + '|' + venue : '';
+}
+function showTrackStatus(item) {
+  const box = $('trackStatus');
+  if (!box) return;
+  if (!item) {
+    box.textContent = currentTrackKey()
+      ? 'この開催日の馬場情報はまだ登録されていません。JRA公式情報を確認してください。'
+      : '開催日と競馬場を入力すると、保存済みの馬場情報を確認できます。';
+    return;
+  }
+  const updated = item.updatedAt ? new Date(item.updatedAt).toLocaleString('ja-JP') : '日時不明';
+  box.textContent = item.venue + '（' + item.date + '）／芝 ' + (item.turf || '未確認') +
+    '・ダート ' + (item.dirt || '未確認') + '／天候 ' + (item.weather || '未確認') +
+    '。確認日時：' + updated + '。出典：' + (item.source || 'ユーザー確認');
+}
+function loadTrackConditions() {
+  const key = currentTrackKey();
+  const all = JSON.parse(localStorage.getItem(TRACK_STORE_KEY) || '{}');
+  const item = key ? all[key] : null;
+  $('trackTurf').value = item?.turf || '';
+  $('trackDirt').value = item?.dirt || '';
+  $('trackWeather').value = item?.weather || '';
+  showTrackStatus(item);
+}
+$('openJraTrack').onclick = () => {
+  window.open('https://www.jra.go.jp/keiba/baba/index.html', '_blank', 'noopener');
+};
+$('saveTrackConditions').onclick = () => {
+  const date = $('raceDate').value;
+  const venue = $('venue').value.trim();
+  if (!date || !venue) {
+    alert('先に開催日と競馬場を入力してください。');
+    return;
+  }
+  const turf = $('trackTurf').value;
+  const dirt = $('trackDirt').value;
+  const weather = $('trackWeather').value;
+  if (!turf && !dirt) {
+    alert('芝またはダートの馬場状態を少なくとも一つ選択してください。');
+    return;
+  }
+  const key = date + '|' + venue;
+  const all = JSON.parse(localStorage.getItem(TRACK_STORE_KEY) || '{}');
+  all[key] = {
+    date, venue, turf, dirt, weather,
+    updatedAt: new Date().toISOString(),
+    source: 'JRA公式ページをユーザー確認'
+  };
+  localStorage.setItem(TRACK_STORE_KEY, JSON.stringify(all));
+  showTrackStatus(all[key]);
+  alert('馬場情報を保存しました。同じ開催日・競馬場のレースで共通利用します。');
+};
+$('raceDate').addEventListener('change', loadTrackConditions);
+$('venue').addEventListener('change', loadTrackConditions);
+$('saveRace').addEventListener('click', () => setTimeout(loadTrackConditions, 0));
+loadTrackConditions();
