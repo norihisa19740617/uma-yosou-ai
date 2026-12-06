@@ -225,8 +225,11 @@ function parseJraRaceEntries(html, expectedCount) {
     const horseCell = classElementBlock(row, "td", "horse");
     const nameBlock = classElementBlock(horseCell, "div", "name") ||
       classElementBlock(horseCell, "span", "name") || horseCell;
-    const nameAnchor = nameBlock.match(/<a\b[^>]*>([\s\S]*?)<\/a>/i);
-    const name = nameAnchor ? htmlText(nameAnchor[1]) : "";
+    const nameAnchor = nameBlock.match(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/i);
+    const name = nameAnchor ? htmlText(nameAnchor[2]) : "";
+    const horseHref = nameAnchor ? (nameAnchor[1].match(/href=["']([^"']+)["']/i) || [])[1] || "" : "";
+    const horseCnameMatch = horseHref.replace(/&amp;/g, "&").match(/[?&]CNAME=(pw01dud[^&"'#]+)/i);
+    const profileCname = horseCnameMatch ? decodeURIComponent(horseCnameMatch[1]) : "";
     const jockeyText = classCellText(row, "jockey");
     const jockeyParts = jockeyText.split(/\s+/).filter(Boolean);
     const jockey = jockeyParts.length >= 4 ? jockeyParts.slice(3).join(" ") : "";
@@ -241,7 +244,7 @@ function parseJraRaceEntries(html, expectedCount) {
     }
     const currentRow = row.replace(/<td\b[^>]*class=["'][^"']*\bpast\b[^"']*["'][\s\S]*?<\/td>/gi, " ");
     entries.push({
-      no, name, jockey,
+      no, name, jockey, profileCname,
       frameNo: /^([1-8])$/.test(frameNo) ? frameNo : "",
       sexAge, weightCarried,
       status: /出走取消|競走除外|取消|除外/.test(htmlText(currentRow)) ? "withdrawn" : "active"
