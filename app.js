@@ -1060,10 +1060,15 @@ function runMarginBacktest(){
    const without=weightedRunAverage(prior,false),withMargin=weightedRunAverage(prior,true);
    if(without===null||withMargin===null)return;
    if(!races.has(run.raceCname))races.set(run.raceCname,[]);
-   races.get(run.raceCname).push({id:h.id||String(h.no),name:h.name,finish:Number(run.finish),without,withMargin});
+   races.get(run.raceCname).push({
+    id:h.id||String(h.no),name:h.name,finish:Number(run.finish),without,withMargin,
+    priorRunCount:prior.length,
+    marginRunCount:prior.filter(r=>r.marginFetched===true&&Number.isFinite(Number(r.marginToWinner))).length
+   });
   });
  });
- let racesUsed=0,pairs=0,correctWithout=0,correctWith=0,changedPairs=0,shiftTotal=0,shiftCount=0,marginRuns=0;
+ let racesUsed=0,pairs=0,correctWithout=0,correctWith=0,changedOrderPairs=0,tieChangePairs=0;
+ let improvedPairs=0,worsenedPairs=0,sameOutcomePairs=0,shiftTotal=0,shiftCount=0,priorRunsUsed=0,marginRunsUsed=0;
  races.forEach(entries=>{
   const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
   if(unique.length<3)return;
@@ -1071,6 +1076,8 @@ function runMarginBacktest(){
   unique.forEach(entry=>{
    shiftTotal+=Math.abs(entry.withMargin-entry.without);
    shiftCount++;
+   priorRunsUsed+=entry.priorRunCount;
+   marginRunsUsed+=entry.marginRunCount;
   });
   for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
    const a=unique[i],b=unique[j];
@@ -1079,9 +1086,15 @@ function runMarginBacktest(){
    const actualA=a.finish<b.finish;
    const predWithout=a.without===b.without?null:a.without>b.without;
    const predWith=a.withMargin===b.withMargin?null:a.withMargin>b.withMargin;
-   if(predWithout!==predWith)changedPairs++;
-   if(predWithout===null)correctWithout+=.5;else if(predWithout===actualA)correctWithout++;
-   if(predWith===null)correctWith+=.5;else if(predWith===actualA)correctWith++;
+   const outcome=(prediction)=>prediction===null?.5:(prediction===actualA?1:0);
+   const before=outcome(predWithout),after=outcome(predWith);
+   if(predWithout!==null&&predWith!==null&&predWithout!==predWith)changedOrderPairs++;
+   else if((predWithout===null)!==(predWith===null))tieChangePairs++;
+   if(after>before)improvedPairs++;
+   else if(after<before)worsenedPairs++;
+   else sameOutcomePairs++;
+   correctWithout+=before;
+   correctWith+=after;
   }
  });
  const el=$('marginBacktestResult');
@@ -1091,7 +1104,16 @@ function runMarginBacktest(){
   return;
  }
  const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
- el.innerHTML='<div class="info">過去レースの同一出走馬を使った簡易バックテストです。各レースの予測には、そのレースより前の成績だけを使用しています。</div><p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p><p><b>着差補正なし：</b>'+base.toFixed(1)+'%　<b>着差補正あり：</b>'+adjusted.toFixed(1)+'%</p><p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p><p><b>予測順位が変わった比較：</b>'+changedPairs+'/'+pairs+'組</p><p><b>1頭あたりの平均スコア変化：</b>'+(shiftCount?(shiftTotal/shiftCount*100).toFixed(3):'0.000')+'（相対スコア）</p><p class="muted">正解率が同じでも、予測順位が入れ替わっている場合があります。順位変化数も確認し、着差補正が実際にどの程度作用したかを分けて評価します。小規模検証のため、補正値の採用・変更は対象数を増やしてから判断します。</p>';
+ const coverage=priorRunsUsed?marginRunsUsed/priorRunsUsed*100:0;
+ el.innerHTML='<div class="info">過去レースの同一出走馬を使った簡易バックテストです。各レースの予測には、そのレースより前の成績だけを使用しています。</div>'+
+ '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
+ '<p><b>着差補正なし：</b>'+base.toFixed(1)+'%　<b>着差補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
+ '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
+ '<p><b>予測順位が入れ替わった比較：</b>'+changedOrderPairs+'/'+pairs+'組　<b>同点との変化：</b>'+tieChangePairs+'組</p>'+
+ '<p><b>補正で正解に改善：</b>'+improvedPairs+'組　<b>不正解に悪化：</b>'+worsenedPairs+'組　<b>正誤変化なし：</b>'+sameOutcomePairs+'組</p>'+
+ '<p><b>着差データの利用率：</b>'+marginRunsUsed+'/'+priorRunsUsed+'走（'+coverage.toFixed(1)+'%）</p>'+
+ '<p><b>1頭あたりの平均スコア変化：</b>'+(shiftCount?(shiftTotal/shiftCount*100).toFixed(3):'0.000')+'（相対スコア）</p>'+
+ '<p class="muted">正解・不正解の改善数と悪化数、順位の入れ替わり、着差データの利用率を分けて表示しています。小規模検証のため、補正値の採用・変更は対象数を増やしてから判断します。</p>';
 }
 $('runMarginBacktest')?.addEventListener('click',runMarginBacktest);
 
