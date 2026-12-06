@@ -65,21 +65,21 @@ function runLevelFactor(run){
  const localFactor=local?(/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|G[123]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name)?.97:.90):1;
  return classFactor*localFactor;
 }
-function jraRunPerformance(run){
+function jraRunPerformance(run,includeMargin=true){
  const finish=Number(run.finish),field=Number(run.fieldSize);
  if(!Number.isFinite(finish)||finish<1)return null;
  let value=Number.isFinite(field)&&field>=finish&&field>1?(field-finish)/(field-1):finish===1?1:finish===2?.88:finish===3?.78:finish<=5?.62:finish<=8?.45:.25;
  const popularity=Number(run.popularity);
  if(Number.isFinite(popularity)&&popularity>0)value+=Math.max(-.08,Math.min(.08,(popularity-finish)*.015));
- if(run.marginFetched===true&&finish>1&&Number.isFinite(Number(run.marginToWinner))){
+ if(includeMargin&&run.marginFetched===true&&finish>1&&Number.isFinite(Number(run.marginToWinner))){
   const gap=Number(run.marginToWinner);
   value+=(gap<=.3?.035:gap<=.75?.025:gap<=1.5?.015:gap<=3?0:gap<=5?-.02:-.04);
  }
  return Math.max(0,Math.min(1,value))*runLevelFactor(run);
 }
-function weightedRunAverage(runs){
+function weightedRunAverage(runs,includeMargin=true){
  let total=0,weight=0;
- runs.forEach((run,index)=>{const value=jraRunPerformance(run);if(value===null)return;const w=Math.pow(.82,index);total+=value*w;weight+=w;});
+ runs.forEach((run,index)=>{const value=jraRunPerformance(run,includeMargin);if(value===null)return;const w=Math.pow(.82,index);total+=value*w;weight+=w;});
  return weight?total/weight:null;
 }
 function jraHistoryScores(h){
@@ -1048,6 +1048,47 @@ async function maybeAutoFetchJraEntries(raceData) {
   }
 }
 
+
+function runMarginBacktest(){
+ const races=new Map();
+ horses.forEach(h=>{
+  const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
+  runs.forEach((run,index)=>{
+   if(!run.raceCname||!Number.isFinite(Number(run.finish))||Number(run.finish)<1)return;
+   const prior=runs.slice(index+1).filter(r=>jraRunPerformance(r,false)!==null).slice(0,5);
+   if(prior.length<2)return;
+   const without=weightedRunAverage(prior,false),withMargin=weightedRunAverage(prior,true);
+   if(without===null||withMargin===null)return;
+   if(!races.has(run.raceCname))races.set(run.raceCname,[]);
+   races.get(run.raceCname).push({id:h.id||String(h.no),name:h.name,finish:Number(run.finish),without,withMargin});
+  });
+ });
+ let racesUsed=0,pairs=0,correctWithout=0,correctWith=0;
+ races.forEach(entries=>{
+  const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
+  if(unique.length<3)return;
+  racesUsed++;
+  for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
+   const a=unique[i],b=unique[j];
+   if(a.finish===b.finish)continue;
+   pairs++;
+   const actualA=a.finish<b.finish;
+   const predWithout=a.without===b.without?null:a.without>b.without;
+   const predWith=a.withMargin===b.withMargin?null:a.withMargin>b.withMargin;
+   if(predWithout===null)correctWithout+=.5;else if(predWithout===actualA)correctWithout++;
+   if(predWith===null)correctWith+=.5;else if(predWith===actualA)correctWith++;
+  }
+ });
+ const el=$('marginBacktestResult');
+ if(!el)return;
+ if(!racesUsed||!pairs){
+  el.textContent='検証に必要な同一レース出走馬の重複データがまだ不足しています。全頭の過去成績を取得した状態で、今後データを蓄積してから再確認してください。';
+  return;
+ }
+ const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
+ el.innerHTML='<div class="info">過去レースの同一出走馬を使った簡易バックテストです。各レースの予測には、そのレースより前の成績だけを使用しています。</div><p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p><p><b>着差補正なし：</b>'+base.toFixed(1)+'%　<b>着差補正あり：</b>'+adjusted.toFixed(1)+'%</p><p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p><p class="muted">これは登録馬の過去成績が重複するレースに限った小規模検証です。現時点では補正値の採用・変更を決めず、対象数を増やして傾向を確認します。</p>';
+}
+$('runMarginBacktest')?.addEventListener('click',runMarginBacktest);
 
 async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
