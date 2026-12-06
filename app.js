@@ -71,6 +71,10 @@ function jraRunPerformance(run){
  let value=Number.isFinite(field)&&field>=finish&&field>1?(field-finish)/(field-1):finish===1?1:finish===2?.88:finish===3?.78:finish<=5?.62:finish<=8?.45:.25;
  const popularity=Number(run.popularity);
  if(Number.isFinite(popularity)&&popularity>0)value+=Math.max(-.08,Math.min(.08,(popularity-finish)*.015));
+ if(run.marginFetched===true&&finish>1&&Number.isFinite(Number(run.marginToWinner))){
+  const gap=Number(run.marginToWinner);
+  value+=(gap<=.3?.035:gap<=.75?.025:gap<=1.5?.015:gap<=3?0:gap<=5?-.02:-.04);
+ }
  return Math.max(0,Math.min(1,value))*runLevelFactor(run);
 }
 function weightedRunAverage(runs){
