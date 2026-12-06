@@ -1,3 +1,4 @@
+const TRACK_STORE_KEY = 'uma_track_conditions_v1';
 const $=id=>document.getElementById(id);
 let horses=JSON.parse(localStorage.getItem('uma_horses')||'[]');
 const fields=['ability','course','form','pace','condition','jockeyScore','draw','bias'];
@@ -691,7 +692,6 @@ umaOcrButton.onclick = async () => {
 
 
 // 当日馬場情報：開催日・競馬場単位で保存し、同条件の各レースから共通参照する
-const TRACK_STORE_KEY = 'uma_track_conditions_v1';
 function currentTrackKey() {
   const date = $('raceDate').value;
   const venue = $('venue').value.trim();
