@@ -1,16 +1,5 @@
 const JRA_BASE = "https://jra.jp";
-const VENUES = {
-  "中山": "/keiba/baba/",
-  "阪神": "/keiba/baba/index2.html",
-  "中京": "/keiba/baba/index3.html",
-  "京都": "/keiba/baba/index4.html",
-  "東京": "/keiba/baba/index5.html",
-  "小倉": "/keiba/baba/index6.html",
-  "福島": "/keiba/baba/index7.html",
-  "新潟": "/keiba/baba/index8.html",
-  "札幌": "/keiba/baba/index9.html",
-  "函館": "/keiba/baba/index10.html"
-};
+const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
@@ -28,9 +17,34 @@ function clean(html) {
     .replace(/&lt;/g, "<")
     .replace(/\s+/g, " ");
 }
-async function getTrack(venue) {
-  const path = VENUES[venue];
-  if (!path) throw new Error("未対応の競馬場です");
+async function getPublishedVenuePaths() {
+  const response = await fetch(JRA_BASE + "/keiba/baba/", {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
+  });
+  if (!response.ok) throw new Error("JRA公式の馬場情報一覧を取得できません: " + response.status);
+  const bytes = await response.arrayBuffer();
+  const html = new TextDecoder("shift_jis").decode(bytes);
+  const paths = {};
+  const anchors = html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  for (const match of anchors) {
+    const href = match[1].replace(/&amp;/g, "&");
+    const label = clean(match[2]);
+    for (const venue of VENUES) {
+      if (label.includes(venue + "競馬場")) {
+        const target = new URL(href, JRA_BASE + "/keiba/baba/");
+        if (target.origin === JRA_BASE && target.pathname.startsWith("/keiba/baba/")) {
+          paths[venue] = target.pathname + target.search;
+        }
+      }
+    }
+  }
+  return paths;
+}
+async function getTrack(venue, publishedPaths) {
+  if (!VENUES.includes(venue)) throw new Error("未対応の競馬場です");
+  const paths = publishedPaths || await getPublishedVenuePaths();
+  const path = paths[venue];
+  if (!path) throw new Error("JRA公式サイトで今週の" + venue + "競馬場の馬場情報は公開されていません。自動登録は行いません。");
   const response = await fetch(JRA_BASE + path, {
     headers: { "User-Agent": "UMA-Yosou-AI/1.0 (JRA track info reader)" }
   });
@@ -73,9 +87,13 @@ export default {
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
     if (url.pathname === "/tracks") {
       const results = [];
+      let publishedPaths = {};
+      try { publishedPaths = await getPublishedVenuePaths(); } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 502, headers: cors });
+      }
       for (const venue of Object.keys(VENUES)) {
         try {
-          results.push({ ok: true, data: await getTrack(venue) });
+          results.push({ ok: true, data: await getTrack(venue, publishedPaths) });
         } catch (error) {
           results.push({ ok: false, venue, error: error.message });
         }
@@ -90,9 +108,11 @@ export default {
     }
     if (url.pathname === "/debug") {
       const venue = url.searchParams.get("venue") || "中京";
-      const path = VENUES[venue];
-      if (!path) return Response.json({ ok: false, error: "未対応の競馬場です" }, { status: 400, headers: cors });
+      if (!VENUES.includes(venue)) return Response.json({ ok: false, error: "未対応の競馬場です" }, { status: 400, headers: cors });
       try {
+        const paths = await getPublishedVenuePaths();
+        const path = paths[venue];
+        if (!path) return Response.json({ ok: false, error: "JRA公式サイトで今週の" + venue + "競馬場の馬場情報は公開されていません。" }, { status: 404, headers: cors });
         const response = await fetch(JRA_BASE + path, {
           headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
         });
