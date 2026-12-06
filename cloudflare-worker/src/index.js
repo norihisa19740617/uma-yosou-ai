@@ -202,13 +202,13 @@ async function getTrack(venue, publishedPaths) {
 
 function classCellText(row, className) {
   const match = row.match(new RegExp(
-    '<td\\\\b[^>]*class="[^"]*\\\\b' + className + '\\\\b[^"]*"[^>]*>([\\\\s\\\\S]*?)<\\\\/td>', "i"
+    '<td\\b[^>]*class="[^"]*\\b' + className + '\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/td>', "i"
   ));
   return match ? htmlText(match[1]) : "";
 }
 function classElementBlock(html, tagName, className) {
   const match = html.match(new RegExp(
-    '<' + tagName + '\\\\b[^>]*class="[^"]*\\\\b' + className + '\\\\b[^"]*"[^>]*>([\\\\s\\\\S]*?)<\\\\/' + tagName + '>', "i"
+    '<' + tagName + '\\b[^>]*class="[^"]*\\b' + className + '\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/' + tagName + '>', "i"
   ));
   return match ? match[1] : "";
 }
