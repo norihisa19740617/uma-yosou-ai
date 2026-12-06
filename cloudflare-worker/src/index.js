@@ -17,6 +17,72 @@ function clean(html) {
     .replace(/&lt;/g, "<")
     .replace(/\s+/g, " ");
 }
+
+const NETKEIBA_BASE = "https://race.netkeiba.com";
+const VENUE_CODES = { "札幌":"01", "函館":"02", "福島":"03", "新潟":"04", "東京":"05", "中山":"06", "中京":"07", "京都":"08", "阪神":"09", "小倉":"10" };
+function htmlText(value) {
+  return String(value || "").replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'").replace(/&gt;/g, ">").replace(/&lt;/g, "<")
+    .replace(/\\s+/g, " ").trim();
+}
+function classText(block, className) {
+  const escaped = className.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\async function getPublishedVenuePaths() {");
+  const re = new RegExp("<([a-z0-9]+)\\\\b[^>]*class=[\\\"'][^\\\"']*(?:^|\\\\s)" + escaped + "(?:\\\\s|$)[^\\\"']*[\\\"'][^>]*>([\\\\s\\\\S]*?)<\\\\/\\\\1>", "i");
+  const match = block.match(re);
+  return match ? htmlText(match[2]) : "";
+}
+function classifyRace(title, block) {
+  const gradeIcon = block.match(/Icon_GradeType(?:\\s|\\\")*([123])/i);
+  const gradeText = title.match(/(?:J\\s*[・.]?\\s*)?G\\s*([123１-３]|Ⅰ|Ⅱ|Ⅲ)/i);
+  const gradeValue = gradeIcon ? gradeIcon[1] : gradeText ? ({ "Ⅰ":"1","Ⅱ":"2","Ⅲ":"3","１":"1","２":"2","３":"3" }[gradeText[1]] || gradeText[1]) : "";
+  if (gradeValue) return { type:"重賞", raceClass:({ "1":"G1","2":"G2","3":"G3" })[gradeValue] || "" };
+  const flat = title.match(/新馬|未勝利|[１1]勝クラス|[２2]勝クラス|[３3]勝クラス|オープン/);
+  if (flat) {
+    const t = flat[0].replace(/[１２３]/g, c => String("１２３".indexOf(c)+1));
+    const value = t === "新馬" ? "新馬" : t === "未勝利" ? "未勝利" : t.includes("1勝") ? "1勝クラス" : t.includes("2勝") ? "2勝クラス" : t.includes("3勝") ? "3勝クラス" : "オープン";
+    return { type:"平場", raceClass:value };
+  }
+  return { type:"", raceClass:"" };
+}
+async function getRaceInfo(date, venue, raceNo) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
+    throw new Error("開催日・競馬場・レース番号を確認してください。");
+  }
+  const compactDate = date.replace(/-/g, "");
+  const url = NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate;
+  const response = await fetch(url, { headers: { "User-Agent":"Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)", "Referer": NETKEIBA_BASE + "/top/race_list.html" } });
+  if (!response.ok) throw new Error("netkeibaのレース一覧を取得できません: " + response.status);
+  const html = await response.text();
+  const items = html.match(/<li\\b[^>]*class=["'][^"']*RaceList_DataItem[^"']*["'][^>]*>[\\s\\S]*?<\\/li>/gi) || [];
+  const wantedCode = VENUE_CODES[venue];
+  for (const block of items) {
+    const link = block.match(/href=["'][^"']*race_id=(\\d{12})/i);
+    if (!link) continue;
+    const raceId = link[1];
+    if (raceId.slice(4,6) !== wantedCode) continue;
+    const num = classText(block, "Race_Num").match(/(\\d{1,2})\\s*R/i)?.[1] || "";
+    if (num !== raceNo.replace("R","")) continue;
+    const title = classText(block, "ItemTitle");
+    const distanceText = classText(block, "RaceList_ItemLong");
+    const startTime = classText(block, "RaceList_Itemtime");
+    const horsesText = classText(block, "RaceList_Itemnumber");
+    const distanceMatch = distanceText.match(/(芝|ダ|ダート|障害)\\s*(\\d{3,4})\\s*m?/);
+    if (!title || !distanceMatch) throw new Error("該当レースは見つかりましたが、詳細項目を読み取れませんでした。");
+    const classification = classifyRace(title, block);
+    return {
+      date, venue, raceNo, raceId, raceName:title,
+      surface: distanceMatch[1] === "芝" ? "芝" : distanceMatch[1] === "障害" ? "障害" : "ダート",
+      distance: distanceMatch[2] + "m", startTime,
+      fieldSize: (horsesText.match(/\\d+/) || [])[0] || "",
+      type: classification.type, raceClass: classification.raceClass,
+      source: url, fetchedAt:new Date().toISOString()
+    };
+  }
+  throw new Error("指定日の" + venue + " " + raceNo + "は、netkeibaの公開レース一覧で確認できませんでした。開催日・競馬場を確認してください。");
+}
+
 async function getPublishedVenuePaths() {
   const response = await fetch(JRA_BASE + "/keiba/baba/", {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
@@ -85,6 +151,17 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
+    if (url.pathname === "/race") {
+      const date = url.searchParams.get("date") || "";
+      const venue = url.searchParams.get("venue") || "";
+      const raceNo = url.searchParams.get("no") || "";
+      try {
+        const data = await getRaceInfo(date, venue, raceNo);
+        return Response.json({ ok:true, data }, { headers:cors });
+      } catch (error) {
+        return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
     if (url.pathname === "/tracks") {
       const results = [];
       let publishedPaths = {};
