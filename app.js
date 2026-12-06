@@ -758,6 +758,7 @@ $('fetchJraTrack').onclick = async () => {
     $('trackDirt').value = all[key].dirt;
     $('trackWeather').value = all[key].weather;
     showTrackStatus(all[key]);
+    render();
     alert(venue + 'のJRA公式馬場情報を取得・保存しました。同じ開催日・競馬場のレースで共通利用します。');
   } catch (error) {
     alert('自動取得できませんでした。\n' + error.message + '\n未確認の情報は登録していません。');
@@ -789,6 +790,7 @@ $('saveTrackConditions').onclick = () => {
   };
   localStorage.setItem(TRACK_STORE_KEY, JSON.stringify(all));
   showTrackStatus(all[key]);
+  render();
   alert('馬場情報を保存しました。同じ開催日・競馬場のレースで共通利用します。');
 };
 $('raceDate').addEventListener('change', loadTrackConditions);
