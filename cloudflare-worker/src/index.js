@@ -430,7 +430,7 @@ async function enrichJraHorseMargins(profiles) {
         profile.marginUnmatchedRuns.push({horseName:profile.name||"",normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果ページ未取得"});
         return;
       }
-      run.marginResultNamesSample=[...new Set([...rows.keys()].filter(name=>name&&!/^\\d/.test(name)))].slice(0,12);
+      run.marginResultNamesSample=[...new Set([...rows.keys()].filter(name=>name&&!/^\d/.test(name)))].slice(0,12);
       run.marginNormalizedProfileName=key;
       let margin=rows.get(key);
       if(!margin){
