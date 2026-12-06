@@ -37,8 +37,21 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="info" id="classHelp">重賞または平場を選ぶと、該当するグレード・クラスを選択できます。</div>
 <div class="actions"><button class="btn secondary" id="saveRace">レース情報を保存</button></div>
 </section>
+<section class="card" id="trackConditionsCard">
+<h2>② 当日馬場情報（JRA公式）</h2>
+<p class="sub">開催日・競馬場ごとに保存し、同じ開催日の各レースで共通利用します。</p>
+<div class="info" id="trackStatus">開催日と競馬場を入力すると、保存済みの馬場情報を確認できます。</div>
+<div class="actions"><button class="btn secondary" type="button" id="openJraTrack">JRA公式 馬場情報を開く</button></div>
+<div class="row">
+ <div><label>芝コース</label><select id="trackTurf"><option value="">未確認</option><option value="良">良</option><option value="稍重">稍重</option><option value="重">重</option><option value="不良">不良</option></select></div>
+ <div><label>ダートコース</label><select id="trackDirt"><option value="">未確認</option><option value="良">良</option><option value="稍重">稍重</option><option value="重">重</option><option value="不良">不良</option></select></div>
+</div>
+<div><label>天候</label><select id="trackWeather"><option value="">未確認</option><option>晴</option><option>曇</option><option>雨</option><option>小雨</option><option>雪</option><option>みぞれ</option></select></div>
+<div class="actions"><button class="btn" type="button" id="saveTrackConditions">確認した馬場情報を保存・共通反映</button></div>
+<p class="muted" style="margin-top:8px">※JRA公式ページの内容を確認して登録してください。現行PWAからJRAページを直接自動取得する機能は未確認のため、未確認情報を自動で補完しません。</p>
+</section>
 <section class="card">
-<h2>② 出馬表の登録</h2>
+<h2>③ 出馬表の登録</h2>
 <p class="sub">出馬表画像を選択し、画像全体を読み取って全頭登録する方式を目指しています。</p>
 <label>出馬表画像（読み込み・確認用）</label><input id="imageInput" type="file" accept="image/*">
 <div id="imagePreview" class="muted" style="margin-top:7px"></div>
@@ -81,7 +94,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
 </section>
-<footer>UMA予想AI 試作版 v0.7 · 入力データはこの端末内に保存されます</footer>
+<footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body></html>
