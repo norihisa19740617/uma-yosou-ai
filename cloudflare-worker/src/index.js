@@ -54,8 +54,30 @@ async function getRaceInfo(date, venue, raceNo) {
   const response = await fetch(url, { headers: { "User-Agent":"Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)", "Referer": NETKEIBA_BASE + "/top/race_list.html" } });
   if (!response.ok) throw new Error("netkeibaのレース一覧を取得できません: " + response.status);
   const contentType = response.headers.get("content-type") || "";
-  const charset = contentType.match(/charset=([^;]+)/i)?.[1]?.trim() || "utf-8";
-  const html = new TextDecoder(charset).decode(await response.arrayBuffer());
+  const bytes = await response.arrayBuffer();
+  const headerCharset = contentType.match(/charset=([^;]+)/i)?.[1]?.trim() || "";
+  const head = new TextDecoder("utf-8").decode(bytes.slice(0, 4096));
+  const metaCharset = head.match(/<meta[^>]+charset\\s*=\\s*["']?([a-z0-9_-]+)/i)?.[1] || "";
+  const candidates = [...new Set([headerCharset, metaCharset, "utf-8", "euc-jp", "shift_jis"].filter(Boolean))];
+  let html = "";
+  let bestScore = -Infinity;
+  for (const charset of candidates) {
+    try {
+      const decoded = new TextDecoder(charset).decode(bytes);
+      const raceItems = (decoded.match(/RaceList_DataItem/g) || []).length;
+      const raceIds = (decoded.match(/race_id=\\d{12}/g) || []).length;
+      const replacementChars = (decoded.match(/\\uFFFD/g) || []).length;
+      const japaneseLabels = ["競馬場", "未勝利", "新馬", "ダート", "芝", "頭"].reduce((sum, word) => sum + (decoded.split(word).length - 1), 0);
+      const score = raceItems * 100 + raceIds * 20 + japaneseLabels * 5 - replacementChars * 1000;
+      if (score > bestScore) {
+        bestScore = score;
+        html = decoded;
+      }
+    } catch (error) {
+      // Unsupported charset: try the next candidate.
+    }
+  }
+  if (!html) throw new Error("netkeibaページの文字コードを判定できませんでした。");
   const items = html.match(/<li\b[^>]*class=["'][^"']*RaceList_DataItem[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [];
   const wantedCode = VENUE_CODES[venue];
   for (const block of items) {
