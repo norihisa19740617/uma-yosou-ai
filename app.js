@@ -1084,7 +1084,7 @@ async function fetchJraHorseProfiles() {
   const sampleProfile=profiles.find(p=>p.marginProfileName);
   const profileName=sampleProfile?.marginProfileName||'未取得';
   const resultNames=(profiles.find(p=>Array.isArray(p.marginResultNameSample)&&p.marginResultNameSample.length)?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
-  const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'）'));
+  const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
   const unmatchedText=unmatched.length?' 未照合例：'+unmatched.slice(0,3).join('／')+'。':'';
   status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差：'+marginCount+'走（リンク '+marginCnames+'件／結果ページ '+marginPages+'件／結果表の馬名 '+parsedRows+'件／照合 '+marginMatches+'走）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。'+unmatchedText+'取得できなかった馬は評価に加えていません。';
  }catch(error){
