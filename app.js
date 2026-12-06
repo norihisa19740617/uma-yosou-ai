@@ -43,13 +43,26 @@ function updateRecordOptions(selected=''){
 }
 function classAdjustment(h){return adjustments[h.classRecord]||0;}
 // JRA公式プロフィールの過去成績から、能力・近走・コース適性を控えめに自動採点
+const NAR_VENUES=['門別','盛岡','水沢','浦和','船橋','大井','川崎','金沢','笠松','名古屋','園田','姫路','高知','佐賀','ばんえい'];
+function runJurisdiction(run){
+ const venue=String(run.venue||'');
+ if(NAR_VENUES.some(name=>venue.includes(name)))return '地方';
+ if(['札幌','函館','福島','新潟','東京','中山','中京','京都','阪神','小倉'].some(name=>venue.includes(name)))return '中央';
+ return '不明';
+}
+function runLevelFactor(run){
+ if(runJurisdiction(run)!=='地方')return 1;
+ const name=String(run.raceName||'');
+ if(/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name))return .97;
+ return .90;
+}
 function jraRunPerformance(run){
  const finish=Number(run.finish),field=Number(run.fieldSize);
  if(!Number.isFinite(finish)||finish<1)return null;
  let value=Number.isFinite(field)&&field>=finish&&field>1?(field-finish)/(field-1):finish===1?1:finish===2?.88:finish===3?.78:finish<=5?.62:finish<=8?.45:.25;
  const popularity=Number(run.popularity);
  if(Number.isFinite(popularity)&&popularity>0)value+=Math.max(-.08,Math.min(.08,(popularity-finish)*.015));
- return Math.max(0,Math.min(1,value));
+ return Math.max(0,Math.min(1,value))*runLevelFactor(run);
 }
 function weightedRunAverage(runs){
  let total=0,weight=0;
