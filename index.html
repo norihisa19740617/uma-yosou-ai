@@ -33,7 +33,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <h2>① レース情報</h2>
 <div class="row"><div><label>開催日</label><input id="raceDate" type="date"></div><div><label>競馬場</label><input id="venue" placeholder="例：東京"></div></div>
 <div class="row"><div><label>レース番号</label><input id="raceNo" placeholder="例：11R"></div><div><label>レース名</label><input id="raceName" placeholder="例：ジャパンカップ"></div></div>
-<div class="row"><div><label>レース区分</label><select id="raceType"><option value="">選択してください</option><option value="重賞">重賞</option><option value="平場">平場</option></select></div><div><label>グレード・クラス</label><select id="raceClass"><option value="">先にレース区分を選択</option></select></div></div>
+<div class="row"><div><label>レースの芝・ダート</label><select id="raceSurface"><option value="">選択してください</option><option value="芝">芝</option><option value="ダート">ダート</option></select></div><div><label>レース区分</label><select id="raceType"><option value="">選択してください</option><option value="重賞">重賞</option><option value="平場">平場</option></select></div><div><label>グレード・クラス</label><select id="raceClass"><option value="">先にレース区分を選択</option></select></div></div>
 <div class="info" id="classHelp">重賞または平場を選ぶと、該当するグレード・クラスを選択できます。</div>
 <div class="actions"><button class="btn secondary" id="saveRace">レース情報を保存</button></div>
 </section>
@@ -66,6 +66,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><div><label>騎手</label><input id="jockey" placeholder="騎手名"></div><div><label>JRA公式レーティング</label><input id="rating" type="number" min="0" max="150" placeholder="未確認なら空欄"></div></div>
 <label>脚質</label><select id="runningStyle"><option value="unknown">未確認</option><option value="escape">逃げ</option><option value="front">先行</option><option value="stalker">差し</option><option value="closer">追込</option><option value="自在">自在</option></select>
 <div class="info">JRA公式レーティングの数値と、UMA独自の100点評価は別々に保存します。レーティングからの換算点（0〜15点）は試作版の仮ルールです。公式の採点方法ではありません。</div>
+<label>今回の馬場状態への適性（過去の同条件実績を基準に選択）</label>
+<select id="trackFit"><option value="">未確認（補正なし）</option><option value="strong">得意（＋1.5点）</option><option value="slightGood">やや得意（＋0.75点）</option><option value="neutral">普通（補正なし）</option><option value="slightPoor">やや苦手（−0.75点）</option><option value="poor">苦手（−1.5点）</option></select>
+<div class="info">この補正は、開催日・競馬場・芝/ダートを設定し、JRA公式の当日馬場情報が保存されている場合だけ適用します。実績が不明な場合は「未確認」のままにしてください。</div>
 <label>クラス実績（能力・過去成績の補正）</label>
 <select id="classRecord"><option value="">先にレース区分を選択</option></select>
 <div class="info" id="recordHelp">レース区分を選ぶと、該当する実績項目が表示されます。</div>
@@ -96,5 +99,5 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body></html>
