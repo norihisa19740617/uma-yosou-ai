@@ -353,12 +353,17 @@ function parseJraRaceMargins(html) {
   let cumulative=0;
   for(const row of rows){
     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>htmlText(match[1]));
-    if(cells.length<9 || !/^\d+$/.test(cells[0]||"") || !cells[3])continue;
-    const finish=Number(cells[0]), marginText=cells[8]||"";
+    if(cells.length<9)continue;
+    const finishText=(cells[0]||"").replace(/[^0-9]/g,"");
+    const horseName=cells[3]||"";
+    if(!finishText||!horseName)continue;
+    const finish=Number(finishText), marginText=cells[8]||"";
     const gap=finish===1?0:jraMarginLengths(marginText);
     if(gap===null)continue;
     cumulative=finish===1?0:cumulative+gap;
-    result.set(cells[3],{finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true});
+    const value={finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true};
+    result.set(horseName,value);
+    result.set(normalizeJraHorseName(horseName),value);
   }
   return result;
 }
@@ -389,10 +394,16 @@ async function enrichJraHorseMargins(profiles) {
   profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,5).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
   const raceResults=await fetchJraRaceMargins(targets);
   const pageCount=raceResults.size;
+  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\d/.test(key))).size,0);
+  const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\d/.test(key))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
     const key=normalizeJraHorseName(profile.name);
     profile.marginCnameCount=profile.runs.slice(0,5).filter(run=>run.raceCname).length;
     profile.marginPageCount=pageCount;
+    profile.marginParsedRowCount=parsedRowCount;
+    profile.marginProfileName=profile.name||"";
+    profile.marginResultNameSample=resultNameSample;
+    profile.marginNormalizedProfileName=key;
     profile.marginMatchedCount=0;
     profile.runs.forEach(run=>{
       if(!run.raceCname)return;
