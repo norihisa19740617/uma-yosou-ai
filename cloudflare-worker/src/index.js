@@ -35,7 +35,8 @@ async function getTrack(venue) {
     headers: { "User-Agent": "UMA-Yosou-AI/1.0 (JRA track info reader)" }
   });
   if (!response.ok) throw new Error("JRA公式ページの取得に失敗しました: " + response.status);
-  const html = await response.text();
+  const bytes = await response.arrayBuffer();
+  const html = new TextDecoder("shift_jis").decode(bytes);
   const text = clean(html);
   const dateMatch = text.match(/(第\d+回[^。]{0,30}?競馬第\d+日（\d{4}年\d+月\d+日）)/);
   const weather = text.match(/天候：?\s*(晴|曇|雨|小雨|雪|みぞれ)/)?.[1] || null;
@@ -77,7 +78,8 @@ export default {
         const response = await fetch(JRA_BASE + path, {
           headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
         });
-        const html = await response.text();
+        const bytes = await response.arrayBuffer();
+        const html = new TextDecoder("shift_jis").decode(bytes);
         const text = clean(html);
         const start = text.indexOf("馬場状態");
         return Response.json({
