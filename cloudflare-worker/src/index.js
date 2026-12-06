@@ -234,7 +234,7 @@ function parseJraRaceEntries(html, expectedCount) {
     const weightCarried = jockeyParts.length >= 3 ? jockeyParts[1] + " " + jockeyParts[2] : "";
     const frameCell = row.match(/<td\b[^>]*class=["'][^"']*\bwaku\b[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
     const frameAlt = frameCell ? frameCell[1].match(/alt=["'](?:枠)?([1-8])/i) : null;
-    const frameNo = frameAlt ? frameAlt[1] : classCellText(row, "waku").replace(/\\D/g, "");
+    const frameNo = frameAlt ? frameAlt[1] : classCellText(row, "waku").replace(/\D/g, "");
     if (!/^([1-9]|1[0-8])$/.test(no) || !name || !jockey) {
       skipped.push({ no, name, jockey, reason: "馬番・馬名・騎手のいずれかを読み取れません" });
       continue;
