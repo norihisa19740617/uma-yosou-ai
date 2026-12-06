@@ -347,12 +347,22 @@ function jraMarginLengths(value) {
   const number=s.match(/\d+(?:\.\d+)?/);
   return number?Number(number[0]):null;
 }
+function jraCellText(value) {
+  return String(value||"")
+    .replace(/<img\\b[^>]*\\balt=["']([^"']*)["'][^>]*>/gi," $1 ")
+    .replace(/<area\\b[^>]*\\balt=["']([^"']*)["'][^>]*>/gi," $1 ")
+    .replace(/<[^>]+>/g," ")
+    .replace(/&nbsp;|&#160;/g," ")
+    .replace(/&amp;/g,"&").replace(/&quot;/g,'"')
+    .replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<")
+    .replace(/\\s+/g," ").trim();
+}
 function parseJraRaceMargins(html) {
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
   let cumulative=0;
   for(const row of rows){
-    const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>htmlText(match[1]));
+    const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
     if(cells.length<9)continue;
     const finishText=(cells[0]||"").replace(/[^0-9]/g,"");
     const horseName=cells[3]||"";
