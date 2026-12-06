@@ -831,11 +831,11 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   note.className = 'muted';
   const profileCount = entries.filter(entry => entry.profileCname).length;
   const ratingCount = entries.filter(entry => entry.rating).length;
-  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・騎手・Rtを確認してから登録してください。';
+  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
   panel.appendChild(note);
   const header = document.createElement('div');
-  header.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 66px;gap:5px;margin-top:10px;font-size:11px;color:var(--muted);';
-  ['馬番','馬名','騎手','Rt'].forEach(label => {
+  header.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1.25fr) 66px minmax(0,1fr);gap:5px;margin-top:10px;font-size:11px;color:var(--muted);';
+  ['馬番','馬名','Rt','騎手'].forEach(label => {
     const cell = document.createElement('div');
     cell.textContent = label;
     header.appendChild(cell);
@@ -849,7 +849,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     const entryRatingCategory = entry.ratingCategory || (embeddedRating ? embeddedRating[2].replace(/\\s+/g, '') : '');
     const cleanJockey = embeddedRating ? jockeyRaw.slice(0, embeddedRating.index).trim() : jockeyRaw;
     const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 66px;gap:5px;margin:7px 0;align-items:center;';
+    row.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1.25fr) 66px minmax(0,1fr);gap:5px;margin:7px 0;align-items:center;';
     const no = document.createElement('input');
     no.type = 'number'; no.min = '1'; no.max = '18'; no.value = String(entry.no || '');
     const name = document.createElement('input');
@@ -858,11 +858,11 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     jockey.type = 'text'; jockey.value = cleanJockey; jockey.placeholder = '騎手';
     const rating = document.createElement('input');
     rating.type = 'text'; rating.value = entryRating ? String(entryRating) + (entryRatingCategory ? ' ' + entryRatingCategory : '') : ''; rating.placeholder = 'Rt';
-    [no,name,jockey,rating].forEach(input => {
+    [no,name,rating,jockey].forEach(input => {
       input.style.minWidth = '0'; input.style.padding = '8px 5px'; input.style.fontSize = '12px';
       input.setAttribute('aria-label', (index + 1) + '頭目 ' + (input === no ? '馬番' : input === name ? '馬名' : input === jockey ? '騎手' : 'レーティング'));
     });
-    row.append(no,name,jockey,rating);
+    row.append(no,name,rating,jockey);
     panel.appendChild(row);
     rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active'});
   });
