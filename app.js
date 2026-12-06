@@ -66,7 +66,7 @@ function currentTrackData(){
 }
 function trackFitAdjustment(h){
  const track=currentTrackData(),surface=$('raceSurface')?.value;
- if(!track||!surface||!h.trackFit)return 0;
+ if(!track||!['芝','ダート'].includes(surface)||!h.trackFit)return 0;
  const going=surface==='芝'?track.turf:track.dirt;
  if(!going)return 0;
  const adjustments={strong:1.5,slightGood:0.75,neutral:0,slightPoor:-0.75,poor:-1.5};
@@ -125,12 +125,25 @@ window.editHorse=id=>{
 window.deleteHorse=id=>{if(confirm('この馬を削除しますか？')){horses=horses.filter(h=>h.id!==id);persist();}};
 $('clearHorse').onclick=clearForm;
 $('clearAll').onclick=()=>{if(confirm('登録馬をすべて削除しますか？')){horses=[];persist();}};
+function currentRaceFormData(){
+ return {
+  date:$('raceDate').value,venue:$('venue').value,no:$('raceNo').value,
+  name:$('raceName').value,type:$('raceType').value,raceClass:$('raceClass').value,
+  surface:$('raceSurface').value,distance:$('raceDistance')?.value||'',
+  startTime:$('raceStartTime')?.value||'',fieldSize:$('raceFieldSize')?.value||''
+ };
+}
 $('saveRace').onclick=()=>{
- const race={date:$('raceDate').value,venue:$('venue').value,no:$('raceNo').value,name:$('raceName').value,type:$('raceType').value,raceClass:$('raceClass').value,surface:$('raceSurface').value};
+ const race={...currentRaceFormData(),raceId:window.umaRaceInfo?.raceId||'',source:window.umaRaceInfo?.source||''};
  localStorage.setItem('uma_race',JSON.stringify(race));alert('レース情報を端末内に保存しました。');
 };
 const race=JSON.parse(localStorage.getItem('uma_race')||'{}');
-$('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';$('raceSurface').value=race.surface||'';updateClassOptions(race.raceClass||'');
+$('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';$('raceSurface').value=race.surface||'';
+if($('raceDistance'))$('raceDistance').value=race.distance||'';
+if($('raceStartTime'))$('raceStartTime').value=race.startTime||'';
+if($('raceFieldSize'))$('raceFieldSize').value=race.fieldSize?(race.fieldSize+'頭'):'';
+window.umaRaceInfo=race.raceId?{raceId:race.raceId,source:race.source||''}:null;
+updateClassOptions(race.raceClass||'');
 $('importEntries').onclick=()=>{
  const source=$('entryText').value.trim();
  if(!source){alert('馬番・馬名・騎手の3列を入力してください。');return;}
@@ -798,3 +811,48 @@ $('venue').addEventListener('change', loadTrackConditions);
 $('raceSurface').addEventListener('change', render);
 $('saveRace').addEventListener('click', () => setTimeout(loadTrackConditions, 0));
 loadTrackConditions();
+
+// 開催日・競馬場・レース番号が揃うと、netkeiba公開レース一覧から自動取得
+let lastRaceLookupKey='';
+let raceLookupBusy=false;
+async function maybeAutoFetchRaceInfo(){
+ const date=$('raceDate').value,venue=$('venue').value,no=$('raceNo').value;
+ if(!date||!venue||!no){lastRaceLookupKey='';return;}
+ const key=[date,venue,no].join('|');
+ if(key===lastRaceLookupKey||raceLookupBusy)return;
+ lastRaceLookupKey=key;
+ const status=$('autoRaceStatus');
+ if(status)status.textContent='レース情報を自動取得しています…';
+ raceLookupBusy=true;
+ try{
+  const query=new URLSearchParams({date,venue,no});
+  const response=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/race?'+query.toString());
+  const result=await response.json();
+  if(!response.ok||!result.ok||!result.data)throw new Error(result.error||'レース情報を取得できませんでした。');
+  const data=result.data;
+  $('raceName').value=data.raceName||$('raceName').value;
+  $('raceSurface').value=data.surface||'';
+  if($('raceDistance'))$('raceDistance').value=data.distance||'';
+  if($('raceStartTime'))$('raceStartTime').value=data.startTime||'';
+  if($('raceFieldSize'))$('raceFieldSize').value=data.fieldSize?(data.fieldSize+'頭'):'未公開・未確認';
+  if(data.type){
+   $('raceType').value=data.type;
+   updateClassOptions(data.raceClass||'');
+  }
+  window.umaRaceInfo=data;
+  const saved={...currentRaceFormData(),raceId:data.raceId,source:data.source,fetchedAt:data.fetchedAt};
+  localStorage.setItem('uma_race',JSON.stringify(saved));
+  if(status)status.textContent='自動取得済み：'+data.raceName+'／'+data.surface+' '+data.distance+(data.type?'／'+data.type+(data.raceClass?' '+data.raceClass:''):'／区分は未判定')+(data.startTime?'／発走 '+data.startTime:'')+'。出典：netkeiba。';
+  render();
+ }catch(error){
+  if(status)status.textContent='自動取得できませんでした：'+error.message+' 手入力欄はそのまま残しています。';
+ }finally{
+  raceLookupBusy=false;
+  const current=[ $('raceDate').value,$('venue').value,$('raceNo').value ].join('|');
+  if(current!==key){lastRaceLookupKey='';maybeAutoFetchRaceInfo();}
+ }
+}
+$('raceDate').addEventListener('change',maybeAutoFetchRaceInfo);
+$('venue').addEventListener('change',maybeAutoFetchRaceInfo);
+$('raceNo').addEventListener('change',maybeAutoFetchRaceInfo);
+if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceInfo();
