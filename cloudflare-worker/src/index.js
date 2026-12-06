@@ -225,7 +225,7 @@ function parseJraRaceEntries(html, expectedCount) {
     const horseCell = classElementBlock(row, "td", "horse");
     const nameBlock = classElementBlock(horseCell, "div", "name") ||
       classElementBlock(horseCell, "span", "name") || horseCell;
-    const nameAnchor = nameBlock.match(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/i);
+    const nameAnchor = nameBlock.match(/<a\b([^>]*)>(\s\S*?)<\/a>/i);
     const name = nameAnchor ? htmlText(nameAnchor[2]) : "";
     const horseHref = nameAnchor ? (nameAnchor[1].match(/href=["']([^"']+)["']/i) || [])[1] || "" : "";
     const horseCnameMatch = horseHref.replace(/&amp;/g, "&").match(/[?&]CNAME=(pw01dud[^&"'#]+)/i);
