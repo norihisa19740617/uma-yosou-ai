@@ -1,4 +1,4 @@
-const JRA_BASE = "https://www.jra.go.jp";
+const JRA_BASE = "https://jra.jp";
 const VENUES = {
   "中山": "/keiba/baba/",
   "阪神": "/keiba/baba/index2.html",
