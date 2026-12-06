@@ -42,7 +42,8 @@ async function getTrack(venue) {
   const weather = text.match(/天候：?\s*(晴|曇|雨|小雨|雪|みぞれ)/)?.[1] || null;
 
   // 馬場状態の見出しからクッション値の見出しまでに範囲を限定
-  const statusStart = text.indexOf("馬場状態（");
+  const statusHeading = text.match(/馬場状態\s*（/);
+  const statusStart = statusHeading ? statusHeading.index : -1;
   const statusEnd = statusStart >= 0 ? text.indexOf("芝のクッション値", statusStart) : -1;
   const statusText = statusStart >= 0
     ? text.slice(statusStart, statusEnd >= 0 ? statusEnd : statusStart + 500)
