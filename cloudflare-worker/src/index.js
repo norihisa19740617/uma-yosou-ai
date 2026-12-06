@@ -69,6 +69,30 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
+    if (url.pathname === "/debug") {
+      const venue = url.searchParams.get("venue") || "中京";
+      const path = VENUES[venue];
+      if (!path) return Response.json({ ok: false, error: "未対応の競馬場です" }, { status: 400, headers: cors });
+      try {
+        const response = await fetch(JRA_BASE + path, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
+        });
+        const html = await response.text();
+        const text = clean(html);
+        const start = text.indexOf("馬場状態");
+        return Response.json({
+          ok: true,
+          httpStatus: response.status,
+          responseUrl: response.url,
+          contentType: response.headers.get("content-type"),
+          htmlLength: html.length,
+          hasStatusHeading: start >= 0,
+          statusSnippet: start >= 0 ? text.slice(start, start + 500) : text.slice(0, 500)
+        }, { headers: cors });
+      } catch (error) {
+        return Response.json({ ok: false, error: error.message }, { status: 502, headers: cors });
+      }
+    }
     if (url.pathname !== "/track") return Response.json({ error: "Not found" }, { status: 404, headers: cors });
     const venue = url.searchParams.get("venue") || "";
     try {
