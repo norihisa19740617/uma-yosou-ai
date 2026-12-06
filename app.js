@@ -855,7 +855,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     });
     row.append(no,name,jockey);
     panel.appendChild(row);
-    rows.push({no,name,jockey,status:entry.status || 'active'});
+    rows.push({no,name,jockey,profileCname:entry.profileCname || '',status:entry.status || 'active'});
   });
   const withdrawn = rows.filter(row => row.status !== 'active');
   if (withdrawn.length) {
@@ -894,10 +894,12 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     }
     let added = 0, updated = 0;
     parsed.forEach(entry => {
+      const sourceRow = rows.find(row => row.no.value.trim() === entry.no);
+      const profileCname = sourceRow ? sourceRow.profileCname : '';
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
-      if (old) { old.jockey = entry.jockey; updated++; }
+      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
