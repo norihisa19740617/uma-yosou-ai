@@ -349,13 +349,13 @@ function jraMarginLengths(value) {
 }
 function jraCellText(value) {
   return String(value||"")
-    .replace(/<img\\b[^>]*\\balt=["']([^"']*)["'][^>]*>/gi," $1 ")
-    .replace(/<area\\b[^>]*\\balt=["']([^"']*)["'][^>]*>/gi," $1 ")
+    .replace(/<img\b[^>]*\balt=["']([^"']*)["'][^>]*>/gi," $1 ")
+    .replace(/<area\b[^>]*\balt=["']([^"']*)["'][^>]*>/gi," $1 ")
     .replace(/<[^>]+>/g," ")
     .replace(/&nbsp;|&#160;/g," ")
     .replace(/&amp;/g,"&").replace(/&quot;/g,'"')
     .replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<")
-    .replace(/\\s+/g," ").trim();
+    .replace(/\s+/g," ").trim();
 }
 function parseJraRaceMargins(html) {
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
