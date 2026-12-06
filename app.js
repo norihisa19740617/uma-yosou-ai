@@ -1075,7 +1075,8 @@ async function fetchJraHorseProfiles() {
    success++;
   });
   persist();
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。取得できなかった馬は評価に加えていません。';
+  const marginCount=targets.reduce((sum,h)=>sum+(Array.isArray(h.jraPastRuns)?h.jraPastRuns.filter(run=>run.marginFetched).length:0),0);
+  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差データ：'+marginCount+'走取得。取得できなかった馬は評価に加えていません。';
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は変更していません。';
  }finally{button.disabled=false;}
