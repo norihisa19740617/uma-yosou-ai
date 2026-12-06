@@ -31,8 +31,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <main>
 <section class="card">
 <h2>① レース情報</h2>
-<div class="row"><div><label>開催日</label><input id="raceDate" type="date"></div><div><label>競馬場</label><input id="venue" placeholder="例：東京"></div></div>
-<div class="row"><div><label>レース番号</label><input id="raceNo" placeholder="例：11R"></div><div><label>レース名</label><input id="raceName" placeholder="例：ジャパンカップ"></div></div>
+<div class="row"><div><label>開催日</label><input id="raceDate" type="date"></div><div><label>競馬場</label><select id="venue"><option value="">競馬場を選択</option><option value="札幌">札幌</option><option value="函館">函館</option><option value="福島">福島</option><option value="新潟">新潟</option><option value="東京">東京</option><option value="中山">中山</option><option value="中京">中京</option><option value="京都">京都</option><option value="阪神">阪神</option><option value="小倉">小倉</option></select></div></div>
+<div class="row"><div><label>レース番号</label><select id="raceNo"><option value="">レース番号を選択</option><option value="1R">1R</option><option value="2R">2R</option><option value="3R">3R</option><option value="4R">4R</option><option value="5R">5R</option><option value="6R">6R</option><option value="7R">7R</option><option value="8R">8R</option><option value="9R">9R</option><option value="10R">10R</option><option value="11R">11R</option><option value="12R">12R</option></select></div><div><label>レース名</label><input id="raceName" placeholder="例：ジャパンカップ"></div></div>
 <div><label>レースの芝・ダート</label><select id="raceSurface"><option value="">選択してください</option><option value="芝">芝</option><option value="ダート">ダート</option></select></div>
 <div class="row"><div><label>レース区分</label><select id="raceType"><option value="">選択してください</option><option value="重賞">重賞</option><option value="平場">平場</option></select></div><div><label>グレード・クラス</label><select id="raceClass"><option value="">先にレース区分を選択</option></select></div></div>
 <div class="info" id="classHelp">重賞または平場を選ぶと、該当するグレード・クラスを選択できます。</div>
