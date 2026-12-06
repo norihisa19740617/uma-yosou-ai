@@ -417,10 +417,14 @@ async function enrichJraHorseMargins(profiles) {
     profile.marginResultNameSample=resultNameSample;
     profile.marginNormalizedProfileName=key;
     profile.marginMatchedCount=0;
-    profile.runs.forEach(run=>{
+    profile.marginUnmatchedRuns=[];
+    profile.runs.slice(0,5).forEach(run=>{
       if(!run.raceCname)return;
       const rows=raceResults.get(run.raceCname);
-      if(!rows)return;
+      if(!rows){
+        profile.marginUnmatchedRuns.push({date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果ページ未取得"});
+        return;
+      }
       let margin=rows.get(key);
       if(!margin){
         for(const [name,value] of rows.entries()){
@@ -428,7 +432,9 @@ async function enrichJraHorseMargins(profiles) {
         }
       }
       if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
+      else profile.marginUnmatchedRuns.push({date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果表に馬名なし"});
     });
+    profile.marginTargetCount=profile.runs.slice(0,5).filter(run=>run.raceCname).length;
     profile.marginFetchedCount=profile.runs.filter(run=>run.marginFetched).length;
   });
 }
