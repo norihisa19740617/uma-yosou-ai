@@ -55,7 +55,7 @@ async function getRaceInfo(date, venue, raceNo) {
     "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language":"ja,en-US;q=0.9,en;q=0.8"
   };
-  const listUrl = "https://db.netkeiba.com/race/list/" + compactDate + "/";
+  const listUrl = "https://db.netkeiba.com/race/sum/" + VENUE_CODES[venue] + "/" + compactDate + "/";
   const listResponse = await fetch(listUrl, { headers });
   if (!listResponse.ok) {
     const detail = (await listResponse.text()).replace(/\s+/g, " ").slice(0, 180);
