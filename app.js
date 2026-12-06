@@ -1079,7 +1079,11 @@ async function fetchJraHorseProfiles() {
   const marginCnames=(result.data.profiles||[]).reduce((sum,p)=>sum+(Number(p.marginCnameCount)||0),0);
   const marginPages=Math.max(0,...(result.data.profiles||[]).map(p=>Number(p.marginPageCount)||0));
   const marginMatches=(result.data.profiles||[]).reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差：'+marginCount+'走（リンク '+marginCnames+'件／結果ページ '+marginPages+'件／馬名一致 '+marginMatches+'走）。取得できなかった馬は評価に加えていません。';
+  const parsedRows=Math.max(0,...(result.data.profiles||[]).map(p=>Number(p.marginParsedRowCount)||0));
+  const sampleProfile=(result.data.profiles||[]).find(p=>p.marginProfileName);
+  const profileName=sampleProfile?.marginProfileName||'未取得';
+  const resultNames=(sampleProfile?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
+  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差：'+marginCount+'走（リンク '+marginCnames+'件／結果ページ '+marginPages+'件／結果表の馬名 '+parsedRows+'件／照合 '+marginMatches+'走）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。取得できなかった馬は評価に加えていません。';
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は変更していません。';
  }finally{button.disabled=false;}
