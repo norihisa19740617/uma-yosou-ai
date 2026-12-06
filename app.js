@@ -829,7 +829,8 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   panel.appendChild(title);
   const note = document.createElement('p');
   note.className = 'muted';
-  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。出走頭数と全頭の馬番・馬名・騎手を確認し、必要なら修正してから登録してください。';
+  const profileCount = entries.filter(entry => entry.profileCname).length;
+  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。競走馬プロフィールへの連携情報：' + profileCount + '/' + entries.length + '頭。出走頭数と全頭の馬番・馬名・騎手を確認してから登録してください。';
   panel.appendChild(note);
   const header = document.createElement('div');
   header.style.cssText = 'display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:10px;font-size:11px;color:var(--muted);';
