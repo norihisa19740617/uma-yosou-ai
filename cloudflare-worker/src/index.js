@@ -46,7 +46,7 @@ function classifyRace(title, block) {
   return { type:"", raceClass:"" };
 }
 async function getRaceInfo(date, venue, raceNo) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
     throw new Error("開催日・競馬場・レース番号を確認してください。");
   }
   const compactDate = date.replace(/-/g, "");
@@ -58,12 +58,12 @@ async function getRaceInfo(date, venue, raceNo) {
   const listUrl = "https://db.netkeiba.com/race/list/" + compactDate + "/";
   const listResponse = await fetch(listUrl, { headers });
   if (!listResponse.ok) {
-    const detail = (await listResponse.text()).replace(/\\s+/g, " ").slice(0, 180);
+    const detail = (await listResponse.text()).replace(/\s+/g, " ").slice(0, 180);
     throw new Error("netkeibaデータベースの開催一覧を取得できません: HTTP " + listResponse.status + (detail ? " / " + detail : ""));
   }
   const listBytes = await listResponse.arrayBuffer();
   const listHtml = new TextDecoder("euc-jp").decode(listBytes);
-  const raceLinks = [...listHtml.matchAll(/<a\\b[^>]*href=["'][^"']*\\/race\\/(\\d{12})\\/?[^"']*["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const raceLinks = [...listHtml.matchAll(/<a\b[^>]*href=["'][^"']*\/race\/(\d{12})\/?[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)];
   const wantedVenue = VENUE_CODES[venue];
   const wantedNumber = raceNo.replace("R", "").padStart(2, "0");
   const selected = raceLinks.find(match => match[1].slice(4, 6) === wantedVenue && match[1].slice(10, 12) === wantedNumber);
@@ -74,19 +74,19 @@ async function getRaceInfo(date, venue, raceNo) {
   const detailUrl = "https://db.netkeiba.com/race/" + raceId + "/";
   const detailResponse = await fetch(detailUrl, { headers: { ...headers, "Referer": listUrl } });
   if (!detailResponse.ok) {
-    const detail = (await detailResponse.text()).replace(/\\s+/g, " ").slice(0, 180);
+    const detail = (await detailResponse.text()).replace(/\s+/g, " ").slice(0, 180);
     throw new Error("netkeibaのレース詳細を取得できません: HTTP " + detailResponse.status + (detail ? " / " + detail : ""));
   }
   const detailBytes = await detailResponse.arrayBuffer();
   const html = new TextDecoder("euc-jp").decode(detailBytes);
-  const title = classText(html, "RaceName") || htmlText(html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "") || htmlText(selected[2]);
-  const raceData = htmlText((html.match(/<div\\b[^>]*class=["'][^"']*RaceData01[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i) || [])[1] || "");
-  const distanceMatch = raceData.match(/(芝|ダート|ダ|障害|障)\\s*(\\d{3,4})\\s*m/i);
+  const title = classText(html, "RaceName") || htmlText(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "") || htmlText(selected[2]);
+  const raceData = htmlText((html.match(/<div\b[^>]*class=["'][^"']*RaceData01[^"']*["'][^>]*>([\s\S]*?)<\/div>/i) || [])[1] || "");
+  const distanceMatch = raceData.match(/(芝|ダート|ダ|障害|障)\s*(\d{3,4})\s*m/i);
   if (!title || !distanceMatch) {
     throw new Error("開催一覧からレースIDは取得できましたが、レース詳細の距離・コース情報を読み取れませんでした。");
   }
   const surface = distanceMatch[1] === "芝" ? "芝" : (distanceMatch[1] === "障害" || distanceMatch[1] === "障") ? "障害" : "ダート";
-  const timeMatch = raceData.match(/発走\\s*(\\d{1,2}:\\d{2})/);
+  const timeMatch = raceData.match(/発走\s*(\d{1,2}:\d{2})/);
   const horseRows = (html.match(/class=["'][^"']*HorseList[^"']*["']/gi) || []).length;
   const classification = classifyRace(title, html);
   return {
