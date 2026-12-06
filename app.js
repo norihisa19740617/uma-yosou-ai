@@ -844,9 +844,9 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   const rows = [];
   entries.forEach((entry, index) => {
     const jockeyRaw = String(entry.jockey || '');
-    const embeddedRating = jockeyRaw.match(/(?:^|\\s)(\\d{2,3})\\s+([A-Z](?:\\s*,\\s*[A-Z])*)\\s*$/);
+    const embeddedRating = jockeyRaw.match(/(?:^|\s)(\d{2,3})\s+([A-Z](?:\s*,\s*[A-Z])*)\s*$/);
     const entryRating = entry.rating || (embeddedRating ? embeddedRating[1] : '');
-    const entryRatingCategory = entry.ratingCategory || (embeddedRating ? embeddedRating[2].replace(/\\s+/g, '') : '');
+    const entryRatingCategory = entry.ratingCategory || (embeddedRating ? embeddedRating[2].replace(/\s+/g, '') : '');
     const cleanJockey = embeddedRating ? jockeyRaw.slice(0, embeddedRating.index).trim() : jockeyRaw;
     const row = document.createElement('div');
     row.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1.25fr) 66px minmax(0,1fr);gap:5px;margin:7px 0;align-items:center;';
