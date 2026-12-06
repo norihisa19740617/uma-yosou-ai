@@ -71,6 +71,23 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
+    if (url.pathname === "/tracks") {
+      const results = [];
+      for (const venue of Object.keys(VENUES)) {
+        try {
+          results.push({ ok: true, data: await getTrack(venue) });
+        } catch (error) {
+          results.push({ ok: false, venue, error: error.message });
+        }
+      }
+      const successCount = results.filter(item => item.ok).length;
+      return Response.json({
+        ok: successCount > 0,
+        successCount,
+        failureCount: results.length - successCount,
+        results
+      }, { headers: cors });
+    }
     if (url.pathname === "/debug") {
       const venue = url.searchParams.get("venue") || "中京";
       const path = VENUES[venue];
