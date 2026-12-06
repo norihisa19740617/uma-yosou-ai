@@ -313,7 +313,7 @@ function parseJraHorseProfile(html) {
     const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match => htmlText(match[1]));
     if (cells.length < 12 || !/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0] || "")) continue;
     const distance = (cells[3] || "").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
-    const raceHref = row.match(/accessS\.html\?CNAME=([^"'&]+)/i);
+    const raceHref = row.replace(/&amp;/g,"&").match(/accessS\.html[^"'<>]*[?&]CNAME=([^"'&<>]+)/i);
     let raceCname = "";
     if (raceHref) { try { raceCname = decodeURIComponent(raceHref[1]); } catch (_) { raceCname = raceHref[1]; } }
     runs.push({
@@ -364,7 +364,7 @@ function parseJraRaceMargins(html) {
 }
 async function fetchJraRaceMargins(cnames) {
   const results=new Map();
-  const unique=[...new Set(cnames.filter(cname=>/^pw01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,60);
+  const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,60);
   for(let i=0;i<unique.length;i+=4){
     const batch=unique.slice(i,i+4);
     const fetched=await Promise.all(batch.map(async cname=>{
