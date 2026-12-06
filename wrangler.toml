@@ -4,3 +4,4 @@ compatibility_date = "2026-12-06"
 
 [observability]
 enabled = true
+# Trigger Cloudflare Workers Builds from the latest main branch commit.
