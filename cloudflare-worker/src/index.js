@@ -33,7 +33,7 @@ function classText(block, className) {
   return match ? htmlText(match[1]) : "";
 }
 function classifyRace(title, block) {
-  const gradeIcon = block.match(/Icon_GradeType(?:\s|")*([123])/i);
+  const gradeIcon = block.match(/Icon_GradeType[^"']*?([123])(?:\s|["'])/i);
   const gradeText = title.match(/(?:J\s*[・.]?\s*)?G\s*([123１-３]|Ⅰ|Ⅱ|Ⅲ)/i);
   const gradeValue = gradeIcon ? gradeIcon[1] : gradeText ? ({ "Ⅰ":"1","Ⅱ":"2","Ⅲ":"3","１":"1","２":"2","３":"3" }[gradeText[1]] || gradeText[1]) : "";
   if (gradeValue) return { type:"重賞", raceClass:({ "1":"G1","2":"G2","3":"G3" })[gradeValue] || "" };
@@ -53,7 +53,9 @@ async function getRaceInfo(date, venue, raceNo) {
   const url = NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate;
   const response = await fetch(url, { headers: { "User-Agent":"Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)", "Referer": NETKEIBA_BASE + "/top/race_list.html" } });
   if (!response.ok) throw new Error("netkeibaのレース一覧を取得できません: " + response.status);
-  const html = await response.text();
+  const contentType = response.headers.get("content-type") || "";
+  const charset = contentType.match(/charset=([^;]+)/i)?.[1]?.trim() || "utf-8";
+  const html = new TextDecoder(charset).decode(await response.arrayBuffer());
   const items = html.match(/<li\b[^>]*class=["'][^"']*RaceList_DataItem[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [];
   const wantedCode = VENUE_CODES[venue];
   for (const block of items) {
