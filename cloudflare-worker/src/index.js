@@ -33,10 +33,14 @@ function classText(block, className) {
   return match ? htmlText(match[1]) : "";
 }
 function classifyRace(title, block) {
-  const gradeIcon = block.match(/Icon_GradeType[^"']*?([123])(?:\s|["'])/i);
-  const gradeText = title.match(/(?:J\s*[・.]?\s*)?G\s*([123１-３]|Ⅰ|Ⅱ|Ⅲ)/i);
-  const gradeValue = gradeIcon ? gradeIcon[1] : gradeText ? ({ "Ⅰ":"1","Ⅱ":"2","Ⅲ":"3","１":"1","２":"2","３":"3" }[gradeText[1]] || gradeText[1]) : "";
+  // JRAの開催一覧では、格付けが span.Icon_GradeType1～3 として付与される。
+  // class属性全体を調べ、追加クラスや並び順に左右されないようにする。
+  const gradeIcon = block.match(/class=["'][^"']*\\bIcon_GradeType([123])\\b[^"']*["']/i);
+  const gradeImage = block.match(/(?:grade|Grade)[^"'<>]*?([123])\\.(?:gif|png|svg)/i);
+  const gradeText = title.match(/(?:J\\s*[・.]?\\s*)?G\\s*([123１-３]|Ⅰ|Ⅱ|Ⅲ)/i);
+  const gradeValue = gradeIcon?.[1] || gradeImage?.[1] || (gradeText ? ({ "Ⅰ":"1","Ⅱ":"2","Ⅲ":"3","１":"1","２":"2","３":"3" }[gradeText[1]] || gradeText[1]) : "");
   if (gradeValue) return { type:"重賞", raceClass:({ "1":"G1","2":"G2","3":"G3" })[gradeValue] || "" };
+
   const flat = title.match(/新馬|未勝利|[１1]勝クラス|[２2]勝クラス|[３3]勝クラス|オープン/);
   if (flat) {
     const t = flat[0].replace(/[１２３]/g, c => String("１２３".indexOf(c)+1));
