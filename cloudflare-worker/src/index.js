@@ -328,9 +328,11 @@ function parseJraHorseProfile(html) {
       winner:cells[13] || ""
     });
   }
-  const rawName=title ? jraCellText(title[1]).replace(/放牧|現役|抹消/g,"").trim() : "";
-  const japaneseName=rawName.match(/競走馬情報\s*([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/);
-  const name=japaneseName?.[1]?.trim() || rawName.replace(/^競走馬情報/,"").replace(/（JPN）.*$/,"").trim();
+  const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)].map(match=>jraCellText(match[1]));
+  const horseHeading=headings.find(value=>value.includes("競走馬情報"))||"";
+  const rawName=horseHeading.includes("競走馬情報") ? horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim() : "";
+  const japaneseName=rawName.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/);
+  const name=japaneseName?.[1]?.trim()||"";
   return { name, runs };
 }
 function jraMarginLengths(value) {
