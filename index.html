@@ -98,12 +98,18 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div id="paceResult" style="margin-top:10px">各馬の脚質を登録してから実行してください。</div>
 </section>
 <section class="card">
-<h2>⑤ 三連複の買い目</h2>
+<h2>⑤ 着差補正の検証</h2>
+<p class="sub">過去の同一レースに出走した登録馬を使い、着差補正あり・なしの予測順位を比較します。各レースの予測には、そのレースより前の成績だけを使用します。</p>
+<div class="actions"><button class="btn secondary" id="runMarginBacktest" type="button">着差補正をバックテスト</button></div>
+<div id="marginBacktestResult" style="margin-top:10px">全頭の過去成績を取得した後に実行してください。</div>
+</section>
+<section class="card">
+<h2>⑥ 三連複の買い目</h2>
 <div class="row"><div><label>1点あたりの金額（円）</label><input id="unit" type="number" value="100" min="100" step="100"></div><div><label>軸馬</label><select id="keyHorse"><option value="">自動選択（最高評価）</option></select></div></div>
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
 </section>
 <footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 </body></html>
