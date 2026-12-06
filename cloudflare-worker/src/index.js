@@ -306,13 +306,13 @@ async function getRaceEntries(date, venue, raceNo) {
 
 
 function parseJraHorseProfile(html) {
-  const title = html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);
-  const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match => match[1]);
+  const title = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const runs = [];
   for (const row of rows) {
-    const cells = [...row.matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(match => htmlText(match[1]));
-    if (cells.length < 12 || !/^\\d{4}年\\d{1,2}月\\d{1,2}日$/.test(cells[0] || "")) continue;
-    const distance = (cells[3] || "").match(/(芝|ダ|障害)?\\s*([0-9,]+)m?/);
+    const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match => htmlText(match[1]));
+    if (cells.length < 12 || !/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0] || "")) continue;
+    const distance = (cells[3] || "").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
     runs.push({
       date:cells[0], venue:cells[1] || "", raceName:cells[2] || "",
       surface:distance?.[1] === "芝" ? "芝" : distance?.[1] ? "ダート" : "",
