@@ -833,8 +833,8 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。競走馬プロフィールへの連携情報：' + profileCount + '/' + entries.length + '頭。出走頭数と全頭の馬番・馬名・騎手を確認してから登録してください。';
   panel.appendChild(note);
   const header = document.createElement('div');
-  header.style.cssText = 'display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:10px;font-size:11px;color:var(--muted);';
-  ['馬番','馬名','騎手'].forEach(label => {
+  header.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 66px;gap:5px;margin-top:10px;font-size:11px;color:var(--muted);';
+  ['馬番','馬名','騎手','Rt'].forEach(label => {
     const cell = document.createElement('div');
     cell.textContent = label;
     header.appendChild(cell);
@@ -843,20 +843,22 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   const rows = [];
   entries.forEach((entry, index) => {
     const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:6px;margin:7px 0;align-items:center;';
+    row.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 66px;gap:5px;margin:7px 0;align-items:center;';
     const no = document.createElement('input');
     no.type = 'number'; no.min = '1'; no.max = '18'; no.value = String(entry.no || '');
     const name = document.createElement('input');
     name.type = 'text'; name.value = entry.name || ''; name.placeholder = '馬名';
     const jockey = document.createElement('input');
     jockey.type = 'text'; jockey.value = entry.jockey || ''; jockey.placeholder = '騎手';
-    [no,name,jockey].forEach(input => {
+    const rating = document.createElement('input');
+    rating.type = 'text'; rating.value = entry.rating ? String(entry.rating) + (entry.ratingCategory ? ' ' + entry.ratingCategory : '') : ''; rating.placeholder = 'Rt';
+    [no,name,jockey,rating].forEach(input => {
       input.style.minWidth = '0'; input.style.padding = '8px 5px'; input.style.fontSize = '12px';
-      input.setAttribute('aria-label', (index + 1) + '頭目 ' + (input === no ? '馬番' : input === name ? '馬名' : '騎手'));
+      input.setAttribute('aria-label', (index + 1) + '頭目 ' + (input === no ? '馬番' : input === name ? '馬名' : input === jockey ? '騎手' : 'レーティング'));
     });
-    row.append(no,name,jockey);
+    row.append(no,name,jockey,rating);
     panel.appendChild(row);
-    rows.push({no,name,jockey,profileCname:entry.profileCname || '',status:entry.status || 'active'});
+    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active'});
   });
   const withdrawn = rows.filter(row => row.status !== 'active');
   if (withdrawn.length) {
@@ -876,7 +878,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       alert('レース選択が変わっています。最新の出馬表を取得し直してください。');
       return;
     }
-    const parsed = rows.map(row => ({no:row.no.value.trim(),name:row.name.value.trim(),jockey:row.jockey.value.trim()}));
+    const parsed = rows.map(row => { const match = row.rating.value.trim().match(/^(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?$/); return {no:row.no.value.trim(),name:row.name.value.trim(),jockey:row.jockey.value.trim(),rating:match ? match[1] : '',ratingCategory:match ? (match[2] || '').replace(/\s+/g,'') : '',ratingInvalid:!!row.rating.value.trim() && !match}; });
     const errors = [];
     if (parsed.length !== Number(expectedCount)) errors.push('出走頭数と登録候補の頭数が一致しません。');
     const seen = new Set();
@@ -884,6 +886,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       if (!/^(?:[1-9]|1[0-8])$/.test(entry.no) || !entry.name || !entry.jockey) {
         errors.push((index + 1) + '頭目の馬番・馬名・騎手を確認してください。');
       }
+      if (entry.ratingInvalid) errors.push((index + 1) + '頭目のレーティング表記を確認してください。');
       if (seen.has(entry.no)) errors.push('馬番' + entry.no + '番が重複しています。');
       seen.add(entry.no);
     });
@@ -898,14 +901,14 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       const sourceRow = rows.find(row => row.no.value.trim() === entry.no);
       const profileCname = sourceRow ? sourceRow.profileCname : '';
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
-      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; updated++; }
+      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
     persist();
-    $('importResult').textContent = 'JRA公式出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。レーティング・脚質・評価点は未確認です。';
+    $('importResult').textContent = 'JRA公式出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
     register.disabled = true;
     register.textContent = '登録済み';
   };
