@@ -1086,7 +1086,7 @@ function runMarginBacktest(){
    const actualA=a.finish<b.finish;
    const predWithout=a.without===b.without?null:a.without>b.without;
    const predWith=a.withMargin===b.withMargin?null:a.withMargin>b.withMargin;
-   const outcome=(prediction)=>prediction===null?.5:(prediction===actualA?1:0);
+   const outcome=(prediction)=>prediction===null ? 0.5 : (prediction===actualA ? 1 : 0);
    const before=outcome(predWithout),after=outcome(predWith);
    if(predWithout!==null&&predWith!==null&&predWithout!==predWith)changedOrderPairs++;
    else if((predWithout===null)!==(predWith===null))tieChangePairs++;
