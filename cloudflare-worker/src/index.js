@@ -1,4 +1,4 @@
-const JRA_BASE = "https://jra.jp";
+const JRA_BASE = "https://www.jra.go.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -50,52 +50,85 @@ async function getRaceInfo(date, venue, raceNo) {
     throw new Error("開催日・競馬場・レース番号を確認してください。");
   }
   const compactDate = date.replace(/-/g, "");
+  const wantedVenue = VENUE_CODES[venue];
+  const wantedNumber = raceNo.replace("R", "").padStart(2, "0");
   const headers = {
     "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language":"ja,en-US;q=0.9,en;q=0.8"
+    "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+    "Origin":JRA_BASE,
+    "Referer":JRA_BASE + "/"
   };
-  const listUrl = "https://db.netkeiba.com/race/sum/" + VENUE_CODES[venue] + "/" + compactDate + "/";
-  const listResponse = await fetch(listUrl, { headers });
-  if (!listResponse.ok) {
-    const detail = (await listResponse.text()).replace(/\s+/g, " ").slice(0, 180);
-    throw new Error("netkeibaデータベースの開催一覧を取得できません: HTTP " + listResponse.status + (detail ? " / " + detail : ""));
+  async function postJraDb(cname) {
+    const url = JRA_BASE + "/JRADB/accessD.html";
+    const response = await fetch(url, {
+      method:"POST",
+      headers:{ ...headers, "Content-Type":"application/x-www-form-urlencoded" },
+      body:"cname=" + encodeURIComponent(cname)
+    });
+    if (!response.ok) {
+      throw new Error("JRA公式の出馬表ページを取得できません: HTTP " + response.status);
+    }
+    const bytes = await response.arrayBuffer();
+    return new TextDecoder("shift_jis").decode(bytes);
   }
-  const listBytes = await listResponse.arrayBuffer();
-  const listHtml = new TextDecoder("euc-jp").decode(listBytes);
-  const raceLinks = [...listHtml.matchAll(/<a\b[^>]*href=["'][^"']*\/race\/(\d{12})\/?[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)];
-  const wantedVenue = VENUE_CODES[venue];
-  const wantedNumber = raceNo.replace("R", "").padStart(2, "0");
-  const selected = raceLinks.find(match => match[1].slice(4, 6) === wantedVenue && match[1].slice(10, 12) === wantedNumber);
-  if (!selected) {
-    throw new Error("データベースの開催一覧で" + venue + " " + raceNo + "を確認できませんでした。開催日・競馬場を確認してください。");
+
+  // JRAの開催選択画面から、指定日・競馬場の公式遷移キーを取得する
+  const selectionHtml = await postJraDb("pw01dli00/F3");
+  const selectionCnames = [...selectionHtml.matchAll(
+    /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
+  )].map(match => match[1]);
+  const meetingCname = selectionCnames.find(cname => {
+    const match = cname.match(/^pw01drl\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//);
+    return match && match[1] === wantedVenue && match[2] === compactDate;
+  });
+  if (!meetingCname) {
+    throw new Error("JRA公式の開催選択画面で" + date + "の" + venue + "開催を確認できませんでした。");
   }
-  const raceId = selected[1];
-  const detailUrl = "https://db.netkeiba.com/race/" + raceId + "/";
-  const detailResponse = await fetch(detailUrl, { headers: { ...headers, "Referer": listUrl } });
-  if (!detailResponse.ok) {
-    const detail = (await detailResponse.text()).replace(/\s+/g, " ").slice(0, 180);
-    throw new Error("netkeibaのレース詳細を取得できません: HTTP " + detailResponse.status + (detail ? " / " + detail : ""));
+
+  const meetingHtml = await postJraDb(meetingCname);
+  const rows = [...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+    .map(match => match[1])
+    .filter(row => /class=["'][^"']*\brace_num\b/i.test(row) && /CNAME=pw01dde/i.test(row));
+  function cellText(row, className) {
+    const match = row.match(new RegExp(
+      '<td\\b[^>]*class="[^"]*\\b' + className + '\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/td>', "i"
+    ));
+    return match ? htmlText(match[1]) : "";
   }
-  const detailBytes = await detailResponse.arrayBuffer();
-  const html = new TextDecoder("euc-jp").decode(detailBytes);
-  const title = classText(html, "RaceName") || htmlText(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "") || htmlText(selected[2]);
-  const raceData = htmlText((html.match(/<div\b[^>]*class=["'][^"']*RaceData01[^"']*["'][^>]*>([\s\S]*?)<\/div>/i) || [])[1] || "");
-  const distanceMatch = raceData.match(/(芝|ダート|ダ|障害|障)\s*(\d{3,4})\s*m/i);
+  const selectedRow = rows.find(row => {
+    const cardMatch = row.match(/CNAME=(pw01dde[^&"']+)/i);
+    if (!cardMatch) return false;
+    const numberMatch = cardMatch[1].match(/^pw01dde\d{2}\d{2}\d{4}\d{2}\d{2}(\d{2})\d{8}\//);
+    const altMatch = row.match(/alt=["']\s*(\d+)\s*レース/i);
+    const number = altMatch ? altMatch[1].padStart(2, "0") : numberMatch ? numberMatch[1] : "";
+    return number === wantedNumber;
+  });
+  if (!selectedRow) {
+    throw new Error("JRA公式の" + venue + "開催一覧で" + raceNo + "を確認できませんでした。");
+  }
+
+  const cardMatch = selectedRow.match(/CNAME=(pw01dde[^&"']+)/i);
+  const cardCname = cardMatch ? cardMatch[1] : "";
+  const title = cellText(selectedRow, "race_name");
+  const raceData = cellText(selectedRow, "dist");
+  const distanceMatch = raceData.match(/(芝|ダート|障害|ダ)\s*([\d,]+)\s*m\s*(\d+)\s*頭/i);
   if (!title || !distanceMatch) {
-    throw new Error("開催一覧からレースIDは取得できましたが、レース詳細の距離・コース情報を読み取れませんでした。");
+    throw new Error("JRA公式の開催一覧からレース名・コース・距離を読み取れませんでした。");
   }
-  const surface = distanceMatch[1] === "芝" ? "芝" : (distanceMatch[1] === "障害" || distanceMatch[1] === "障") ? "障害" : "ダート";
-  const timeMatch = raceData.match(/発走\s*(\d{1,2}:\d{2})/);
-  const horseRows = (html.match(/class=["'][^"']*HorseList[^"']*["']/gi) || []).length;
-  const classification = classifyRace(title, html);
+  const surface = distanceMatch[1] === "芝" ? "芝" : distanceMatch[1] === "障害" ? "障害" : "ダート";
+  const timeText = cellText(selectedRow, "time");
+  const timeMatch = timeText.match(/(\d{1,2})時(\d{2})分/);
+  const classification = classifyRace(title, selectedRow);
+  const raceId = compactDate + wantedVenue + wantedNumber;
   return {
     date, venue, raceNo, raceId, raceName:title,
-    surface, distance:distanceMatch[2] + "m",
-    startTime:timeMatch ? timeMatch[1] : "",
-    fieldSize:horseRows ? String(horseRows) : "",
+    surface, distance:distanceMatch[2].replace(/,/g, "") + "m",
+    startTime:timeMatch ? timeMatch[1].padStart(2, "0") + ":" + timeMatch[2] : "",
+    fieldSize:distanceMatch[3] || "",
     type:classification.type, raceClass:classification.raceClass,
-    source:detailUrl, fetchedAt:new Date().toISOString()
+    source:JRA_BASE + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(cardCname),
+    fetchedAt:new Date().toISOString()
   };
 }
 async function getPublishedVenuePaths() {
