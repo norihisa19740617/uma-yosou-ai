@@ -304,11 +304,78 @@ async function getRaceEntries(date, venue, raceNo) {
   return { ok:true, data:{ race, entries:parsed.entries, count:parsed.entries.length, source:"JRA公式詳細出馬表" } };
 }
 
+
+function parseJraHorseProfile(html) {
+  const title = html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);
+  const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match => match[1]);
+  const runs = [];
+  for (const row of rows) {
+    const cells = [...row.matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(match => htmlText(match[1]));
+    if (cells.length < 12 || !/^\\d{4}年\\d{1,2}月\\d{1,2}日$/.test(cells[0] || "")) continue;
+    const distance = (cells[3] || "").match(/(芝|ダ|障害)?\\s*([0-9,]+)m?/);
+    runs.push({
+      date:cells[0], venue:cells[1] || "", raceName:cells[2] || "",
+      surface:distance?.[1] === "芝" ? "芝" : distance?.[1] ? "ダート" : "",
+      distance:distance ? Number(distance[2].replace(/,/g,"")) : null,
+      going:cells[4] || "", fieldSize:Number(cells[5]) || null,
+      popularity:Number(cells[6]) || null, finish:Number(cells[7]) || null,
+      jockey:cells[8] || "", carriedWeight:Number(cells[9]) || null,
+      bodyWeight:Number((cells[10] || "").replace(/[^0-9]/g,"")) || null,
+      time:cells[11] || "", rating:Number(cells[12]) || null,
+      winner:cells[13] || ""
+    });
+  }
+  return { name:title ? htmlText(title[1]).replace(/放牧|現役|抹消/g,"").trim() : "", runs };
+}
+async function getJraHorseProfiles(cnames) {
+  const valid = cnames.filter(cname => /^pw01dud[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
+  if (!valid.length || valid.length !== cnames.length) throw new Error("競走馬プロフィール連携情報が不正です。");
+  const results = [];
+  for (let i=0; i<valid.length; i+=4) {
+    const batch = valid.slice(i,i+4);
+    const fetched = await Promise.all(batch.map(async cname => {
+      try {
+        const response = await fetch(JRA_BASE + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
+          headers: {
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+            "Referer":JRA_BASE + "/"
+          }
+        });
+        if (!response.ok) throw new Error("JRA公式プロフィール取得 HTTP " + response.status);
+        const bytes = await response.arrayBuffer();
+        const html = new TextDecoder("shift_jis").decode(bytes);
+        const parsed = parseJraHorseProfile(html);
+        if (!parsed.runs.length) throw new Error("過去成績テーブルを確認できませんでした");
+        return { ok:true, profileCname:cname, name:parsed.name, runs:parsed.runs, count:parsed.runs.length };
+      } catch (error) {
+        return { ok:false, profileCname:cname, error:error.message };
+      }
+    }));
+    results.push(...fetched);
+  }
+  return results;
+}
+
 export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
+
+    if (url.pathname === "/profiles") {
+      const raw = url.searchParams.get("cname") || "";
+      const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
+      try {
+        if (!cnames.length || cnames.length > 18) throw new Error("プロフィール取得対象は1〜18頭にしてください。");
+        const profiles = await getJraHorseProfiles(cnames);
+        const successCount = profiles.filter(profile => profile.ok).length;
+        return Response.json({ ok:true, data:{ profiles, successCount, requestedCount:cnames.length, source:"JRA公式競走馬プロフィール" } }, { headers:cors });
+      } catch (error) {
+        return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
     if (url.pathname === "/entries") {
       const date = url.searchParams.get("date") || "";
       const venue = url.searchParams.get("venue") || "";
