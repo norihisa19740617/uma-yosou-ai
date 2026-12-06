@@ -52,7 +52,10 @@ async function getRaceInfo(date, venue, raceNo) {
   const compactDate = date.replace(/-/g, "");
   const url = NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate;
   const response = await fetch(url, { headers: { "User-Agent":"Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)", "Referer": NETKEIBA_BASE + "/top/race_list.html" } });
-  if (!response.ok) throw new Error("netkeibaのレース一覧を取得できません: " + response.status);
+  if (!response.ok) {
+    const detail = (await response.text()).replace(/\\s+/g, " ").slice(0, 240);
+    throw new Error("netkeibaのレース一覧を取得できません: HTTP " + response.status + (detail ? " / " + detail : ""));
+  }
   const contentType = response.headers.get("content-type") || "";
   const bytes = await response.arrayBuffer();
   const headerCharset = contentType.match(/charset=([^;]+)/i)?.[1]?.trim() || "";
