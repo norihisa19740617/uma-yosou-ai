@@ -692,7 +692,10 @@ function showTrackStatus(item) {
   const updated = item.updatedAt ? new Date(item.updatedAt).toLocaleString('ja-JP') : '日時不明';
   box.textContent = item.venue + '（' + item.date + '）／芝 ' + (item.turf || '未確認') +
     '・ダート ' + (item.dirt || '未確認') + '／天候 ' + (item.weather || '未確認') +
-    '。確認日時：' + updated + '。出典：' + (item.source || 'ユーザー確認');
+    (item.moisture ? '／含水率 芝 ' + item.moisture.turfGoal + '%・' + item.moisture.turf4c + '%、ダート ' + item.moisture.dirtGoal + '%・' + item.moisture.dirt4c + '%' : '') +
+    (item.cushionValue != null ? '／クッション値 ' + item.cushionValue : '') +
+    '。取得日時：' + updated + '。出典：' + (item.source || 'ユーザー確認') +
+    (item.measurementNote ? '。' + item.measurementNote : '');
 }
 function loadTrackConditions() {
   const key = currentTrackKey();
@@ -705,6 +708,45 @@ function loadTrackConditions() {
 }
 $('openJraTrack').onclick = () => {
   window.open('https://www.jra.go.jp/keiba/baba/index.html', '_blank', 'noopener');
+};
+$('fetchJraTrack').onclick = async () => {
+  const date = $('raceDate').value;
+  const venue = $('venue').value.trim();
+  if (!date || !venue) {
+    alert('先に開催日と競馬場を入力してください。');
+    return;
+  }
+  const button = $('fetchJraTrack');
+  button.disabled = true;
+  button.textContent = 'JRA公式情報を取得中…';
+  try {
+    const response = await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/track?venue=' + encodeURIComponent(venue));
+    const result = await response.json();
+    if (!response.ok || !result.ok || !result.data) {
+      throw new Error(result.error || 'JRA公式情報を取得できませんでした。');
+    }
+    const data = result.data;
+    const key = date + '|' + venue;
+    const all = JSON.parse(localStorage.getItem(TRACK_STORE_KEY) || '{}');
+    all[key] = {
+      date, venue, turf: data.turf || '', dirt: data.dirt || '', weather: data.weather || '',
+      moisture: data.moisture || null, cushionValue: data.cushionValue ?? null,
+      updatedAt: data.fetchedAt || new Date().toISOString(),
+      source: data.source || 'JRA公式',
+      measurementNote: '取得日時はUMA予想AIがページを取得した時刻です。JRAの測定・公表時刻とは異なる場合があります。'
+    };
+    localStorage.setItem(TRACK_STORE_KEY, JSON.stringify(all));
+    $('trackTurf').value = all[key].turf;
+    $('trackDirt').value = all[key].dirt;
+    $('trackWeather').value = all[key].weather;
+    showTrackStatus(all[key]);
+    alert(venue + 'のJRA公式馬場情報を取得・保存しました。同じ開催日・競馬場のレースで共通利用します。');
+  } catch (error) {
+    alert('自動取得できませんでした。\n' + error.message + '\n未確認の情報は登録していません。');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'JRA公式から自動取得・保存';
+  }
 };
 $('saveTrackConditions').onclick = () => {
   const date = $('raceDate').value;
