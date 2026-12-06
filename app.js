@@ -840,7 +840,7 @@ async function maybeAutoFetchRaceInfo(){
   window.umaRaceInfo=data;
   const saved={...currentRaceFormData(),raceId:data.raceId,source:data.source,fetchedAt:data.fetchedAt};
   localStorage.setItem('uma_race',JSON.stringify(saved));
-  if(status)status.textContent='自動取得済み：'+data.raceName+'／'+data.surface+' '+data.distance+(data.type?'／'+data.type+(data.raceClass?' '+data.raceClass:''):'／区分は未判定')+(data.startTime?'／発走 '+data.startTime:'')+'。出典：netkeiba。';
+  if(status)status.textContent='自動取得済み：'+data.raceName+'／'+data.surface+' '+data.distance+(data.type?'／'+data.type+(data.raceClass?' '+data.raceClass:''):'／区分は未判定')+(data.startTime?'／発走 '+data.startTime:'')+'。出典：JRA公式。';
   render();
  }catch(error){
   if(status)status.textContent='自動取得できませんでした：'+error.message+' 手入力欄はそのまま残しています。';
