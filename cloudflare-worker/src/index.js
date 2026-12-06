@@ -394,7 +394,7 @@ async function enrichJraHorseMargins(profiles) {
   profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,5).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
   const raceResults=await fetchJraRaceMargins(targets);
   const pageCount=raceResults.size;
-  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\d/.test(key))).size,0);
+  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\d/.test(key)).map(normalizeJraHorseName)).size,0);
   const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\d/.test(key))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
     const key=normalizeJraHorseName(profile.name);
