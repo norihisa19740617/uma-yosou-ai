@@ -51,10 +51,19 @@ function runJurisdiction(run){
  return '不明';
 }
 function runLevelFactor(run){
- if(runJurisdiction(run)!=='地方')return 1;
  const name=String(run.raceName||'');
- if(/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name))return .97;
- return .90;
+ const local=runJurisdiction(run)==='地方';
+ // レース格を相手関係の代理指標として扱う。着差・対戦相手の個別能力とは区別する。
+ let classFactor=1;
+ if(/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|G[123]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name))classFactor=1.05;
+ else if(/オープン|ＯＰ|リステッド|L\b/.test(name))classFactor=1.03;
+ else if(/3勝クラス|1600万下/.test(name))classFactor=1.015;
+ else if(/1勝クラス|500万下/.test(name))classFactor=.98;
+ else if(/未勝利/.test(name))classFactor=.94;
+ else if(/新馬/.test(name))classFactor=.92;
+ // 地方の通常競走は中央と同列にせず、交流重賞等は別扱いにする。
+ const localFactor=local?(/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|G[123]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name)?.97:.90):1;
+ return classFactor*localFactor;
 }
 function jraRunPerformance(run){
  const finish=Number(run.finish),field=Number(run.fieldSize);
