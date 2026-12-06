@@ -58,8 +58,24 @@ function paceAdjustment(h){
 function effectivePace(h){
  return Math.max(0,Math.min(10,(Number(h.pace)||0)+paceAdjustment(h)));
 }
+function currentTrackData(){
+ const key=currentTrackKey();
+ if(!key)return null;
+ try{return JSON.parse(localStorage.getItem(TRACK_STORE_KEY)||'{}')[key]||null;}catch{return null;}
+}
+function trackFitAdjustment(h){
+ const track=currentTrackData(),surface=$('raceSurface')?.value;
+ if(!track||!surface||!h.trackFit)return 0;
+ const going=surface==='芝'?track.turf:track.dirt;
+ if(!going)return 0;
+ const adjustments={strong:1.5,slightGood:0.75,neutral:0,slightPoor:-0.75,poor:-1.5};
+ return adjustments[h.trackFit]??0;
+}
+function effectiveDraw(h){
+ return Math.max(0,Math.min(10,(Number(h.draw)||0)+trackFitAdjustment(h)));
+}
 function rawScore(h){
- return rawAbility(h)+['course','form','condition','jockeyScore','draw','bias'].reduce((s,k)=>s+Math.max(0,Number(h[k])||0),0)+effectivePace(h);
+ return rawAbility(h)+['course','form','condition','jockeyScore','bias'].reduce((s,k)=>s+Math.max(0,Number(h[k])||0),0)+effectiveDraw(h)+effectivePace(h);
 }
 function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 function score(h){const raw=rawScore(h),rp=ratingPoints(h);return rp===null?raw/85*100:raw+rp;}
@@ -73,16 +89,17 @@ function render(){
  if(!horses.length){$('horseList').innerHTML='<p class="muted">まだ馬が登録されていません。</p>';$('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>';return;}
  const sorted=[...horses].sort((a,b)=>score(b)-score(a));
  $('horseList').innerHTML=sorted.map((h,i)=>{
-  const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h);
+  const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h),tAdj=trackFitAdjustment(h),track=currentTrackData(),surface=$('raceSurface')?.value,going=track?(surface==='芝'?track.turf:surface==='ダート'?track.dirt:''):'',fitLabels={strong:'得意',slightGood:'やや得意',neutral:'普通',slightPoor:'やや苦手',poor:'苦手'};
   const ratingText=rp===null?'未確認':`${esc(h.rating)}（換算 ${rp.toFixed(1)}点/15）`;
   const totalText=rp===null?`${score(h).toFixed(1)}点（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点、枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
 function clearForm(){
  ['horseNo','horseName','jockey','rating'].forEach(id=>$(id).value='');
  $('runningStyle').value='unknown';
+ $('trackFit').value='';
  $('classRecord').value='';
  const vals=[8,5,5,5,5,2,5,7];fields.forEach((k,i)=>$(k).value=vals[i]);
  $('addHorse').textContent='馬を登録する';$('addHorse').dataset.edit='';
@@ -91,14 +108,14 @@ $('raceType').onchange=()=>{updateClassOptions();};
 $('addHorse').onclick=()=>{
  const no=$('horseNo').value,name=$('horseName').value.trim();
  if(!no||!name){alert('馬番と馬名を入力してください。');return;}
- const h={id:$('addHorse').dataset.edit||String(Date.now()),no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value};
+ const h={id:$('addHorse').dataset.edit||String(Date.now()),no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value};
  fields.forEach(k=>h[k]=Number($(k).value)||0);
  const ix=horses.findIndex(x=>x.id===h.id);if(ix>=0)horses[ix]=h;else horses.push(h);
  persist();clearForm();
 };
 window.editHorse=id=>{
  const h=horses.find(x=>x.id===id);if(!h)return;
- $('horseNo').value=h.no;$('horseName').value=h.name;$('jockey').value=h.jockey;$('rating').value=h.rating||'';$('runningStyle').value=h.runningStyle||'unknown';
+ $('horseNo').value=h.no;$('horseName').value=h.name;$('jockey').value=h.jockey;$('rating').value=h.rating||'';$('runningStyle').value=h.runningStyle||'unknown';$('trackFit').value=h.trackFit||'';
  fields.forEach(k=>$(k).value=h[k]??0);
  $('classRecord').value=h.classRecord||'';
  $('addHorse').dataset.edit=id;$('addHorse').textContent='変更を保存';
@@ -108,11 +125,11 @@ window.deleteHorse=id=>{if(confirm('この馬を削除しますか？')){horses=
 $('clearHorse').onclick=clearForm;
 $('clearAll').onclick=()=>{if(confirm('登録馬をすべて削除しますか？')){horses=[];persist();}};
 $('saveRace').onclick=()=>{
- const race={date:$('raceDate').value,venue:$('venue').value,no:$('raceNo').value,name:$('raceName').value,type:$('raceType').value,raceClass:$('raceClass').value};
+ const race={date:$('raceDate').value,venue:$('venue').value,no:$('raceNo').value,name:$('raceName').value,type:$('raceType').value,raceClass:$('raceClass').value,surface:$('raceSurface').value};
  localStorage.setItem('uma_race',JSON.stringify(race));alert('レース情報を端末内に保存しました。');
 };
 const race=JSON.parse(localStorage.getItem('uma_race')||'{}');
-$('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';updateClassOptions(race.raceClass||'');
+$('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';$('raceSurface').value=race.surface||'';updateClassOptions(race.raceClass||'');
 $('importEntries').onclick=()=>{
  const source=$('entryText').value.trim();
  if(!source){alert('馬番・馬名・騎手の3列を入力してください。');return;}
@@ -705,6 +722,7 @@ function loadTrackConditions() {
   $('trackDirt').value = item?.dirt || '';
   $('trackWeather').value = item?.weather || '';
   showTrackStatus(item);
+  render();
 }
 $('openJraTrack').onclick = () => {
   window.open('https://www.jra.go.jp/keiba/baba/index.html', '_blank', 'noopener');
@@ -775,5 +793,6 @@ $('saveTrackConditions').onclick = () => {
 };
 $('raceDate').addEventListener('change', loadTrackConditions);
 $('venue').addEventListener('change', loadTrackConditions);
+$('raceSurface').addEventListener('change', render);
 $('saveRace').addEventListener('click', () => setTimeout(loadTrackConditions, 0));
 loadTrackConditions();
