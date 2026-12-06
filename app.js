@@ -835,10 +835,8 @@ async function maybeAutoFetchRaceInfo(){
   if($('raceDistance'))$('raceDistance').value=data.distance||'';
   if($('raceStartTime'))$('raceStartTime').value=data.startTime||'';
   if($('raceFieldSize'))$('raceFieldSize').value=data.fieldSize?(data.fieldSize+'頭'):'未公開・未確認';
-  if(data.type){
-   $('raceType').value=data.type;
-   updateClassOptions(data.raceClass||'');
-  }
+  $('raceType').value=data.type||'';
+  updateClassOptions(data.raceClass||'');
   window.umaRaceInfo=data;
   const saved={...currentRaceFormData(),raceId:data.raceId,source:data.source,fetchedAt:data.fetchedAt};
   localStorage.setItem('uma_race',JSON.stringify(saved));
