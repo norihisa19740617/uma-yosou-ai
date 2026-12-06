@@ -41,14 +41,14 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <h2>② 当日馬場情報（JRA公式）</h2>
 <p class="sub">開催日・競馬場ごとに保存し、同じ開催日の各レースで共通利用します。</p>
 <div class="info" id="trackStatus">開催日と競馬場を入力すると、保存済みの馬場情報を確認できます。</div>
-<div class="actions"><button class="btn secondary" type="button" id="openJraTrack">JRA公式 馬場情報を開く</button></div>
+<div class="actions"><button class="btn" type="button" id="fetchJraTrack">JRA公式から自動取得・保存</button><button class="btn secondary" type="button" id="openJraTrack">JRA公式 馬場情報を開く</button></div>
 <div class="row">
  <div><label>芝コース</label><select id="trackTurf"><option value="">未確認</option><option value="良">良</option><option value="稍重">稍重</option><option value="重">重</option><option value="不良">不良</option></select></div>
  <div><label>ダートコース</label><select id="trackDirt"><option value="">未確認</option><option value="良">良</option><option value="稍重">稍重</option><option value="重">重</option><option value="不良">不良</option></select></div>
 </div>
 <div><label>天候</label><select id="trackWeather"><option value="">未確認</option><option>晴</option><option>曇</option><option>雨</option><option>小雨</option><option>雪</option><option>みぞれ</option></select></div>
 <div class="actions"><button class="btn" type="button" id="saveTrackConditions">確認した馬場情報を保存・共通反映</button></div>
-<p class="muted" style="margin-top:8px">※JRA公式ページの内容を確認して登録してください。現行PWAからJRAページを直接自動取得する機能は未確認のため、未確認情報を自動で補完しません。</p>
+<p class="muted" style="margin-top:8px">※自動取得はJRA公式ページに掲載中の情報のみ登録します。取得日時はページ取得時刻であり、JRAの測定・公表時刻とは異なる場合があります。</p>
 </section>
 <section class="card">
 <h2>③ 出馬表の登録</h2>
@@ -96,5 +96,5 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body></html>
