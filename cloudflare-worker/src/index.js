@@ -381,15 +381,30 @@ async function fetchJraRaceMargins(cnames) {
   }
   return results;
 }
+function normalizeJraHorseName(value) {
+  return String(value||"").normalize("NFKC").replace(/[\\s　]+/g,"").replace(/[（(【\\[].*?[）)】\\]]/g,"").replace(/[・･]/g,"").trim();
+}
 async function enrichJraHorseMargins(profiles) {
   const targets=[];
   profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,5).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
   const raceResults=await fetchJraRaceMargins(targets);
+  const pageCount=raceResults.size;
   profiles.filter(p=>p.ok).forEach(profile=>{
+    const key=normalizeJraHorseName(profile.name);
+    profile.marginCnameCount=profile.runs.slice(0,5).filter(run=>run.raceCname).length;
+    profile.marginPageCount=pageCount;
+    profile.marginMatchedCount=0;
     profile.runs.forEach(run=>{
       if(!run.raceCname)return;
-      const margin=raceResults.get(run.raceCname)?.get(profile.name);
-      if(margin)Object.assign(run,margin);
+      const rows=raceResults.get(run.raceCname);
+      if(!rows)return;
+      let margin=rows.get(key);
+      if(!margin){
+        for(const [name,value] of rows.entries()){
+          if(normalizeJraHorseName(name)===key){margin=value;break;}
+        }
+      }
+      if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
     });
     profile.marginFetchedCount=profile.runs.filter(run=>run.marginFetched).length;
   });
