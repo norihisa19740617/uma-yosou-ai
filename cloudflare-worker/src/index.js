@@ -328,7 +328,7 @@ function parseJraHorseProfile(html) {
       winner:cells[13] || ""
     });
   }
-  const rawName=title ? htmlText(title[1]).replace(/放牧|現役|抹消/g,"").trim() : "";
+  const rawName=title ? jraCellText(title[1]).replace(/放牧|現役|抹消/g,"").trim() : "";
   const japaneseName=rawName.match(/競走馬情報\s*([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/);
   const name=japaneseName?.[1]?.trim() || rawName.replace(/^競走馬情報/,"").replace(/（JPN）.*$/,"").trim();
   return { name, runs };
