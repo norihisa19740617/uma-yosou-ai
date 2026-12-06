@@ -85,7 +85,8 @@ async function getRaceInfo(date, venue, raceNo) {
     if (!link) continue;
     const raceId = link[1];
     if (raceId.slice(4,6) !== wantedCode) continue;
-    const num = classText(block, "Race_Num").match(/(\d{1,2})\s*R/i)?.[1] || "";
+    const raceNumBlock = block.match(/<div\b[^>]*class=["'][^"']*\bRace_Num\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+    const num = htmlText(raceNumBlock?.[1] || "").match(/(\d{1,2})\s*R/i)?.[1] || "";
     if (num !== raceNo.replace("R","")) continue;
     const title = classText(block, "ItemTitle");
     const distanceText = classText(block, "RaceList_ItemLong");
