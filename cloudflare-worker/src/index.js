@@ -408,14 +408,14 @@ function normalizeJraHorseName(value) {
 }
 async function enrichJraHorseMargins(profiles) {
   const targets=[];
-  profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,5).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
+  profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,10).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
   const raceResults=await fetchJraRaceMargins(targets);
   const pageCount=raceResults.size;
   const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\d/.test(key)).map(normalizeJraHorseName)).size,0);
   const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\d/.test(key))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
     const key=normalizeJraHorseName(profile.name);
-    profile.marginCnameCount=profile.runs.slice(0,5).filter(run=>run.raceCname).length;
+    profile.marginCnameCount=profile.runs.slice(0,10).filter(run=>run.raceCname).length;
     profile.marginPageCount=pageCount;
     profile.marginParsedRowCount=parsedRowCount;
     profile.marginProfileName=profile.name||"";
@@ -423,7 +423,7 @@ async function enrichJraHorseMargins(profiles) {
     profile.marginNormalizedProfileName=key;
     profile.marginMatchedCount=0;
     profile.marginUnmatchedRuns=[];
-    profile.runs.slice(0,5).forEach(run=>{
+    profile.runs.slice(0,10).forEach(run=>{
       if(!run.raceCname)return;
       const rows=raceResults.get(run.raceCname);
       if(!rows){
@@ -441,7 +441,7 @@ async function enrichJraHorseMargins(profiles) {
       if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
       else profile.marginUnmatchedRuns.push({horseName:profile.name||"",normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:"結果表に馬名なし"});
     });
-    profile.marginTargetCount=profile.runs.slice(0,5).filter(run=>run.raceCname).length;
+    profile.marginTargetCount=profile.runs.slice(0,10).filter(run=>run.raceCname).length;
     profile.marginFetchedCount=profile.runs.filter(run=>run.marginFetched).length;
   });
 }
