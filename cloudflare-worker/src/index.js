@@ -91,7 +91,7 @@ export default {
       try { publishedPaths = await getPublishedVenuePaths(); } catch (error) {
         return Response.json({ ok: false, error: error.message }, { status: 502, headers: cors });
       }
-      for (const venue of Object.keys(VENUES)) {
+      for (const venue of VENUES) {
         try {
           results.push({ ok: true, data: await getTrack(venue, publishedPaths) });
         } catch (error) {
