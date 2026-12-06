@@ -167,7 +167,9 @@ $('raceType').onchange=()=>{updateClassOptions();};
 $('addHorse').onclick=()=>{
  const no=$('horseNo').value,name=$('horseName').value.trim();
  if(!no||!name){alert('馬番と馬名を入力してください。');return;}
- const h={id:$('addHorse').dataset.edit||String(Date.now()),no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value};
+ const id=$('addHorse').dataset.edit||String(Date.now());
+ const existing=horses.find(x=>x.id===id);
+ const h={...(existing||{}),id,no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value};
  fields.forEach(k=>h[k]=Number($(k).value)||0);
  const ix=horses.findIndex(x=>x.id===h.id);if(ix>=0)horses[ix]=h;else horses.push(h);
  persist();clearForm();
