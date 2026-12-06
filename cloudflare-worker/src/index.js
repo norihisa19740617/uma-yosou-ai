@@ -25,7 +25,7 @@ async function getPublishedVenuePaths() {
   const bytes = await response.arrayBuffer();
   const html = new TextDecoder("shift_jis").decode(bytes);
   const paths = {};
-  const anchors = html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  const anchors = html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
   for (const match of anchors) {
     const href = match[1].replace(/&amp;/g, "&");
     const label = clean(match[2]);
