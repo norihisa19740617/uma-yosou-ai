@@ -56,10 +56,10 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <section class="card">
 <h2>③ 出馬表の登録</h2>
-<p class="sub">出馬表画像を選択し、画像全体を読み取って全頭登録する方式を目指しています。</p>
-<label>出馬表画像（読み込み・確認用）</label><input id="imageInput" type="file" accept="image/*">
+<p class="sub">レース情報を選択するとJRA公式から出馬表を自動取得します。取得できない場合は画像OCRを利用できます。</p>
+<label>予備：出馬表画像（読み込み・確認用）</label><input id="imageInput" type="file" accept="image/*">
 <div id="imagePreview" class="muted" style="margin-top:7px"></div>
-<div class="info" style="margin-top:10px">画像OCRを主な取り込み方法として改善中です。読み取り結果は誤認識の可能性があるため、馬番・馬名・騎手と頭数を確認してから登録します。</div>
+<div class="info" style="margin-top:10px">JRA公式データの自動取得を優先します。画像OCRは予備手段です。どちらの場合も、馬番・馬名・騎手と頭数を確認してから登録します。</div>
 <div class="actions"><button class="btn secondary" type="button" onclick="window.open('https://www.jra.go.jp/keiba/','_blank','noopener')">JRA公式 出馬表を開く</button></div>
 <label>予備入力（OCRがうまく読み取れない場合のみ）</label>
 <textarea id="entryText" rows="5" placeholder="1\t馬名\t騎手名&#10;2\t馬名\t騎手名"></textarea>
