@@ -46,70 +46,58 @@ function classifyRace(title, block) {
   return { type:"", raceClass:"" };
 }
 async function getRaceInfo(date, venue, raceNo) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
     throw new Error("開催日・競馬場・レース番号を確認してください。");
   }
   const compactDate = date.replace(/-/g, "");
-  const url = NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate;
-  const response = await fetch(url, { headers: { "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36", "Referer": NETKEIBA_BASE + "/top/race_list.html", "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8", "Accept-Language":"ja,en-US;q=0.9,en;q=0.8", "Cache-Control":"no-cache" } });
-  if (!response.ok) {
-    const detail = (await response.text()).replace(/\\s+/g, " ").slice(0, 240);
-    throw new Error("netkeibaのレース一覧を取得できません: HTTP " + response.status + (detail ? " / " + detail : ""));
+  const headers = {
+    "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language":"ja,en-US;q=0.9,en;q=0.8"
+  };
+  const listUrl = "https://db.netkeiba.com/race/list/" + compactDate + "/";
+  const listResponse = await fetch(listUrl, { headers });
+  if (!listResponse.ok) {
+    const detail = (await listResponse.text()).replace(/\\s+/g, " ").slice(0, 180);
+    throw new Error("netkeibaデータベースの開催一覧を取得できません: HTTP " + listResponse.status + (detail ? " / " + detail : ""));
   }
-  const contentType = response.headers.get("content-type") || "";
-  const bytes = await response.arrayBuffer();
-  const headerCharset = contentType.match(/charset=([^;]+)/i)?.[1]?.trim() || "";
-  const head = new TextDecoder("utf-8").decode(bytes.slice(0, 4096));
-  const metaCharset = head.match(/<meta[^>]+charset\s*=\s*["']?([a-z0-9_-]+)/i)?.[1] || "";
-  const candidates = [...new Set([headerCharset, metaCharset, "utf-8", "euc-jp", "shift_jis"].filter(Boolean))];
-  let html = "";
-  let bestScore = -Infinity;
-  for (const charset of candidates) {
-    try {
-      const decoded = new TextDecoder(charset).decode(bytes);
-      const raceItems = (decoded.match(/RaceList_DataItem/g) || []).length;
-      const raceIds = (decoded.match(/race_id=\d{12}/g) || []).length;
-      const replacementChars = (decoded.match(/\uFFFD/g) || []).length;
-      const japaneseLabels = ["競馬場", "未勝利", "新馬", "ダート", "芝", "頭"].reduce((sum, word) => sum + (decoded.split(word).length - 1), 0);
-      const score = raceItems * 100 + raceIds * 20 + japaneseLabels * 5 - replacementChars * 1000;
-      if (score > bestScore) {
-        bestScore = score;
-        html = decoded;
-      }
-    } catch (error) {
-      // Unsupported charset: try the next candidate.
-    }
+  const listBytes = await listResponse.arrayBuffer();
+  const listHtml = new TextDecoder("euc-jp").decode(listBytes);
+  const raceLinks = [...listHtml.matchAll(/<a\\b[^>]*href=["'][^"']*\\/race\\/(\\d{12})\\/?[^"']*["'][^>]*>([\\s\\S]*?)<\\/a>/gi)];
+  const wantedVenue = VENUE_CODES[venue];
+  const wantedNumber = raceNo.replace("R", "").padStart(2, "0");
+  const selected = raceLinks.find(match => match[1].slice(4, 6) === wantedVenue && match[1].slice(10, 12) === wantedNumber);
+  if (!selected) {
+    throw new Error("データベースの開催一覧で" + venue + " " + raceNo + "を確認できませんでした。開催日・競馬場を確認してください。");
   }
-  if (!html) throw new Error("netkeibaページの文字コードを判定できませんでした。");
-  const items = html.match(/<li\b[^>]*class=["'][^"']*RaceList_DataItem[^"']*["'][^>]*>[\s\S]*?<\/li>/gi) || [];
-  const wantedCode = VENUE_CODES[venue];
-  for (const block of items) {
-    const link = block.match(/href=["'][^"']*race_id=(\d{12})/i);
-    if (!link) continue;
-    const raceId = link[1];
-    if (raceId.slice(4,6) !== wantedCode) continue;
-    const raceNumBlock = block.match(/<div\b[^>]*class=["'][^"']*\bRace_Num\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
-    const num = htmlText(raceNumBlock?.[1] || "").match(/(\d{1,2})\s*R/i)?.[1] || "";
-    if (num !== raceNo.replace("R","")) continue;
-    const title = classText(block, "ItemTitle");
-    const distanceText = classText(block, "RaceList_ItemLong");
-    const startTime = classText(block, "RaceList_Itemtime");
-    const horsesText = classText(block, "RaceList_Itemnumber");
-    const distanceMatch = distanceText.match(/(芝|ダ|ダート|障害)\s*(\d{3,4})\s*m?/);
-    if (!title || !distanceMatch) throw new Error("該当レースは見つかりましたが、詳細項目を読み取れませんでした。");
-    const classification = classifyRace(title, block);
-    return {
-      date, venue, raceNo, raceId, raceName:title,
-      surface: distanceMatch[1] === "芝" ? "芝" : distanceMatch[1] === "障害" ? "障害" : "ダート",
-      distance: distanceMatch[2] + "m", startTime,
-      fieldSize: (horsesText.match(/\d+/) || [])[0] || "",
-      type: classification.type, raceClass: classification.raceClass,
-      source: url, fetchedAt:new Date().toISOString()
-    };
+  const raceId = selected[1];
+  const detailUrl = "https://db.netkeiba.com/race/" + raceId + "/";
+  const detailResponse = await fetch(detailUrl, { headers: { ...headers, "Referer": listUrl } });
+  if (!detailResponse.ok) {
+    const detail = (await detailResponse.text()).replace(/\\s+/g, " ").slice(0, 180);
+    throw new Error("netkeibaのレース詳細を取得できません: HTTP " + detailResponse.status + (detail ? " / " + detail : ""));
   }
-  throw new Error("指定日の" + venue + " " + raceNo + "は、netkeibaの公開レース一覧で確認できませんでした。開催日・競馬場を確認してください。");
+  const detailBytes = await detailResponse.arrayBuffer();
+  const html = new TextDecoder("euc-jp").decode(detailBytes);
+  const title = classText(html, "RaceName") || htmlText(html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "") || htmlText(selected[2]);
+  const raceData = htmlText((html.match(/<div\\b[^>]*class=["'][^"']*RaceData01[^"']*["'][^>]*>([\\s\\S]*?)<\\/div>/i) || [])[1] || "");
+  const distanceMatch = raceData.match(/(芝|ダート|ダ|障害|障)\\s*(\\d{3,4})\\s*m/i);
+  if (!title || !distanceMatch) {
+    throw new Error("開催一覧からレースIDは取得できましたが、レース詳細の距離・コース情報を読み取れませんでした。");
+  }
+  const surface = distanceMatch[1] === "芝" ? "芝" : (distanceMatch[1] === "障害" || distanceMatch[1] === "障") ? "障害" : "ダート";
+  const timeMatch = raceData.match(/発走\\s*(\\d{1,2}:\\d{2})/);
+  const horseRows = (html.match(/class=["'][^"']*HorseList[^"']*["']/gi) || []).length;
+  const classification = classifyRace(title, html);
+  return {
+    date, venue, raceNo, raceId, raceName:title,
+    surface, distance:distanceMatch[2] + "m",
+    startTime:timeMatch ? timeMatch[1] : "",
+    fieldSize:horseRows ? String(horseRows) : "",
+    type:classification.type, raceClass:classification.raceClass,
+    source:detailUrl, fetchedAt:new Date().toISOString()
+  };
 }
-
 async function getPublishedVenuePaths() {
   const response = await fetch(JRA_BASE + "/keiba/baba/", {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
