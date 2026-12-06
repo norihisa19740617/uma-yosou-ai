@@ -41,12 +41,12 @@ async function getTrack(venue) {
   if (!response.ok) throw new Error("JRA公式ページの取得に失敗しました: " + response.status);
   const html = await response.text();
   const text = clean(html);
-  const dateMatch = text.match(/(第\\d+回[^。]{0,30}?競馬第\\d+日（\\d{4}年\\d+月\\d+日）)/);
+  const dateMatch = text.match(/(第\d+回[^。]{0,30}?競馬第\d+日（\d{4}年\d+月\d+日）)/);
   const weather = text.match(/天候：?\s*(晴|曇|雨|小雨|雪|みぞれ)/)?.[1] || null;
   const turf = extract(text, "芝");
   const dirt = extract(text, "ダート");
-  const moisture = text.match(/芝\s*([0-9]+(?:\\.[0-9]+)?)\s*([0-9]+(?:\\.[0-9]+)?)\s*ダート\s*([0-9]+(?:\\.[0-9]+)?)\s*([0-9]+(?:\\.[0-9]+)?)/);
-  const cushion = text.match(/クッション値\s*([0-9]+(?:\\.[0-9]+)?)/);
+  const moisture = text.match(/芝\s*([0-9]+(?:\.[0-9]+)?)\s*([0-9]+(?:\.[0-9]+)?)\s*ダート\s*([0-9]+(?:\.[0-9]+)?)\s*([0-9]+(?:\.[0-9]+)?)/);
+  const cushion = text.match(/クッション値\s*([0-9]+(?:\.[0-9]+)?)/);
   if (!turf && !dirt) throw new Error("JRAページから馬場状態を特定できませんでした。自動登録は行いません。");
   return {
     venue, turf, dirt, weather,
