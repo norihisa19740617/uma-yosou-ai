@@ -28,7 +28,7 @@ function htmlText(value) {
     .replace(/\s+/g, " ").trim();
 }
 function classText(block, className) {
-  const re = new RegExp('<[^>]*class="[^"]*\\b' + className + '\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/', "i");
+  const re = new RegExp('<[^>]*class="[^"]*\\b' + className + '\\b[^"]*"[^>]*>([\s\\S]*?)<\\/', "i");
   const match = block.match(re);
   return match ? htmlText(match[1]) : "";
 }
@@ -57,7 +57,7 @@ async function getRaceInfo(date, venue, raceNo) {
   const bytes = await response.arrayBuffer();
   const headerCharset = contentType.match(/charset=([^;]+)/i)?.[1]?.trim() || "";
   const head = new TextDecoder("utf-8").decode(bytes.slice(0, 4096));
-  const metaCharset = head.match(/<meta[^>]+charset\\s*=\\s*["']?([a-z0-9_-]+)/i)?.[1] || "";
+  const metaCharset = head.match(/<meta[^>]+charset\s*=\s*["']?([a-z0-9_-]+)/i)?.[1] || "";
   const candidates = [...new Set([headerCharset, metaCharset, "utf-8", "euc-jp", "shift_jis"].filter(Boolean))];
   let html = "";
   let bestScore = -Infinity;
@@ -65,8 +65,8 @@ async function getRaceInfo(date, venue, raceNo) {
     try {
       const decoded = new TextDecoder(charset).decode(bytes);
       const raceItems = (decoded.match(/RaceList_DataItem/g) || []).length;
-      const raceIds = (decoded.match(/race_id=\\d{12}/g) || []).length;
-      const replacementChars = (decoded.match(/\\uFFFD/g) || []).length;
+      const raceIds = (decoded.match(/race_id=\d{12}/g) || []).length;
+      const replacementChars = (decoded.match(/\uFFFD/g) || []).length;
       const japaneseLabels = ["競馬場", "未勝利", "新馬", "ダート", "芝", "頭"].reduce((sum, word) => sum + (decoded.split(word).length - 1), 0);
       const score = raceItems * 100 + raceIds * 20 + japaneseLabels * 5 - replacementChars * 1000;
       if (score > bestScore) {
