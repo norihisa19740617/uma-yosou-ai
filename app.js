@@ -93,7 +93,7 @@ function render(){
   const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h),tAdj=trackFitAdjustment(h),track=currentTrackData(),surface=$('raceSurface')?.value,going=track?(surface==='芝'?track.turf:surface==='ダート'?track.dirt:''):'',fitLabels={strong:'得意',slightGood:'やや得意',neutral:'普通',slightPoor:'やや苦手',poor:'苦手'};
   const ratingText=rp===null?'未確認':`${esc(h.rating)}（換算 ${rp.toFixed(1)}点/15）`;
   const totalText=rp===null?`${score(h).toFixed(1)}点（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点、枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${h.jraPastRuns?.length?`<div class="muted">JRA過去成績：${h.jraPastRuns.length}走取得（直近：${esc(h.jraPastRuns[0].date||"")} ${esc(h.jraPastRuns[0].venue||"")} ${esc(h.jraPastRuns[0].distance||"")}m・${esc(h.jraPastRuns[0].finish||"")}着）</div>`:""}<div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点、枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
@@ -961,6 +961,40 @@ async function maybeAutoFetchJraEntries(raceData) {
     if (current !== key) { lastJraEntriesLookupKey = ''; }
   }
 }
+
+
+async function fetchJraHorseProfiles() {
+ const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
+ if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
+ const targets=horses.filter(h=>h.jraProfileCname);
+ if(!targets.length){status.textContent='JRA公式プロフィール連携情報がありません。出馬表を再取得して登録してください。';return;}
+ if(targets.length!==horses.length){
+  status.textContent='プロフィール連携情報がある馬は '+targets.length+'/'+horses.length+'頭です。不足があるため今回は取得しません。出馬表を再取得してください。';
+  return;
+ }
+ button.disabled=true; status.textContent='JRA公式から '+targets.length+'頭の過去成績を取得しています…';
+ try{
+  const query=new URLSearchParams({cname:targets.map(h=>h.jraProfileCname).join(',')});
+  const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
+  const response=await fetch(url,{cache:'no-store'});
+  const result=await response.json();
+  if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
+  let success=0;
+  result.data.profiles.forEach(profile=>{
+   if(!profile.ok||!Array.isArray(profile.runs))return;
+   const horse=horses.find(h=>h.jraProfileCname===profile.profileCname);
+   if(!horse)return;
+   horse.jraPastRuns=profile.runs;
+   horse.jraProfileFetchedAt=new Date().toISOString();
+   success++;
+  });
+  persist();
+  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。取得できなかった馬は評価に加えていません。';
+ }catch(error){
+  status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は変更していません。';
+ }finally{button.disabled=false;}
+}
+$('fetchJraProfiles')?.addEventListener('click',fetchJraHorseProfiles);
 
 // 開催日・競馬場・レース番号が揃うと、netkeiba公開レース一覧から自動取得
 let lastRaceLookupKey='';
