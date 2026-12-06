@@ -382,7 +382,7 @@ async function fetchJraRaceMargins(cnames) {
   return results;
 }
 function normalizeJraHorseName(value) {
-  return String(value||"").normalize("NFKC").replace(/[\\s　]+/g,"").replace(/[（(【\\[].*?[）)】\\]]/g,"").replace(/[・･]/g,"").trim();
+  return String(value||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/[（(【\[].*?[）)】\]]/g,"").replace(/[・･]/g,"").trim();
 }
 async function enrichJraHorseMargins(profiles) {
   const targets=[];
