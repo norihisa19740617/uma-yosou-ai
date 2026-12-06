@@ -239,11 +239,12 @@ function parseJraRaceEntries(html, expectedCount) {
       skipped.push({ no, name, jockey, reason: "馬番・馬名・騎手のいずれかを読み取れません" });
       continue;
     }
+    const currentRow = row.replace(/<td\b[^>]*class=["'][^"']*\bpast\b[^"']*["'][\s\S]*?<\/td>/gi, " ");
     entries.push({
       no, name, jockey,
       frameNo: /^([1-8])$/.test(frameNo) ? frameNo : "",
       sexAge, weightCarried,
-      status: /出走取消|競走除外|取消|除外/.test(htmlText(row)) ? "withdrawn" : "active"
+      status: /出走取消|競走除外|取消|除外/.test(htmlText(currentRow)) ? "withdrawn" : "active"
     });
   }
   const numbers = entries.map(item => Number(item.no));
