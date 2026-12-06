@@ -812,6 +812,144 @@ $('raceSurface').addEventListener('change', render);
 $('saveRace').addEventListener('click', () => setTimeout(loadTrackConditions, 0));
 loadTrackConditions();
 
+// JRA公式の詳細出馬表を取得し、全頭確認後に一括登録する
+let lastJraEntriesLookupKey = '';
+let jraEntriesLookupBusy = false;
+function showJraEntriesPanel(entries, expectedCount, key) {
+  let panel = document.getElementById('umaJraEntriesPanel');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'umaJraEntriesPanel';
+    panel.style.cssText = 'margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);';
+    $('imagePreview').insertAdjacentElement('afterend', panel);
+  }
+  panel.textContent = '';
+  const title = document.createElement('b');
+  title.textContent = 'JRA公式出馬表（自動取得）';
+  panel.appendChild(title);
+  const note = document.createElement('p');
+  note.className = 'muted';
+  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。出走頭数と全頭の馬番・馬名・騎手を確認し、必要なら修正してから登録してください。';
+  panel.appendChild(note);
+  const header = document.createElement('div');
+  header.style.cssText = 'display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:10px;font-size:11px;color:var(--muted);';
+  ['馬番','馬名','騎手'].forEach(label => {
+    const cell = document.createElement('div');
+    cell.textContent = label;
+    header.appendChild(cell);
+  });
+  panel.appendChild(header);
+  const rows = [];
+  entries.forEach((entry, index) => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:6px;margin:7px 0;align-items:center;';
+    const no = document.createElement('input');
+    no.type = 'number'; no.min = '1'; no.max = '18'; no.value = String(entry.no || '');
+    const name = document.createElement('input');
+    name.type = 'text'; name.value = entry.name || ''; name.placeholder = '馬名';
+    const jockey = document.createElement('input');
+    jockey.type = 'text'; jockey.value = entry.jockey || ''; jockey.placeholder = '騎手';
+    [no,name,jockey].forEach(input => {
+      input.style.minWidth = '0'; input.style.padding = '8px 5px'; input.style.fontSize = '12px';
+      input.setAttribute('aria-label', (index + 1) + '頭目 ' + (input === no ? '馬番' : input === name ? '馬名' : '騎手'));
+    });
+    row.append(no,name,jockey);
+    panel.appendChild(row);
+    rows.push({no,name,jockey,status:entry.status || 'active'});
+  });
+  const withdrawn = rows.filter(row => row.status !== 'active');
+  if (withdrawn.length) {
+    const warning = document.createElement('p');
+    warning.className = 'muted';
+    warning.textContent = '出走取消・競走除外の表示がある馬を検出しました。現在の登録機能では取消状態を保持できないため、安全のため一括登録を停止しています。';
+    panel.appendChild(warning);
+  }
+  const register = document.createElement('button');
+  register.type = 'button';
+  register.className = 'btn';
+  register.textContent = '確認して全頭を一括登録';
+  register.style.cssText = 'width:100%;margin-top:8px;';
+  register.disabled = withdrawn.length > 0;
+  register.onclick = () => {
+    if (key !== [ $('raceDate').value, $('venue').value, $('raceNo').value ].join('|')) {
+      alert('レース選択が変わっています。最新の出馬表を取得し直してください。');
+      return;
+    }
+    const parsed = rows.map(row => ({no:row.no.value.trim(),name:row.name.value.trim(),jockey:row.jockey.value.trim()}));
+    const errors = [];
+    if (parsed.length !== Number(expectedCount)) errors.push('出走頭数と登録候補の頭数が一致しません。');
+    const seen = new Set();
+    parsed.forEach((entry,index) => {
+      if (!/^(?:[1-9]|1[0-8])$/.test(entry.no) || !entry.name || !entry.jockey) {
+        errors.push((index + 1) + '頭目の馬番・馬名・騎手を確認してください。');
+      }
+      if (seen.has(entry.no)) errors.push('馬番' + entry.no + '番が重複しています。');
+      seen.add(entry.no);
+    });
+    const conflicts = parsed.filter(entry => horses.some(h => String(h.no) === entry.no && h.name !== entry.name));
+    if (conflicts.length) errors.push('既存データと馬番が重複：' + conflicts.map(x => x.no + '番').join('、'));
+    if (errors.length) {
+      alert('登録を中止しました。\n' + errors.slice(0,8).join('\n'));
+      return;
+    }
+    let added = 0, updated = 0;
+    parsed.forEach(entry => {
+      const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
+      if (old) { old.jockey = entry.jockey; updated++; }
+      else {
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+        added++;
+      }
+    });
+    persist();
+    $('importResult').textContent = 'JRA公式出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。レーティング・脚質・評価点は未確認です。';
+    register.disabled = true;
+    register.textContent = '登録済み';
+  };
+  panel.appendChild(register);
+}
+async function maybeAutoFetchJraEntries(raceData) {
+  const date = $('raceDate').value, venue = $('venue').value, no = $('raceNo').value;
+  if (!date || !venue || !no) return;
+  const key = [date,venue,no].join('|');
+  if (key === lastJraEntriesLookupKey || jraEntriesLookupBusy) return;
+  lastJraEntriesLookupKey = key;
+  jraEntriesLookupBusy = true;
+  let status = document.getElementById('umaJraEntriesStatus');
+  if (!status) {
+    status = document.createElement('p');
+    status.id = 'umaJraEntriesStatus';
+    status.className = 'muted';
+    $('imagePreview').insertAdjacentElement('afterend', status);
+  }
+  status.textContent = 'JRA公式から出馬表を自動取得しています…';
+  try {
+    const query = new URLSearchParams({date,venue,no});
+    const url = 'https://uma-baba-api.norihisa-19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
+    const response = await fetch(url,{cache:'no-store'});
+    const result = await response.json();
+    if (key !== [$('raceDate').value,$('venue').value,$('raceNo').value].join('|')) return;
+    if (!response.ok || !result.ok || !result.data || !Array.isArray(result.data.entries)) {
+      const detail = result.diagnostics
+        ? '（取得候補 ' + result.diagnostics.candidateRows + '行／読取 ' + result.diagnostics.parsedCount + '頭／期待 ' + result.diagnostics.expectedCount + '頭）'
+        : '';
+      throw new Error((result.error || 'JRA公式出馬表を取得できませんでした。') + detail);
+    }
+    const expected = Number(raceData.fieldSize);
+    if (!expected || result.data.entries.length !== expected) {
+      throw new Error('出走頭数が一致しないため登録候補にしません。');
+    }
+    status.textContent = 'JRA公式出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
+    showJraEntriesPanel(result.data.entries,expected,key);
+  } catch (error) {
+    status.textContent = 'JRA公式出馬表：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
+  } finally {
+    jraEntriesLookupBusy = false;
+    const current = [$('raceDate').value,$('venue').value,$('raceNo').value].join('|');
+    if (current !== key) { lastJraEntriesLookupKey = ''; }
+  }
+}
+
 // 開催日・競馬場・レース番号が揃うと、netkeiba公開レース一覧から自動取得
 let lastRaceLookupKey='';
 let raceLookupBusy=false;
@@ -843,6 +981,7 @@ async function maybeAutoFetchRaceInfo(){
   localStorage.setItem('uma_race',JSON.stringify(saved));
   if(status)status.textContent='自動取得済み：'+data.raceName+'／'+data.surface+' '+data.distance+(data.type?'／'+data.type+(data.raceClass?' '+data.raceClass:''):'／区分は未判定')+(data.startTime?'／発走 '+data.startTime:'')+'。出典：JRA公式。';
   render();
+  maybeAutoFetchJraEntries(data);
  }catch(error){
   if(status)status.textContent='自動取得できませんでした：'+error.message+' 手入力欄はそのまま残しています。';
  }finally{
