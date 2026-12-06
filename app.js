@@ -843,6 +843,11 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   panel.appendChild(header);
   const rows = [];
   entries.forEach((entry, index) => {
+    const jockeyRaw = String(entry.jockey || '');
+    const embeddedRating = jockeyRaw.match(/(?:^|\\s)(\\d{2,3})\\s+([A-Z](?:\\s*,\\s*[A-Z])*)\\s*$/);
+    const entryRating = entry.rating || (embeddedRating ? embeddedRating[1] : '');
+    const entryRatingCategory = entry.ratingCategory || (embeddedRating ? embeddedRating[2].replace(/\\s+/g, '') : '');
+    const cleanJockey = embeddedRating ? jockeyRaw.slice(0, embeddedRating.index).trim() : jockeyRaw;
     const row = document.createElement('div');
     row.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) 66px;gap:5px;margin:7px 0;align-items:center;';
     const no = document.createElement('input');
@@ -850,9 +855,9 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     const name = document.createElement('input');
     name.type = 'text'; name.value = entry.name || ''; name.placeholder = '馬名';
     const jockey = document.createElement('input');
-    jockey.type = 'text'; jockey.value = entry.jockey || ''; jockey.placeholder = '騎手';
+    jockey.type = 'text'; jockey.value = cleanJockey; jockey.placeholder = '騎手';
     const rating = document.createElement('input');
-    rating.type = 'text'; rating.value = entry.rating ? String(entry.rating) + (entry.ratingCategory ? ' ' + entry.ratingCategory : '') : ''; rating.placeholder = 'Rt';
+    rating.type = 'text'; rating.value = entryRating ? String(entryRating) + (entryRatingCategory ? ' ' + entryRatingCategory : '') : ''; rating.placeholder = 'Rt';
     [no,name,jockey,rating].forEach(input => {
       input.style.minWidth = '0'; input.style.padding = '8px 5px'; input.style.fontSize = '12px';
       input.setAttribute('aria-label', (index + 1) + '頭目 ' + (input === no ? '馬番' : input === name ? '馬名' : input === jockey ? '騎手' : 'レーティング'));
