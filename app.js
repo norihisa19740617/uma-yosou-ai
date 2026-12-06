@@ -42,7 +42,65 @@ function updateRecordOptions(selected=''){
  $('recordHelp').textContent=type==='重賞'?'重賞実績を選択します。補正は能力・過去成績15点の枠内に収めます。':type==='平場'?'同クラス実績・昇級状況を選択します。補正は能力・過去成績15点の枠内に収めます。':'レース区分を選ぶと、該当する実績項目が表示されます。';
 }
 function classAdjustment(h){return adjustments[h.classRecord]||0;}
-function rawAbility(h){return Math.max(0,Math.min(15,(Number(h.ability)||0)+classAdjustment(h)));}
+// JRA公式プロフィールの過去成績から、能力・近走・コース適性を控えめに自動採点
+function jraRunPerformance(run){
+ const finish=Number(run.finish),field=Number(run.fieldSize);
+ if(!Number.isFinite(finish)||finish<1)return null;
+ let value=Number.isFinite(field)&&field>=finish&&field>1?(field-finish)/(field-1):finish===1?1:finish===2?.88:finish===3?.78:finish<=5?.62:finish<=8?.45:.25;
+ const popularity=Number(run.popularity);
+ if(Number.isFinite(popularity)&&popularity>0)value+=Math.max(-.08,Math.min(.08,(popularity-finish)*.015));
+ return Math.max(0,Math.min(1,value));
+}
+function weightedRunAverage(runs){
+ let total=0,weight=0;
+ runs.forEach((run,index)=>{const value=jraRunPerformance(run);if(value===null)return;const w=Math.pow(.82,index);total+=value*w;weight+=w;});
+ return weight?total/weight:null;
+}
+function jraHistoryScores(h){
+ const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
+ const valid=runs.filter(run=>jraRunPerformance(run)!==null);
+ if(!valid.length)return null;
+ const recent=valid.slice(0,5),abilityRuns=valid.slice(0,10);
+ const recentAvg=weightedRunAverage(recent),abilityAvg=weightedRunAverage(abilityRuns);
+ const bestRecent=recent.slice(0,3).map(jraRunPerformance).filter(value=>value!==null);
+ const bestAvg=bestRecent.length?bestRecent.reduce((sum,value)=>sum+value,0)/bestRecent.length:abilityAvg;
+ const ability=15*(abilityAvg*.8+bestAvg*.2);
+ const form=10*recentAvg;
+ const surface=$('raceSurface')?.value||'';
+ const distance=Number(String($('raceDistance')?.value||'').replace(/[^0-9]/g,''))||0;
+ let matching=valid.filter(run=>{
+  const sameSurface=!surface||run.surface===surface;
+  const runDistance=Number(run.distance)||0;
+  const tolerance=Math.max(200,distance*.15);
+  return sameSurface&&distance>0&&runDistance>0&&Math.abs(runDistance-distance)<=tolerance;
+ });
+ let courseLabel='同条件';
+ if(!matching.length&&surface){
+  matching=valid.filter(run=>run.surface===surface);
+  courseLabel='同じ馬場';
+ }
+ if(!matching.length&&distance>0){
+  matching=valid.filter(run=>Number(run.distance)>0&&Math.abs(Number(run.distance)-distance)<=Math.max(300,distance*.2));
+  courseLabel='近い距離';
+ }
+ const courseAvg=weightedRunAverage(matching);
+ const reliability=matching.length/(matching.length+2);
+ const course=courseAvg===null?null:10*(.5+(courseAvg-.5)*reliability);
+ return {
+  ability:Math.max(0,Math.min(15,ability)),
+  form:Math.max(0,Math.min(10,form)),
+  course:course===null?null:Math.max(0,Math.min(10,course)),
+  recentCount:recent.length, abilityCount:abilityRuns.length,
+  courseCount:matching.length,courseLabel
+ };
+}
+function effectiveHistoryField(h,key){
+ const manual=Number(h[key])||0;
+ if(manual>0)return manual;
+ const auto=jraHistoryScores(h);
+ return auto&&Number.isFinite(auto[key])?auto[key]:0;
+}
+function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
 function currentScenario(){
  const known=horses.filter(h=>h.runningStyle&&h.runningStyle!=='unknown');
  const escapes=known.filter(h=>h.runningStyle==='escape').length;
@@ -76,7 +134,7 @@ function effectiveDraw(h){
  return Math.max(0,Math.min(10,(Number(h.draw)||0)+trackFitAdjustment(h)));
 }
 function rawScore(h){
- return rawAbility(h)+['course','form','condition','jockeyScore','bias'].reduce((s,k)=>s+Math.max(0,Number(h[k])||0),0)+effectiveDraw(h)+effectivePace(h);
+ return rawAbility(h)+['course','form'].reduce((sum,key)=>sum+Math.max(0,effectiveHistoryField(h,key)),0)+['condition','jockeyScore','bias'].reduce((sum,key)=>sum+Math.max(0,Number(h[key])||0),0)+effectiveDraw(h)+effectivePace(h);
 }
 function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 function score(h){const raw=rawScore(h),rp=ratingPoints(h);return rp===null?raw/85*100:raw+rp;}
@@ -93,7 +151,7 @@ function render(){
   const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h),tAdj=trackFitAdjustment(h),track=currentTrackData(),surface=$('raceSurface')?.value,going=track?(surface==='芝'?track.turf:surface==='ダート'?track.dirt:''):'',fitLabels={strong:'得意',slightGood:'やや得意',neutral:'普通',slightPoor:'やや苦手',poor:'苦手'};
   const ratingText=rp===null?'未確認':`${esc(h.rating)}（換算 ${rp.toFixed(1)}点/15）`;
   const totalText=rp===null?`${score(h).toFixed(1)}点（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${h.jraPastRuns&&h.jraPastRuns.length?'<div class="muted">JRA過去成績：'+h.jraPastRuns.length+'走取得（直近：'+esc(h.jraPastRuns[0].date||"")+' '+esc(h.jraPastRuns[0].venue||"")+' '+esc(h.jraPastRuns[0].distance||"")+'m・'+esc(h.jraPastRuns[0].finish||"")+'着）</div>':""}<div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点、枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${(()=>{const auto=jraHistoryScores(h);return auto?'<div class="muted">JRA自動分析：能力 '+auto.ability.toFixed(1)+'/15・近走 '+auto.form.toFixed(1)+'/10・'+auto.courseLabel+'適性 '+(auto.course===null?'未算出':auto.course.toFixed(1)+'/10')+'（近走'+auto.recentCount+'走・適性対象'+auto.courseCount+'走）</div>':''})()}${h.jraPastRuns&&h.jraPastRuns.length?'<div class="muted">JRA過去成績：'+h.jraPastRuns.length+'走取得（直近：'+esc(h.jraPastRuns[0].date||"")+' '+esc(h.jraPastRuns[0].venue||"")+' '+esc(h.jraPastRuns[0].distance||"")+'m・'+esc(h.jraPastRuns[0].finish||"")+'着）</div>':""}<div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点、枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
