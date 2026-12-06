@@ -422,9 +422,11 @@ async function enrichJraHorseMargins(profiles) {
       if(!run.raceCname)return;
       const rows=raceResults.get(run.raceCname);
       if(!rows){
-        profile.marginUnmatchedRuns.push({date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果ページ未取得"});
+        profile.marginUnmatchedRuns.push({horseName:profile.name||"",normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果ページ未取得"});
         return;
       }
+      run.marginResultNamesSample=[...new Set([...rows.keys()].filter(name=>name&&!/^\\d/.test(name)))].slice(0,12);
+      run.marginNormalizedProfileName=key;
       let margin=rows.get(key);
       if(!margin){
         for(const [name,value] of rows.entries()){
@@ -432,7 +434,7 @@ async function enrichJraHorseMargins(profiles) {
         }
       }
       if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
-      else profile.marginUnmatchedRuns.push({date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果表に馬名なし"});
+      else profile.marginUnmatchedRuns.push({horseName:profile.name||"",normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:"結果表に馬名なし"});
     });
     profile.marginTargetCount=profile.runs.slice(0,5).filter(run=>run.raceCname).length;
     profile.marginFetchedCount=profile.runs.filter(run=>run.marginFetched).length;
