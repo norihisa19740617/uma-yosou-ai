@@ -1207,10 +1207,12 @@ async function fetchJraHorseProfiles() {
     if(!margin){
      for(const [name,value] of Object.entries(rows)){if(normalizeHorseName(name)===key){margin=value;break;}}
     }
-    if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
+    if(margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin.status||'着差対象外';}
+    else if(margin?.marginFetched){Object.assign(run,margin);profile.marginMatchedCount++;}
     else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
    });
-   profile.marginTargetCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname).length;
+   profile.marginTargetCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname&&!run.marginNotApplicable).length;
+   profile.marginNotApplicableCount=(profile.runs||[]).slice(0,10).filter(run=>run.marginNotApplicable).length;
    profile.marginFetchedCount=(profile.runs||[]).filter(run=>run.marginFetched).length;
    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
