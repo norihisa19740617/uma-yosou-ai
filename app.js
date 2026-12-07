@@ -1255,7 +1255,7 @@ async function fetchJraHorseProfiles() {
    });
    existing.name=p.name||existing.name;
    existing.jraPastRuns=[...runMap.values()].sort((a,b)=>{
-    const dateValue=value=>{const m=String(value||'').match(/(\\d{4})年?(\\d{1,2})月?(\\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+    const dateValue=value=>{const m=String(value||'').match(/(\d{4})年?(\d{1,2})月?(\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
     return dateValue(b.date)-dateValue(a.date);
    });
    archiveMap.set(key,existing);
