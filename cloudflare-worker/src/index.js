@@ -373,9 +373,20 @@ function parseJraRaceMargins(html) {
   for(const row of rows){
     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
     if(cells.length<9)continue;
-    const finishText=(cells[0]||"").replace(/[^0-9]/g,"");
+    const finishCell=(cells[0]||"").trim();
+    const finishText=finishCell.replace(/[^0-9]/g,"");
     const horseName=cells[3]||"";
-    if(!finishText||!horseName)continue;
+    if(!horseName)continue;
+    // 取消・除外・競走中止など、着差そのものが存在しない馬は照合対象外として保持する。
+    if(!/^\\d+$/.test(finishCell)){
+      if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
+        const value={marginFetched:false,marginNotApplicable:true,status:finishCell};
+        result.set(horseName,value);
+        result.set(normalizeJraHorseName(horseName),value);
+      }
+      continue;
+    }
+    if(!finishText)continue;
     const finish=Number(finishText), marginText=cells[8]||"";
     const gap=finish===1?0:jraMarginLengths(marginText);
     if(gap===null)continue;
