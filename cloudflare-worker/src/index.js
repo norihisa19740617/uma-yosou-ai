@@ -378,7 +378,7 @@ function parseJraRaceMargins(html) {
     const horseName=cells[3]||"";
     if(!horseName)continue;
     // 取消・除外・競走中止など、着差そのものが存在しない馬は照合対象外として保持する。
-    if(!/^\\d+$/.test(finishCell)){
+    if(!/^\d+$/.test(finishCell)){
       if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
         const value={marginFetched:false,marginNotApplicable:true,status:finishCell};
         result.set(horseName,value);
