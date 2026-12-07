@@ -1250,7 +1250,7 @@ function runGoingBacktest(){
   });
  });
  let racesUsed=0,pairs=0,correctWithout=0,correctWith=0;
- let changed=0,improved=0,worsened=0,same=0;
+ let changed=0,tieChange=0,improved=0,worsened=0,same=0;
  races.forEach(entries=>{
   const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
   if(unique.length<3)return;
@@ -1265,6 +1265,7 @@ function runGoingBacktest(){
    const outcome=prediction=>prediction===null?0.5:(prediction===actualA?1:0);
    const oldResult=outcome(before),newResult=outcome(after);
    if(before!==null&&after!==null&&before!==after)changed++;
+   else if((before===null)!==(after===null))tieChange++;
    if(newResult>oldResult)improved++;
    else if(newResult<oldResult)worsened++;
    else same++;
@@ -1283,7 +1284,7 @@ function runGoingBacktest(){
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
  '<p><b>馬場補正なし：</b>'+base.toFixed(1)+'%　<b>馬場状態補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
  '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
- '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組</p>'+
+ '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組　<b>同点との変化：</b>'+tieChange+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improved+'組　<b>不正解に悪化：</b>'+worsened+'組　<b>正誤変化なし：</b>'+same+'組</p>'+
  '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+
  '<p class="muted">この検証は芝・ダートと良・稍重・重・不良の組み合わせだけを対象にしています。含水率・クッション値・内外の有利不利は含みません。小規模検証のため、結果が良くても採点への反映はサンプルを増やしてから判断します。</p>';
