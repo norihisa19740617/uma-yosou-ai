@@ -851,7 +851,7 @@ $('fetchJraTrack').onclick = async () => {
   button.disabled = true;
   button.textContent = 'JRA公式情報を取得中…';
   try {
-    const response = await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/track?venue=' + encodeURIComponent(venue));
+    const response = await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/track?venue=' + encodeURIComponent(venue) + '&date=' + encodeURIComponent(date));
     const result = await response.json();
     if (!response.ok || !result.ok || !result.data) {
       throw new Error(result.error || 'JRA公式情報を取得できませんでした。');
