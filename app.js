@@ -1083,7 +1083,7 @@ function runMarginBacktest(){
   existing.jraPastRuns=[...runMap.values()];
   archiveMap.set(key,existing);
  });
- const dateValue=value=>{const m=String(value||'').match(/(\\d{4})年?(\\d{1,2})月?(\\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+ const dateValue=value=>{const m=String(value||'').match(/(\d{4})年?(\d{1,2})月?(\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
  archived=[...archiveMap.values()].map(h=>({...h,jraPastRuns:[...(h.jraPastRuns||[])].sort((a,b)=>dateValue(b.date)-dateValue(a.date))}));
  localStorage.setItem(archiveKey,JSON.stringify(archived));
  const backtestHorses=archived;
