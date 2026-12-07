@@ -1215,7 +1215,7 @@ function runGoingBacktest(){
   return '';
  };
  const backtestHorses=archived;
- let targetHorses=0,matchedHorses=0,priorRunsUsed=0,conditionRunsUsed=0;
+ let targetEntries=0,matchedEntries=0,priorRunsUsed=0,conditionRunsUsed=0;
  backtestHorses.forEach(h=>{
   const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
   runs.slice(0,7).forEach((run,index)=>{
@@ -1233,11 +1233,11 @@ function runGoingBacktest(){
     if(conditionAverage!==null){
      const reliability=matching.length/(matching.length+2);
      withGoing=without+(conditionAverage-without)*reliability;
-     matchedHorses++;
+     matchedEntries++;
      conditionRunsUsed+=matching.length;
     }
    }
-   targetHorses++;
+   targetEntries++;
    priorRunsUsed+=prior.length;
    if(!races.has(run.raceCname))races.set(run.raceCname,[]);
    races.get(run.raceCname).push({
@@ -1273,7 +1273,7 @@ function runGoingBacktest(){
  const el=$('goingBacktestResult');
  if(!el)return;
  if(!racesUsed||!pairs){
-  el.textContent='馬場状態別の比較に必要な同一レースのデータが不足しています。過去成績を蓄積してから再検証してください。対象候補 '+targetHorses+'頭分／同条件サンプル2走以上 '+matchedHorses+'頭分。';
+  el.textContent='馬場状態別の比較に必要な同一レースのデータが不足しています。過去成績を蓄積してから再検証してください。対象候補 '+targetEntries+'頭分／同条件サンプル2走以上 '+matchedEntries+'件。';
   return;
  }
  const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
@@ -1283,7 +1283,7 @@ function runGoingBacktest(){
  '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improved+'組　<b>不正解に悪化：</b>'+worsened+'組　<b>正誤変化なし：</b>'+same+'組</p>'+
- '<p><b>同条件サンプル2走以上で補正した馬：</b>'+matchedHorses+'/'+targetHorses+'頭分　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+
+ '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+
  '<p class="muted">この検証は芝・ダートと良・稍重・重・不良の組み合わせだけを対象にしています。含水率・クッション値・内外の有利不利は含みません。小規模検証のため、結果が良くても採点への反映はサンプルを増やしてから判断します。</p>';
 }
 $('runGoingBacktest')?.addEventListener('click',runGoingBacktest);
