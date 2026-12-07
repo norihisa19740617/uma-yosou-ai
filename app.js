@@ -1113,7 +1113,7 @@ function runMarginBacktest(){
  '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changedOrderPairs+'/'+pairs+'組　<b>同点との変化：</b>'+tieChangePairs+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improvedPairs+'組　<b>不正解に悪化：</b>'+worsenedPairs+'組　<b>正誤変化なし：</b>'+sameOutcomePairs+'組</p>'+
- '<p><b>着差データの利用率：</b>'+marginRunsUsed+'/'+priorRunsUsed+'走（'+coverage.toFixed(1)+'%）</p>'+\n '<p><b>中央：</b>'+jurisdictionCoverage['中央'].margin+'/'+jurisdictionCoverage['中央'].total+'走　<b>地方：</b>'+jurisdictionCoverage['地方'].margin+'/'+jurisdictionCoverage['地方'].total+'走　<b>分類不明：</b>'+jurisdictionCoverage['不明'].margin+'/'+jurisdictionCoverage['不明'].total+'走</p>'+
+ '<p><b>着差データの利用率：</b>'+marginRunsUsed+'/'+priorRunsUsed+'走（'+coverage.toFixed(1)+'%）</p>'+
  '<p><b>中央：</b>'+jurisdictionCoverage['中央'].margin+'/'+jurisdictionCoverage['中央'].total+'走　<b>地方：</b>'+jurisdictionCoverage['地方'].margin+'/'+jurisdictionCoverage['地方'].total+'走　<b>分類不明：</b>'+jurisdictionCoverage['不明'].margin+'/'+jurisdictionCoverage['不明'].total+'走</p>'+
  '<p><b>1頭あたりの平均スコア変化：</b>'+(shiftCount?(shiftTotal/shiftCount*100).toFixed(3):'0.000')+'（相対スコア）</p>'+
  '<p class="muted">正解・不正解の改善数と悪化数、順位の入れ替わり、着差データの利用率を分けて表示しています。小規模検証のため、補正値の採用・変更は対象数を増やしてから判断します。</p>';
