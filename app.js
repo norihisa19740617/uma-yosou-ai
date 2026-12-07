@@ -227,7 +227,7 @@ const race=JSON.parse(localStorage.getItem('uma_race')||'{}');
 $('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';$('raceSurface').value=race.surface||'';
 if($('raceDistance'))$('raceDistance').value=race.distance||'';
 if($('raceStartTime'))$('raceStartTime').value=race.startTime||'';
-if($('raceFieldSize'))$('raceFieldSize').value=race.fieldSize?(race.fieldSize+'頭'):'';
+if($('raceFieldSize'))$('raceFieldSize').value=race.fieldSize?(/^\d+頭*$/.test(String(race.fieldSize))?String(race.fieldSize).replace(/頭+$/,'')+'頭':race.fieldSize):'';
 window.umaRaceInfo=race.raceId?{raceId:race.raceId,source:race.source||''}:null;
 updateClassOptions(race.raceClass||'');
 $('importEntries').onclick=()=>{
