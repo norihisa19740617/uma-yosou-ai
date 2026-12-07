@@ -1065,10 +1065,27 @@ async function maybeAutoFetchJraEntries(raceData) {
 
 function runMarginBacktest(){
  const races=new Map();
+ const archiveKey='uma_margin_backtest_archive_v1';
  let archived=[];
- try{archived=JSON.parse(localStorage.getItem('uma_margin_backtest_archive_v1')||'[]');}catch{}
- const archivedKeys=new Set(archived.map(h=>h.profileCname||h.name));
- const backtestHorses=[...archived,...horses.filter(h=>!archivedKeys.has(h.jraProfileCname||h.name))];
+ try{archived=JSON.parse(localStorage.getItem(archiveKey)||'[]');}catch{}
+ const archiveMap=new Map(archived.map(h=>[h.profileCname||h.name,h]));
+ horses.filter(h=>Array.isArray(h.jraPastRuns)&&h.jraPastRuns.length).forEach(h=>{
+  const key=h.jraProfileCname||h.name;
+  if(!key)return;
+  const existing=archiveMap.get(key)||{profileCname:key,name:h.name||'',jraPastRuns:[]};
+  const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
+  h.jraPastRuns.slice(0,10).forEach(run=>{
+   const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
+   if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
+   else if(runKey&&run.marginFetched===true)runMap.set(runKey,run);
+  });
+  existing.name=h.name||existing.name;
+  existing.jraPastRuns=[...runMap.values()];
+  archiveMap.set(key,existing);
+ });
+ archived=[...archiveMap.values()];
+ localStorage.setItem(archiveKey,JSON.stringify(archived));
+ const backtestHorses=archived;
  backtestHorses.forEach(h=>{
   const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
   runs.slice(0,7).forEach((run,index)=>{
