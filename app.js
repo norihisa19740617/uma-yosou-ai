@@ -1053,10 +1053,12 @@ function runMarginBacktest(){
  const races=new Map();
  horses.forEach(h=>{
   const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
-  runs.slice(0,5).forEach((run,index)=>{
+  runs.slice(0,7).forEach((run,index)=>{
    if(!run.raceCname||!Number.isFinite(Number(run.finish))||Number(run.finish)<1)return;
-   const prior=runs.slice(index+1).filter(r=>jraRunPerformance(r,false)!==null).slice(0,5);
-   if(prior.length<2)return;
+   // 直近10走の範囲内で、対象レースより古い最大5走を予測材料にする。
+   const prior=runs.slice(index+1,10).filter(r=>jraRunPerformance(r,false)!==null).slice(0,5);
+   // 予測材料が3走未満の対象は、比較の安定性を優先して除外する。
+   if(prior.length<3)return;
    const without=weightedRunAverage(prior,false),withMargin=weightedRunAverage(prior,true);
    if(without===null||withMargin===null)return;
    if(!races.has(run.raceCname))races.set(run.raceCname,[]);
@@ -1107,7 +1109,7 @@ function runMarginBacktest(){
  }
  const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
  const coverage=priorRunsUsed?marginRunsUsed/priorRunsUsed*100:0;
- el.innerHTML='<div class="info">着差データを取得した直近10走の範囲に検証を限定し、その中の直近5走を検証対象にしています。各レースの予測には、そのレースより前の成績だけを使用しています。</div>'+
+ el.innerHTML='<div class="info">各馬の直近10走を対象範囲とし、その中の最大7走を検証します。各対象レースより前の成績（最大5走・3走以上）だけで予測し、未来の成績は使用しません。</div>'+
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
  '<p><b>着差補正なし：</b>'+base.toFixed(1)+'%　<b>着差補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
  '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
