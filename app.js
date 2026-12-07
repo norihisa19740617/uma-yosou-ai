@@ -1273,7 +1273,7 @@ function runGoingBacktest(){
  const el=$('goingBacktestResult');
  if(!el)return;
  if(!racesUsed||!pairs){
-  el.textContent='馬場状態別の比較に必要な同一レースのデータが不足しています。過去成績を蓄積してから再検証してください。対象候補 '+targetEntries+'頭分／同条件サンプル2走以上 '+matchedEntries+'件。';
+  el.textContent='馬場状態別の比較に必要な同一レースのデータが不足しています。過去成績を蓄積してから再検証してください。対象候補 '+targetEntries+'件／同条件サンプル2走以上 '+matchedEntries+'件。';
   return;
  }
  const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
