@@ -431,8 +431,8 @@ async function enrichJraHorseMargins(profiles) {
   const pageCount=raceResults.size;
   const failureCount=fetchedMargins.failures.size;
   const failureSamples=[...new Set([...fetchedMargins.failures.values()])].slice(0,3);
-  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\\d/.test(key)).map(normalizeJraHorseName)).size,0);
-  const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\\d/.test(key))).slice(0,5);
+  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\d/.test(key)).map(normalizeJraHorseName)).size,0);
+  const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\d/.test(key))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
     profile.marginFetchFailureCount=0;
     profile.marginFetchFailureSamples=[];
