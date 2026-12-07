@@ -837,7 +837,7 @@ $('fetchJraTrack').onclick = async () => {
   button.disabled = true;
   button.textContent = 'JRA公式情報を取得中…';
   try {
-    const response = await fetch('https://uma-baba-api.norihisa19740617.workers.dev/track?venue=' + encodeURIComponent(venue));
+    const response = await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/track?venue=' + encodeURIComponent(venue));
     const result = await response.json();
     if (!response.ok || !result.ok || !result.data) {
       throw new Error(result.error || 'JRA公式情報を取得できませんでした。');
@@ -1023,7 +1023,7 @@ async function maybeAutoFetchJraEntries(raceData) {
   status.textContent = 'JRA公式から出馬表を自動取得しています…';
   try {
     const query = new URLSearchParams({date,venue,no});
-    const url = 'https://uma-baba-api.norihisa19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
+    const url = 'https://uma-baba-api.norihisa-19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
     const response = await fetch(url,{cache:'no-store'});
     const result = await response.json();
     if (key !== [$('raceDate').value,$('venue').value,$('raceNo').value].join('|')) return;
@@ -1132,7 +1132,7 @@ async function fetchJraHorseProfiles() {
  button.disabled=true; status.textContent='JRA公式から '+targets.length+'頭の過去成績を取得しています…';
  try{
   const query=new URLSearchParams({cname:targets.map(h=>h.jraProfileCname).join(',')});
-  const url='https://uma-baba-api.norihisa19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
+  const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
   const response=await fetch(url,{cache:'no-store'});
   const result=await response.json();
   if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
@@ -1178,7 +1178,7 @@ async function maybeAutoFetchRaceInfo(){
  raceLookupBusy=true;
  try{
   const query=new URLSearchParams({date,venue,no});
-  const apiUrl='https://uma-baba-api.norihisa19740617.workers.dev/race?'+query.toString()+'&_='+Date.now();
+  const apiUrl='https://uma-baba-api.norihisa-19740617.workers.dev/race?'+query.toString()+'&_='+Date.now();
   const response=await fetch(apiUrl,{cache:'no-store'});
   const result=await response.json();
   if(!response.ok||!result.ok||!result.data)throw new Error((result.error||'レース情報を取得できませんでした。')+'（HTTP '+response.status+'／'+response.url+'）');
@@ -1197,6 +1197,7 @@ async function maybeAutoFetchRaceInfo(){
   render();
   maybeAutoFetchJraEntries(data);
  }catch(error){
+  lastRaceLookupKey='';
   if(status)status.textContent='自動取得できませんでした：'+error.message+' 手入力欄はそのまま残しています。';
  }finally{
   raceLookupBusy=false;
