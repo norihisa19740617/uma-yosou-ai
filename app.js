@@ -1111,6 +1111,8 @@ function runMarginBacktest(){
  const dateValue=value=>{const m=String(value||'').match(/(\d{4})年?(\d{1,2})月?(\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
  archived=[...archiveMap.values()].map(h=>({...h,jraPastRuns:[...(h.jraPastRuns||[])].sort((a,b)=>dateValue(b.date)-dateValue(a.date))}));
  localStorage.setItem(archiveKey,JSON.stringify(archived));
+ // 同条件の過去実績が2走未満なら補正しない。単発実績への過剰適合を避ける。
+ const minConditionRuns=2;
  const backtestHorses=archived;
  backtestHorses.forEach(h=>{
   const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
@@ -1228,7 +1230,7 @@ function runGoingBacktest(){
    if(without===null)return;
    const matching=prior.filter(r=>r.surface===run.surface&&goingClass(r.going)===targetGoing&&jraRunPerformance(r,false)!==null);
    let withGoing=without;
-   if(matching.length>=2){
+   if(matching.length>=minConditionRuns){
     const conditionAverage=weightedRunAverage(matching,false);
     if(conditionAverage!==null){
      const reliability=matching.length/(matching.length+2);
