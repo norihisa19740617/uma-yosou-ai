@@ -499,7 +499,6 @@ async function getJraHorseProfiles(cnames) {
     }));
     results.push(...fetched);
   }
-  await enrichJraHorseMargins(results);
   return results;
 }
 
@@ -509,6 +508,19 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
 
+    if (url.pathname === "/margins") {
+      const raw = url.searchParams.get("cname") || "";
+      const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
+      try {
+        if (!cnames.length || cnames.length > 12) throw new Error("着差取得対象は1〜12レースにしてください。");
+        const fetched = await fetchJraRaceMargins(cnames);
+        const results = {};
+        for (const [cname, rows] of fetched.results.entries()) results[cname] = Object.fromEntries(rows.entries());
+        return Response.json({ ok:true, data:{ results, failures:Object.fromEntries(fetched.failures.entries()), requestedCount:fetched.requestedCount, pageCount:fetched.results.size } }, { headers:cors });
+      } catch (error) {
+        return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
     if (url.pathname === "/profiles") {
       const raw = url.searchParams.get("cname") || "";
       const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
