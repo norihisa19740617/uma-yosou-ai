@@ -1099,7 +1099,7 @@ function runMarginBacktest(){
    if(without===null||withMargin===null)return;
    if(!races.has(run.raceCname))races.set(run.raceCname,[]);
    races.get(run.raceCname).push({
-    id:h.id||String(h.no),name:h.name,finish:Number(run.finish),without,withMargin,
+    id:h.id||h.profileCname||h.name||String(h.no),name:h.name,finish:Number(run.finish),without,withMargin,
     priorRunCount:prior.length,priorRuns:prior,
     marginRunCount:prior.filter(r=>r.marginFetched===true&&Number.isFinite(Number(r.marginToWinner))).length
    });
