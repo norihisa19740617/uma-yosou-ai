@@ -1065,7 +1065,11 @@ async function maybeAutoFetchJraEntries(raceData) {
 
 function runMarginBacktest(){
  const races=new Map();
- horses.forEach(h=>{
+ let archived=[];
+ try{archived=JSON.parse(localStorage.getItem('uma_margin_backtest_archive_v1')||'[]');}catch{}
+ const archivedKeys=new Set(archived.map(h=>h.profileCname||h.name));
+ const backtestHorses=[...archived,...horses.filter(h=>!archivedKeys.has(h.jraProfileCname||h.name))];
+ backtestHorses.forEach(h=>{
   const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
   runs.slice(0,7).forEach((run,index)=>{
    if(!run.raceCname||!Number.isFinite(Number(run.finish))||Number(run.finish)<1)return;
@@ -1216,6 +1220,29 @@ async function fetchJraHorseProfiles() {
    profile.marginFetchedCount=(profile.runs||[]).filter(run=>run.marginFetched).length;
    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
+  // 検証専用アーカイブ：取得済みプロフィールを馬単位で蓄積し、同一過去走はraceCnameで重複排除する。
+  const archiveKey='uma_margin_backtest_archive_v1';
+  let backtestArchive=[];
+  try{backtestArchive=JSON.parse(localStorage.getItem(archiveKey)||'[]');}catch{}
+  const archiveMap=new Map(backtestArchive.map(item=>[item.profileCname||item.name,item]));
+  profiles.filter(p=>p.ok&&Array.isArray(p.runs)).forEach(p=>{
+   const key=p.profileCname||p.name;
+   if(!key)return;
+   const existing=archiveMap.get(key)||{profileCname:key,name:p.name||'',jraPastRuns:[]};
+   const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
+   (p.runs||[]).slice(0,10).forEach(run=>{
+    const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
+    if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
+    else if(runKey&&runMap.has(runKey)&&run.marginFetched===true)runMap.set(runKey,run);
+   });
+   existing.name=p.name||existing.name;
+   existing.jraPastRuns=[...runMap.values()].sort((a,b)=>{
+    const dateValue=value=>{const m=String(value||'').match(/(\\d{4})年?(\\d{1,2})月?(\\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+    return dateValue(b.date)-dateValue(a.date);
+   });
+   archiveMap.set(key,existing);
+  });
+  localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
   persist();
   const marginMatches=profiles.reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
   const marginTargets=profiles.reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
