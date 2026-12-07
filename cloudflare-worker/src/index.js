@@ -349,8 +349,8 @@ function jraMarginLengths(value) {
   if(s.includes("アタマ"))return .2;
   if(s.includes("クビ"))return .3;
   if(s.includes("大差"))return 10;
-  const mixed=s.match(/^(\d+)\s+(1\/2|3\/4)$/);
-  if(mixed)return Number(mixed[1])+(mixed[2]==="1/2"?.5:.75);
+  const mixed=s.match(/^(\d+)\s+(1\/4|1\/2|3\/4)$/);
+  if(mixed)return Number(mixed[1])+({"1/4":.25,"1/2":.5,"3/4":.75}[mixed[2]]);
   const fraction=s.match(/(\d+)\s*\/\s*(2|4)/);
   if(fraction)return Number(fraction[1])/Number(fraction[2]);
   const number=s.match(/\d+(?:\.\d+)?/);
