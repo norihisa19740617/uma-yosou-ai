@@ -1083,7 +1083,8 @@ function runMarginBacktest(){
   existing.jraPastRuns=[...runMap.values()];
   archiveMap.set(key,existing);
  });
- archived=[...archiveMap.values()];
+ const dateValue=value=>{const m=String(value||'').match(/(\\d{4})年?(\\d{1,2})月?(\\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+ archived=[...archiveMap.values()].map(h=>({...h,jraPastRuns:[...(h.jraPastRuns||[])].sort((a,b)=>dateValue(b.date)-dateValue(a.date))}));
  localStorage.setItem(archiveKey,JSON.stringify(archived));
  const backtestHorses=archived;
  backtestHorses.forEach(h=>{
@@ -1247,7 +1248,7 @@ async function fetchJraHorseProfiles() {
    if(!key)return;
    const existing=archiveMap.get(key)||{profileCname:key,name:p.name||'',jraPastRuns:[]};
    const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
-   (p.runs||[]).slice(0,10).forEach(run=>{
+   (p.runs||[]).forEach(run=>{
     const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
     if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
     else if(runKey&&runMap.has(runKey)&&run.marginFetched===true)runMap.set(runKey,run);
