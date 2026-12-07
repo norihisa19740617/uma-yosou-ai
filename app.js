@@ -1186,6 +1186,7 @@ function runMarginBacktest(){
 $('runMarginBacktest')?.addEventListener('click',runMarginBacktest);
 
 function runGoingBacktest(){
+ const minConditionRuns=2; // 同じ芝・ダート×馬場状態の過去成績が2走以上ある場合のみ補正
  const races=new Map();
  const archiveKey='uma_margin_backtest_archive_v1';
  let archived=[];
