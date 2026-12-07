@@ -159,7 +159,7 @@ async function getPublishedVenuePaths() {
   }
   return paths;
 }
-async function getTrack(venue, publishedPaths) {
+async function getTrack(venue, publishedPaths, expectedDate) {
   if (!VENUES.includes(venue)) throw new Error("未対応の競馬場です");
   const paths = publishedPaths || await getPublishedVenuePaths();
   const path = paths[venue];
@@ -172,6 +172,18 @@ async function getTrack(venue, publishedPaths) {
   const html = new TextDecoder("shift_jis").decode(bytes);
   const text = clean(html);
   const dateMatch = text.match(/(第\d+回[^。]{0,30}?競馬第\d+日（\d{4}年\d+月\d+日）)/);
+  if (expectedDate) {
+    const requested = String(expectedDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const published = dateMatch?.[1].match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+    if (!requested || !published) {
+      throw new Error("JRA公式ページの開催日を確認できないため、自動保存を中止しました。");
+    }
+    const requestedDate = requested[1] + "-" + requested[2] + "-" + requested[3];
+    const publishedDate = published[1] + "-" + published[2].padStart(2, "0") + "-" + published[3].padStart(2, "0");
+    if (requestedDate !== publishedDate) {
+      throw new Error("選択した開催日（" + requestedDate + "）とJRA公式の掲載日（" + publishedDate + "）が一致しません。自動保存を中止しました。");
+    }
+  }
   const weather = text.match(/天候：?\s*(晴|曇|雨|小雨|雪|みぞれ)/)?.[1] || null;
 
   // 馬場状態の見出しからクッション値の見出しまでに範囲を限定
@@ -616,8 +628,9 @@ export default {
     }
     if (url.pathname !== "/track") return Response.json({ error: "Not found" }, { status: 404, headers: cors });
     const venue = url.searchParams.get("venue") || "";
+    const date = url.searchParams.get("date") || "";
     try {
-      const data = await getTrack(venue);
+      const data = await getTrack(venue, undefined, date);
       return Response.json({ ok: true, data }, { headers: cors });
     } catch (error) {
       return Response.json({ ok: false, error: error.message }, { status: 502, headers: cors });
