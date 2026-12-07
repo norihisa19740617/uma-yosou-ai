@@ -328,6 +328,12 @@ function parseJraHorseProfile(html) {
       winner:cells[13] || ""
     });
   }
+  // JRAプロフィールの表示順に依存せず、日付の新しい順へ統一する。
+  const dateKey=value=>{
+    const match=String(value||"").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+    return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
+  };
+  runs.sort((a,b)=>dateKey(b.date)-dateKey(a.date));
   const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)].map(match=>jraCellText(match[1]));
   const horseHeading=headings.find(value=>value.includes("競走馬情報"))||"";
   const rawName=horseHeading.includes("競走馬情報") ? horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim() : "";
@@ -337,7 +343,8 @@ function parseJraHorseProfile(html) {
 }
 function jraMarginLengths(value) {
   let s=String(value||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/／/g,"/").replace(/　/g," ").trim();
-  if(!s || s==="同着" || s==="－" || s==="-" )return 0;
+  if(!s)return null;
+  if(s==="同着" || s==="－" || s==="-" )return 0;
   if(s.includes("ハナ"))return .1;
   if(s.includes("アタマ"))return .2;
   if(s.includes("クビ"))return .3;
@@ -381,7 +388,7 @@ function parseJraRaceMargins(html) {
 }
 async function fetchJraRaceMargins(cnames) {
   const results=new Map();
-  const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,120);
+  const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
   for(let i=0;i<unique.length;i+=4){
     const batch=unique.slice(i,i+4);
     const fetched=await Promise.all(batch.map(async cname=>{
