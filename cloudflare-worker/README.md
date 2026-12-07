@@ -1,18 +1,30 @@
-# UMA予想AI JRA馬場情報API
+# UMA予想AI Cloudflare Worker API
 
-## 概要
-Cloudflare Workers上でJRA公式馬場情報ページを取得し、開催場別に芝・ダート馬場状態、天候、ページ内に存在する含水率・クッション値を返す小さなAPIです。
+## 現在のWorker
 
-## デプロイ
-1. Cloudflareにログインし、Workers & Pagesから新しいWorkerを作成します。
-2. このリポジトリの `cloudflare-worker/src/index.js` の内容をWorkerエディタに貼り付けます。
-3. Worker名を `uma-jra-track` としてデプロイします。
-4. デプロイ後に表示される `https://...workers.dev` のURLを控えます。
-5. `/health` を開き、`{"ok":true,...}` が返ることを確認します。
-6. `/track?venue=中京` のようにアクセスしてJRA公式情報がJSONで返ることを確認します。
+- Worker名: `uma-baba-api`
+- Production URL: `https://uma-baba-api.norihisa-19740617.workers.dev`
+- Worker本体: `cloudflare-worker/src/index.js`
+- 設定: `cloudflare-worker/wrangler.toml`
 
-## 対応予定の確認事項
-- JRAのページ構造や開催場URLが変更された場合は、VENUESと抽出処理の更新が必要です。
-- 含水率・クッション値はページのテキスト構造により取得できない場合があります。その場合はnullのまま返し、推測で補完しません。
-- このAPIはJRA公式が提供する公開ページを読み取るもので、JRAの公式APIではありません。
-- Cloudflareアカウントへのログイン・デプロイは利用者本人の操作が必要です。
+このWorkerはUMA予想AIのフロントエンドから、JRA公式公開情報を取得するために使用します。新しいWorkerを別名で作成する必要はありません。
+
+## 主なエンドポイント
+
+- `/health` : 稼働確認
+- `/track?venue=中京` : 当日の馬場情報
+- `/entries?date=YYYY-MM-DD&venue=中京&no=11R` : 出馬表
+- `/profiles?cname=競走馬名` : 競走馬プロフィール・過去成績
+- `/race?date=YYYY-MM-DD&venue=中京&no=11R` : レース情報
+
+## デプロイ時の注意
+
+GitHub Pages（フロントエンド）とCloudflare Workers（API）は別々に公開されます。フロントエンドのGitHubへの更新だけではWorker本体は更新されません。
+
+Worker本体を変更した場合は、Cloudflare Workers Buildsの接続設定に従ってデプロイ状況を確認してください。CloudflareのProduction URLが変わった場合は、`app.js` 内のAPI接続先も合わせて変更します。
+
+## データの扱い
+
+- このAPIはJRA公式の公開ページを読み取るもので、JRAが提供する公式APIではありません。
+- JRAのページ構造変更などにより取得できない項目は、推測で補完しません。
+- 含水率・クッション値など、ページに掲載されていない情報は取得できない場合があります。
