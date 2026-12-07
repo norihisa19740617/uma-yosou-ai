@@ -1,5 +1,5 @@
-const CACHE='uma-pwa-v61-margin-date-fix';
-const ASSETS=['./','./index.html','./app.js?v=81','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const CACHE='uma-pwa-v62-track-date-check';
+const ASSETS=['./','./index.html','./app.js?v=82','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith('uma-pwa-')&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
