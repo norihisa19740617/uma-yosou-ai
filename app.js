@@ -1183,6 +1183,112 @@ function runMarginBacktest(){
 }
 $('runMarginBacktest')?.addEventListener('click',runMarginBacktest);
 
+function runGoingBacktest(){
+ const races=new Map();
+ const archiveKey='uma_margin_backtest_archive_v1';
+ let archived=[];
+ try{archived=JSON.parse(localStorage.getItem(archiveKey)||'[]');}catch{}
+ const archiveMap=new Map(archived.map(h=>[h.profileCname||h.name,h]));
+ horses.filter(h=>Array.isArray(h.jraPastRuns)&&h.jraPastRuns.length).forEach(h=>{
+  const key=h.jraProfileCname||h.name;
+  if(!key)return;
+  const existing=archiveMap.get(key)||{profileCname:key,name:h.name||'',jraPastRuns:[]};
+  const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
+  h.jraPastRuns.slice(0,10).forEach(run=>{
+   const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
+   if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
+   else if(runKey&&run.marginFetched===true)runMap.set(runKey,run);
+  });
+  existing.name=h.name||existing.name;
+  existing.jraPastRuns=[...runMap.values()];
+  archiveMap.set(key,existing);
+ });
+ const dateValue=value=>{const m=String(value||'').match(/(\d{4})年?(\d{1,2})月?(\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+ archived=[...archiveMap.values()].map(h=>({...h,jraPastRuns:[...(h.jraPastRuns||[])].sort((a,b)=>dateValue(b.date)-dateValue(a.date))}));
+ localStorage.setItem(archiveKey,JSON.stringify(archived));
+ const goingClass=value=>{
+  const text=String(value||'').replace(/\s/g,'');
+  if(text.includes('不良'))return '不良';
+  if(text.includes('稍'))return '稍重';
+  if(text.includes('重'))return '重';
+  if(text.includes('良'))return '良';
+  return '';
+ };
+ const backtestHorses=archived;
+ let targetHorses=0,matchedHorses=0,priorRunsUsed=0,conditionRunsUsed=0;
+ backtestHorses.forEach(h=>{
+  const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
+  runs.slice(0,7).forEach((run,index)=>{
+   const targetGoing=goingClass(run.going);
+   if(!run.raceCname||!Number.isFinite(Number(run.finish))||Number(run.finish)<1||
+      !['芝','ダート'].includes(run.surface)||!targetGoing)return;
+   const prior=runs.slice(index+1,10).filter(r=>jraRunPerformance(r,false)!==null).slice(0,5);
+   if(prior.length<3)return;
+   const without=weightedRunAverage(prior,false);
+   if(without===null)return;
+   const matching=prior.filter(r=>r.surface===run.surface&&goingClass(r.going)===targetGoing&&jraRunPerformance(r,false)!==null);
+   let withGoing=without;
+   if(matching.length>=2){
+    const conditionAverage=weightedRunAverage(matching,false);
+    if(conditionAverage!==null){
+     const reliability=matching.length/(matching.length+2);
+     withGoing=without+(conditionAverage-without)*reliability;
+     matchedHorses++;
+     conditionRunsUsed+=matching.length;
+    }
+   }
+   targetHorses++;
+   priorRunsUsed+=prior.length;
+   if(!races.has(run.raceCname))races.set(run.raceCname,[]);
+   races.get(run.raceCname).push({
+    id:h.id||h.profileCname||h.name||String(h.no),name:h.name,
+    finish:Number(run.finish),without,withGoing,
+    priorRunCount:prior.length,conditionRunCount:matching.length
+   });
+  });
+ });
+ let racesUsed=0,pairs=0,correctWithout=0,correctWith=0;
+ let changed=0,improved=0,worsened=0,same=0;
+ races.forEach(entries=>{
+  const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
+  if(unique.length<3)return;
+  racesUsed++;
+  for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
+   const a=unique[i],b=unique[j];
+   if(a.finish===b.finish)continue;
+   pairs++;
+   const actualA=a.finish<b.finish;
+   const before=a.without===b.without?null:a.without>b.without;
+   const after=a.withGoing===b.withGoing?null:a.withGoing>b.withGoing;
+   const outcome=prediction=>prediction===null?0.5:(prediction===actualA?1:0);
+   const oldResult=outcome(before),newResult=outcome(after);
+   if(before!==null&&after!==null&&before!==after)changed++;
+   if(newResult>oldResult)improved++;
+   else if(newResult<oldResult)worsened++;
+   else same++;
+   correctWithout+=oldResult;
+   correctWith+=newResult;
+  }
+ });
+ const el=$('goingBacktestResult');
+ if(!el)return;
+ if(!racesUsed||!pairs){
+  el.textContent='馬場状態別の比較に必要な同一レースのデータが不足しています。過去成績を蓄積してから再検証してください。対象候補 '+targetHorses+'頭分／同条件サンプル2走以上 '+matchedHorses+'頭分。';
+  return;
+ }
+ const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
+ el.innerHTML='<div class="info">各馬の直近10走を対象とし、最大7走を検証。各対象レースより前の成績（最大5走・3走以上）のみを使用します。同じ芝・ダートかつ同じ馬場状態の過去成績が2走以上ある場合だけ、その成績を重み付けして補正します。</div>'+
+ '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
+ '<p><b>馬場補正なし：</b>'+base.toFixed(1)+'%　<b>馬場状態補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
+ '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
+ '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組</p>'+
+ '<p><b>補正で正解に改善：</b>'+improved+'組　<b>不正解に悪化：</b>'+worsened+'組　<b>正誤変化なし：</b>'+same+'組</p>'+
+ '<p><b>同条件サンプル2走以上で補正した馬：</b>'+matchedHorses+'/'+targetHorses+'頭分　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+
+ '<p class="muted">この検証は芝・ダートと良・稍重・重・不良の組み合わせだけを対象にしています。含水率・クッション値・内外の有利不利は含みません。小規模検証のため、結果が良くても採点への反映はサンプルを増やしてから判断します。</p>';
+}
+$('runGoingBacktest')?.addEventListener('click',runGoingBacktest);
+
+
 async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
  if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
