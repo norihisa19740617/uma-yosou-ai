@@ -1166,6 +1166,8 @@ async function fetchJraHorseProfiles() {
   const marginCnames=(result.data.profiles||[]).reduce((sum,p)=>sum+(Number(p.marginCnameCount)||0),0);
   const marginPages=Math.max(0,...(result.data.profiles||[]).map(p=>Number(p.marginPageCount)||0));
   const marginMatches=(result.data.profiles||[]).reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
+  const marginTargets=(result.data.profiles||[]).reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
+  const marginUnmatched=(result.data.profiles||[]).reduce((sum,p)=>sum+(Array.isArray(p.marginUnmatchedRuns)?p.marginUnmatchedRuns.length:0),0);
   const parsedRows=Math.max(0,...(result.data.profiles||[]).map(p=>Number(p.marginParsedRowCount)||0));
   const profiles=result.data.profiles||[];
   const sampleProfile=profiles.find(p=>p.marginProfileName);
@@ -1173,7 +1175,7 @@ async function fetchJraHorseProfiles() {
   const resultNames=(profiles.find(p=>Array.isArray(p.marginResultNameSample)&&p.marginResultNameSample.length)?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
   const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
   const unmatchedText=unmatched.length?' 未照合例：'+unmatched.slice(0,3).join('／')+'。':'';
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差：'+marginCount+'走（リンク '+marginCnames+'件／結果ページ '+marginPages+'件／結果表の馬名 '+parsedRows+'件／照合 '+marginMatches+'走）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。'+unmatchedText+'取得できなかった馬は評価に加えていません。';
+  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、リンク '+marginCnames+'件／取得できた結果ページ '+marginPages+'件／結果表の馬名 '+parsedRows+'件）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。'+unmatchedText+'着差を照合できなかった過去走は、着差補正に使用していません。';
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は変更していません。';
  }finally{button.disabled=false;}
