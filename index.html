@@ -107,7 +107,13 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div id="marginBacktestResult" style="margin-top:10px">全頭の過去成績を取得した後に実行してください。</div>
 </section>
 <section class="card">
-<h2>⑥ 三連複の買い目</h2>
+<h2>⑥ 馬場状態補正の検証</h2>
+<p class="sub">過去の同一レースに出走した馬を使い、芝・ダートと良・稍重・重・不良の馬場状態別成績による補正あり・なしを比較します。未来の成績は予測材料に使用しません。</p>
+<div class="actions"><button class="btn secondary" id="runGoingBacktest" type="button">馬場状態補正をバックテスト</button></div>
+<div id="goingBacktestResult" style="margin-top:10px">全頭の過去成績を取得した後に実行してください。</div>
+</section>
+<section class="card">
+<h2>⑦ 三連複の買い目</h2>
 <div class="row"><div><label>1点あたりの金額（円）</label><input id="unit" type="number" value="100" min="100" step="100"></div><div><label>軸馬</label><select id="keyHorse"><option value="">自動選択（最高評価）</option></select></div></div>
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
