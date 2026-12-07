@@ -388,26 +388,32 @@ function parseJraRaceMargins(html) {
 }
 async function fetchJraRaceMargins(cnames) {
   const results=new Map();
+  const failures=new Map();
   const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
-  for(let i=0;i<unique.length;i+=4){
-    const batch=unique.slice(i,i+4);
+  // JRA側への短時間の集中アクセスを避け、失敗時は間隔を空けて再試行する。
+  for(let i=0;i<unique.length;i+=2){
+    const batch=unique.slice(i,i+2);
     const fetched=await Promise.all(batch.map(async cname=>{
-      for(let attempt=0;attempt<2;attempt++){
+      let lastError="結果ページを解析できませんでした";
+      for(let attempt=0;attempt<3;attempt++){
         try{
+          if(attempt>0)await new Promise(resolve=>setTimeout(resolve,400*attempt));
           const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-            headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"}
+            headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
+            cf:{cacheTtl:0,cacheEverything:false}
           });
-          if(!response.ok)throw new Error("HTTP "+response.status);
+          if(!response.ok){lastError="HTTP "+response.status;continue;}
           const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
           const parsed=parseJraRaceMargins(html);
-          if(parsed.size)return [cname,parsed];
-        }catch(_){}
+          if(parsed.size)return [cname,parsed,""];
+          lastError="結果ページは取得できましたが着差表を解析できませんでした";
+        }catch(error){lastError=String(error?.message||error).slice(0,120);}
       }
-      return [cname,null];
+      return [cname,null,lastError];
     }));
-    fetched.forEach(([cname,map])=>{if(map)results.set(cname,map);});
+    fetched.forEach(([cname,map,error])=>{if(map)results.set(cname,map);else failures.set(cname,error);});
   }
-  return results;
+  return {results,failures,requestedCount:unique.length};
 }
 function normalizeJraHorseName(value) {
   return String(value||"").normalize("NFKC")
@@ -420,11 +426,16 @@ function normalizeJraHorseName(value) {
 async function enrichJraHorseMargins(profiles) {
   const targets=[];
   profiles.filter(p=>p.ok).forEach(profile=>profile.runs.slice(0,10).forEach(run=>{if(run.raceCname)targets.push(run.raceCname);}));
-  const raceResults=await fetchJraRaceMargins(targets);
+  const fetchedMargins=await fetchJraRaceMargins(targets);
+  const raceResults=fetchedMargins.results;
   const pageCount=raceResults.size;
-  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\d/.test(key)).map(normalizeJraHorseName)).size,0);
-  const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\d/.test(key))).slice(0,5);
+  const failureCount=fetchedMargins.failures.size;
+  const failureSamples=[...new Set([...fetchedMargins.failures.values()])].slice(0,3);
+  const parsedRowCount=[...raceResults.values()].reduce((sum,map)=>sum+new Set([...map.keys()].filter(key=>key&&!/^\\d/.test(key)).map(normalizeJraHorseName)).size,0);
+  const resultNameSample=[...raceResults.values()].flatMap(map=>[...map.keys()].filter(key=>key&&!/^\\d/.test(key))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
+    profile.marginFetchFailureCount=0;
+    profile.marginFetchFailureSamples=[];
     const key=normalizeJraHorseName(profile.name);
     profile.marginCnameCount=profile.runs.slice(0,10).filter(run=>run.raceCname).length;
     profile.marginPageCount=pageCount;
@@ -438,7 +449,10 @@ async function enrichJraHorseMargins(profiles) {
       if(!run.raceCname)return;
       const rows=raceResults.get(run.raceCname);
       if(!rows){
-        profile.marginUnmatchedRuns.push({horseName:profile.name||"",normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果ページ未取得"});
+        const reason=fetchedMargins.failures.get(run.raceCname)||"結果ページを取得できませんでした";
+        profile.marginFetchFailureCount++;
+        if(profile.marginFetchFailureSamples.length<3)profile.marginFetchFailureSamples.push(reason);
+        profile.marginUnmatchedRuns.push({horseName:profile.name||"",normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,reason:"結果ページ未取得（"+reason+"）"});
         return;
       }
       run.marginResultNamesSample=[...new Set([...rows.keys()].filter(name=>name&&!/^\d/.test(name)))].slice(0,12);
@@ -454,6 +468,7 @@ async function enrichJraHorseMargins(profiles) {
     });
     profile.marginTargetCount=profile.runs.slice(0,10).filter(run=>run.raceCname).length;
     profile.marginFetchedCount=profile.runs.filter(run=>run.marginFetched).length;
+    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
 }
 async function getJraHorseProfiles(cnames) {
