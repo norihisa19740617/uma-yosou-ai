@@ -381,18 +381,22 @@ function parseJraRaceMargins(html) {
 }
 async function fetchJraRaceMargins(cnames) {
   const results=new Map();
-  const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,60);
+  const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,120);
   for(let i=0;i<unique.length;i+=4){
     const batch=unique.slice(i,i+4);
     const fetched=await Promise.all(batch.map(async cname=>{
-      try{
-        const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-          headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"}
-        });
-        if(!response.ok)throw new Error("HTTP "+response.status);
-        const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-        return [cname,parseJraRaceMargins(html)];
-      }catch(_){return [cname,null];}
+      for(let attempt=0;attempt<2;attempt++){
+        try{
+          const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
+            headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"}
+          });
+          if(!response.ok)throw new Error("HTTP "+response.status);
+          const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+          const parsed=parseJraRaceMargins(html);
+          if(parsed.size)return [cname,parsed];
+        }catch(_){}
+      }
+      return [cname,null];
     }));
     fetched.forEach(([cname,map])=>{if(map)results.set(cname,map);});
   }
