@@ -1182,7 +1182,9 @@ function runMarginBacktest(){
  el.innerHTML='<div class="info">各馬の直近10走を対象範囲とし、その中の最大7走を検証します。各対象レースより前の成績（最大5走・3走以上）だけで予測し、未来の成績は使用しません。</div>'+
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
  '<p><b>着差補正なし：</b>'+base.toFixed(1)+'%　<b>着差補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
- '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
+ '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント（比較ペア単位）</p>'+
+ '<p><b>レース均等平均：</b>補正なし '+raceAverageWithout.toFixed(1)+'% → 補正あり '+raceAverageWith.toFixed(1)+'%（'+(raceAverageDiff>0?'+':'')+raceAverageDiff.toFixed(1)+'ポイント）</p>'+
+ '<p class="muted">レース均等平均は各レースの正解率を計算してから平均し、1レースを1票として扱います。</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changedOrderPairs+'/'+pairs+'組　<b>同点との変化：</b>'+tieChangePairs+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improvedPairs+'組　<b>不正解に悪化：</b>'+worsenedPairs+'組　<b>正誤変化なし：</b>'+sameOutcomePairs+'組</p>'+
  '<p><b>着差データの利用率：</b>'+marginRunsUsed+'/'+priorRunsUsed+'走（'+coverage.toFixed(1)+'%）</p>'+
@@ -1264,12 +1266,15 @@ function runGoingBacktest(){
  });
  let racesUsed=0,pairs=0,correctWithout=0,correctWith=0;
  let changed=0,tieChange=0,improved=0,worsened=0,same=0;
+ const raceStats=new Map();
  const conditionStats=new Map();
  let unclassifiedConditionPairs=0;
  races.forEach((entries,raceKey)=>{
   const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
   if(unique.length<3)return;
   racesUsed++;
+  const raceStat={pairs:0,correctWithout:0,correctWith:0};
+  raceStats.set(raceKey,raceStat);
   for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
    const a=unique[i],b=unique[j];
    if(a.finish===b.finish)continue;
@@ -1297,6 +1302,9 @@ function runGoingBacktest(){
    else same++;
    correctWithout+=oldResult;
    correctWith+=newResult;
+   raceStat.pairs++;
+   raceStat.correctWithout+=oldResult;
+   raceStat.correctWith+=newResult;
   }
  });
  const el=$('goingBacktestResult');
@@ -1306,13 +1314,18 @@ function runGoingBacktest(){
   return;
  }
  const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
+ const validRaceStats=[...raceStats.values()].filter(stat=>stat.pairs>0);
+ const raceAverageWithout=validRaceStats.reduce((sum,stat)=>sum+stat.correctWithout/stat.pairs,0)/validRaceStats.length*100;
+ const raceAverageWith=validRaceStats.reduce((sum,stat)=>sum+stat.correctWith/stat.pairs,0)/validRaceStats.length*100;
+ const raceAverageDiff=raceAverageWith-raceAverageWithout;
  const conditionOrder=['芝','ダート'];
  const goingOrder=['良','稍重','重','不良'];
  const conditionBreakdown=[...conditionStats.values()].sort((a,b)=>conditionOrder.indexOf(a.surface)-conditionOrder.indexOf(b.surface)||goingOrder.indexOf(a.going)-goingOrder.indexOf(b.going));
  const conditionHtml='<p><b>条件別内訳（比較ペア単位）</b></p>'+conditionBreakdown.map(stat=>{
   const beforeRate=stat.correctWithout/stat.pairs*100,afterRate=stat.correctWith/stat.pairs*100;
   const change=afterRate-beforeRate;
-  return '<p><b>'+stat.surface+'・'+stat.going+'</b>：'+stat.races.size+'レース・'+stat.pairs+'組／補正なし '+beforeRate.toFixed(1)+'% → 補正あり '+afterRate.toFixed(1)+'%（'+(change>0?'+':'')+change.toFixed(1)+'pt）／改善 '+stat.improved+'・悪化 '+stat.worsened+'組</p>';
+  const sampleNote=stat.races.size<5?'（少数データ・参考値）':'';
+  return '<p><b>'+stat.surface+'・'+stat.going+'</b>：'+stat.races.size+'レース・'+stat.pairs+'組'+sampleNote+'／補正なし '+beforeRate.toFixed(1)+'% → 補正あり '+afterRate.toFixed(1)+'%（'+(change>0?'+':'')+change.toFixed(1)+'pt）／改善 '+stat.improved+'・悪化 '+stat.worsened+'組</p>';
  }).join('')+(unclassifiedConditionPairs?'<p class="muted">条件不一致などで内訳に分類できなかった比較：'+unclassifiedConditionPairs+'組（全体集計には含む）</p>':'');
  el.innerHTML='<div class="info">各馬の直近10走を対象とし、最大7走を検証。各対象レースより前の成績（最大5走・3走以上）のみを使用します。同じ芝・ダートかつ同じ馬場状態の過去成績が2走以上ある場合だけ、その成績を重み付けして補正します。</div>'+
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
