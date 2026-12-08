@@ -1257,13 +1257,16 @@ function runGoingBacktest(){
    races.get(run.raceCname).push({
     id:h.id||h.profileCname||h.name||String(h.no),name:h.name,
     finish:Number(run.finish),without,withGoing,
-    priorRunCount:prior.length,conditionRunCount:matching.length
+    priorRunCount:prior.length,conditionRunCount:matching.length,
+    conditionKey:run.surface+'|'+targetGoing
    });
   });
  });
  let racesUsed=0,pairs=0,correctWithout=0,correctWith=0;
  let changed=0,tieChange=0,improved=0,worsened=0,same=0;
- races.forEach(entries=>{
+ const conditionStats=new Map();
+ let unclassifiedConditionPairs=0;
+ races.forEach((entries,raceKey)=>{
   const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
   if(unique.length<3)return;
   racesUsed++;
@@ -1276,6 +1279,17 @@ function runGoingBacktest(){
    const after=a.withGoing===b.withGoing?null:a.withGoing>b.withGoing;
    const outcome=prediction=>prediction===null?0.5:(prediction===actualA?1:0);
    const oldResult=outcome(before),newResult=outcome(after);
+   if(a.conditionKey&&a.conditionKey===b.conditionKey){
+    let stat=conditionStats.get(a.conditionKey);
+    if(!stat){stat={surface:a.conditionKey.split('|')[0],going:a.conditionKey.split('|')[1],races:new Set(),pairs:0,correctWithout:0,correctWith:0,changed:0,improved:0,worsened:0};conditionStats.set(a.conditionKey,stat);}
+    stat.races.add(raceKey);
+    stat.pairs++;
+    stat.correctWithout+=oldResult;
+    stat.correctWith+=newResult;
+    if(before!==null&&after!==null&&before!==after)stat.changed++;
+    if(newResult>oldResult)stat.improved++;
+    else if(newResult<oldResult)stat.worsened++;
+   }else unclassifiedConditionPairs++;
    if(before!==null&&after!==null&&before!==after)changed++;
    else if((before===null)!==(after===null))tieChange++;
    if(newResult>oldResult)improved++;
@@ -1292,13 +1306,21 @@ function runGoingBacktest(){
   return;
  }
  const base=correctWithout/pairs*100,adjusted=correctWith/pairs*100,diff=adjusted-base;
+ const conditionOrder=['芝','ダート'];
+ const goingOrder=['良','稍重','重','不良'];
+ const conditionBreakdown=[...conditionStats.values()].sort((a,b)=>conditionOrder.indexOf(a.surface)-conditionOrder.indexOf(b.surface)||goingOrder.indexOf(a.going)-goingOrder.indexOf(b.going));
+ const conditionHtml='<p><b>条件別内訳（比較ペア単位）</b></p>'+conditionBreakdown.map(stat=>{
+  const beforeRate=stat.correctWithout/stat.pairs*100,afterRate=stat.correctWith/stat.pairs*100;
+  const change=afterRate-beforeRate;
+  return '<p><b>'+stat.surface・stat.going+'</b>：'+stat.races.size+'レース・'+stat.pairs+'組／補正なし '+beforeRate.toFixed(1)+'% → 補正あり '+afterRate.toFixed(1)+'%（'+(change>0?'+':'')+change.toFixed(1)+'pt）／改善 '+stat.improved+'・悪化 '+stat.worsened+'組</p>';
+ }).join('')+(unclassifiedConditionPairs?'<p class="muted">条件不一致などで内訳に分類できなかった比較：'+unclassifiedConditionPairs+'組（全体集計には含む）</p>':'');
  el.innerHTML='<div class="info">各馬の直近10走を対象とし、最大7走を検証。各対象レースより前の成績（最大5走・3走以上）のみを使用します。同じ芝・ダートかつ同じ馬場状態の過去成績が2走以上ある場合だけ、その成績を重み付けして補正します。</div>'+
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
  '<p><b>馬場補正なし：</b>'+base.toFixed(1)+'%　<b>馬場状態補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
  '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組　<b>同点との変化：</b>'+tieChange+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improved+'組　<b>不正解に悪化：</b>'+worsened+'組　<b>正誤変化なし：</b>'+same+'組</p>'+
- '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+
+ '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+conditionHtml+
  '<p class="muted">この検証は芝・ダートと良・稍重・重・不良の組み合わせだけを対象にしています。含水率・クッション値・内外の有利不利は含みません。小規模検証のため、結果が良くても採点への反映はサンプルを増やしてから判断します。</p>';
 }
 $('runGoingBacktest')?.addEventListener('click',runGoingBacktest);
