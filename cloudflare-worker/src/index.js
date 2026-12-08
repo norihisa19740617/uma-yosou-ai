@@ -330,7 +330,7 @@ function parseJraHorseProfile(html) {
     if (raceHref) { try { raceCname = decodeURIComponent(raceHref[1]); } catch (_) { raceCname = raceHref[1]; } }
     runs.push({
       date:cells[0], venue:cells[1] || "", raceName:cells[2] || "", raceCname,
-      surface:distance?.[1] === "芝" ? "芝" : distance?.[1] ? "ダート" : "",
+      surface:distance?.[1] === "芝" ? "芝" : distance?.[1] === "ダ" ? "ダート" : distance?.[1] === "障害" ? "障害" : "",
       distance:distance ? Number(distance[2].replace(/,/g,"")) : null,
       going:cells[4] || "", fieldSize:Number(cells[5]) || null,
       popularity:Number(cells[6]) || null, finish:Number(cells[7]) || null,
