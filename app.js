@@ -1312,7 +1312,7 @@ function runGoingBacktest(){
  const conditionHtml='<p><b>条件別内訳（比較ペア単位）</b></p>'+conditionBreakdown.map(stat=>{
   const beforeRate=stat.correctWithout/stat.pairs*100,afterRate=stat.correctWith/stat.pairs*100;
   const change=afterRate-beforeRate;
-  return '<p><b>'+stat.surface・stat.going+'</b>：'+stat.races.size+'レース・'+stat.pairs+'組／補正なし '+beforeRate.toFixed(1)+'% → 補正あり '+afterRate.toFixed(1)+'%（'+(change>0?'+':'')+change.toFixed(1)+'pt）／改善 '+stat.improved+'・悪化 '+stat.worsened+'組</p>';
+  return '<p><b>'+stat.surface+'・'+stat.going+'</b>：'+stat.races.size+'レース・'+stat.pairs+'組／補正なし '+beforeRate.toFixed(1)+'% → 補正あり '+afterRate.toFixed(1)+'%（'+(change>0?'+':'')+change.toFixed(1)+'pt）／改善 '+stat.improved+'・悪化 '+stat.worsened+'組</p>';
  }).join('')+(unclassifiedConditionPairs?'<p class="muted">条件不一致などで内訳に分類できなかった比較：'+unclassifiedConditionPairs+'組（全体集計には含む）</p>':'');
  el.innerHTML='<div class="info">各馬の直近10走を対象とし、最大7走を検証。各対象レースより前の成績（最大5走・3走以上）のみを使用します。同じ芝・ダートかつ同じ馬場状態の過去成績が2走以上ある場合だけ、その成績を重み付けして補正します。</div>'+
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
