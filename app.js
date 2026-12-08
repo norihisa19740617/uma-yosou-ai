@@ -1104,8 +1104,12 @@ function runMarginBacktest(){
   const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
   h.jraPastRuns.slice(0,10).forEach(run=>{
    const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
-   if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
+   const previous=runKey?runMap.get(runKey):null;
+   if(runKey&&!previous)runMap.set(runKey,run);
    else if(runKey&&run.marginFetched===true)runMap.set(runKey,run);
+   else if(runKey&&run.surface==='障害'&&previous?.surface!=='障害'){
+    runMap.set(runKey,{...previous,...run,marginFetched:previous?.marginFetched===true||run.marginFetched===true});
+   }
   });
   existing.name=h.name||existing.name;
   existing.jraPastRuns=[...runMap.values()];
