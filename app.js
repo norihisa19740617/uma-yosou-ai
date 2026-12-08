@@ -1,6 +1,8 @@
 const TRACK_STORE_KEY = 'uma_track_conditions_v1';
 const $=id=>document.getElementById(id);
-let horses=JSON.parse(localStorage.getItem('uma_horses')||'[]');
+function readStoredJson(key,fallback){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback;}catch{return fallback;}}
+function readTrackStore(){const value=readStoredJson(TRACK_STORE_KEY,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
+let horses=(()=>{const value=readStoredJson('uma_horses',[]);return Array.isArray(value)?value:[];})();
 const fields=['ability','course','form','pace','condition','jockeyScore','draw','bias'];
 const classOptions={
  '重賞':[['G1','GⅠ'],['G2','GⅡ'],['G3','GⅢ']],
@@ -262,7 +264,8 @@ $('saveRace').onclick=()=>{
  const race={...currentRaceFormData(),raceId:window.umaRaceInfo?.raceId||'',source:window.umaRaceInfo?.source||''};
  localStorage.setItem('uma_race',JSON.stringify(race));alert('レース情報を端末内に保存しました。');
 };
-const race=JSON.parse(localStorage.getItem('uma_race')||'{}');
+const savedRace=readStoredJson('uma_race',{});
+const race=savedRace&&typeof savedRace==='object'&&!Array.isArray(savedRace)?savedRace:{};
 $('raceDate').value=race.date||'';$('venue').value=race.venue||'';$('raceNo').value=race.no||'';$('raceName').value=race.name||'';$('raceType').value=race.type||'';$('raceSurface').value=race.surface||'';
 if($('raceDistance'))$('raceDistance').value=race.distance||'';
 if($('raceStartTime'))$('raceStartTime').value=race.startTime||'';
@@ -854,7 +857,7 @@ function showTrackStatus(item) {
 }
 function loadTrackConditions() {
   const key = currentTrackKey();
-  const all = JSON.parse(localStorage.getItem(TRACK_STORE_KEY) || '{}');
+  const all = readTrackStore();
   const item = key ? all[key] : null;
   $('trackTurf').value = item?.turf || '';
   $('trackDirt').value = item?.dirt || '';
@@ -883,7 +886,7 @@ $('fetchJraTrack').onclick = async () => {
     }
     const data = result.data;
     const key = date + '|' + venue;
-    const all = JSON.parse(localStorage.getItem(TRACK_STORE_KEY) || '{}');
+    const all = readTrackStore();
     all[key] = {
       date, venue, turf: data.turf || '', dirt: data.dirt || '', weather: data.weather || '',
       moisture: data.moisture || null, cushionValue: data.cushionValue ?? null,
@@ -920,7 +923,7 @@ $('saveTrackConditions').onclick = () => {
     return;
   }
   const key = date + '|' + venue;
-  const all = JSON.parse(localStorage.getItem(TRACK_STORE_KEY) || '{}');
+  const all = readTrackStore();
   all[key] = {
     date, venue, turf, dirt, weather,
     updatedAt: new Date().toISOString(),
