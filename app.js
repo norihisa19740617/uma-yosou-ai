@@ -1330,7 +1330,9 @@ function runGoingBacktest(){
  el.innerHTML='<div class="info">各馬の直近10走を対象とし、最大7走を検証。各対象レースより前の成績（最大5走・3走以上）のみを使用します。同じ芝・ダートかつ同じ馬場状態の過去成績が2走以上ある場合だけ、その成績を重み付けして補正します。</div>'+
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
  '<p><b>馬場補正なし：</b>'+base.toFixed(1)+'%　<b>馬場状態補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
- '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント</p>'+
+ '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント（比較ペア単位）</p>'+
+ '<p><b>レース均等平均：</b>補正なし '+raceAverageWithout.toFixed(1)+'% → 補正あり '+raceAverageWith.toFixed(1)+'%（'+(raceAverageDiff>0?'+':'')+raceAverageDiff.toFixed(1)+'ポイント）</p>'+
+ '<p class="muted">レース均等平均は各レースの正解率を計算してから平均し、1レースを1票として扱います。</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組　<b>同点との変化：</b>'+tieChange+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improved+'組　<b>不正解に悪化：</b>'+worsened+'組　<b>正誤変化なし：</b>'+same+'組</p>'+
  '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+conditionHtml+
