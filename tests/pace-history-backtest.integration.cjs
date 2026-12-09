@@ -162,7 +162,7 @@ if(additionalProfileCandidates.length){
   }
   additionalProfileFailures=[...extraMap.values()].filter(profile=>!profile.ok);
   additionalProfiles=[...extraMap.values()].filter(profile=>profile.ok&&Array.isArray(profile.runs)&&profile.runs.length>=3)
-    .map(profile=>({...profile,runs:[...profile.runs].sort((a,b)=>dateKey(b.date)-dateKey(a.date).slice(0,10)}));
+    .map(profile=>({...profile,runs:[...profile.runs].sort((a,b)=>dateKey(b.date)-dateKey(a.date)).slice(0,10)}));
 }
 const additionalRecentRunsByProfile=additionalProfiles;
 const additionalRaceCnames=[...new Set(additionalRecentRunsByProfile.flatMap(profile=>
