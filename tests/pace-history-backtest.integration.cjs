@@ -93,41 +93,92 @@ const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
 ))];
 const resultByRace = new Map();
 const marginFailures = [];
-for (let index=0; index<allRaceCnames.length; index+=12) {
-  const batch = allRaceCnames.slice(index,index+12);
-  const marginQuery = new URLSearchParams({ cname: batch.join(",") });
-  const marginResponse = await fetch(worker + "/margins?" + marginQuery, {
-    signal: AbortSignal.timeout(120000)
-  });
-  if (!marginResponse.ok) throw new Error("Worker margins HTTP " + marginResponse.status);
-  const marginPayload = await marginResponse.json();
-  if (!marginPayload.ok) throw new Error("Worker margins failed: " + JSON.stringify(marginPayload));
-  for (const [raceCname, rows] of Object.entries(marginPayload.data?.results || {})) {
-    resultByRace.set(raceCname, rows);
+const fetchRacePages=async cnames=>{
+  const unique=[...new Set(cnames)];
+  for(let index=0;index<unique.length;index+=6){
+    const batch=unique.slice(index,index+6);
+    const query=new URLSearchParams({cname:batch.join(",")});
+    const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(120000)});
+    if(!response.ok)throw new Error("Worker margins HTTP "+response.status);
+    const payload=await response.json();
+    if(!payload.ok)throw new Error("Worker margins failed: "+JSON.stringify(payload));
+    for(const [raceCname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(raceCname,rows);
+    marginFailures.push(...Object.entries(payload.data?.failures||{}));
+    if(index+6<unique.length)await new Promise(resolve=>setTimeout(resolve,500));
   }
-  marginFailures.push(...Object.entries(marginPayload.data?.failures || {}));
-  if (index + 12 < allRaceCnames.length) await new Promise(resolve => setTimeout(resolve, 300));
+};
+await fetchRacePages(allRaceCnames);
+const retryMissingRacePages=async cnames=>{
+  for(let attempt=0;attempt<3;attempt++){
+    const missing=cnames.filter(cname=>!resultByRace.has(cname));
+    if(!missing.length)break;
+    await new Promise(resolve=>setTimeout(resolve,2000*(attempt+1)));
+    await fetchRacePages(missing);
+  }
+};
+await retryMissingRacePages(allRaceCnames);
+let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
+if(unresolvedRacePages.length){
+  throw new Error("Incomplete initial JRA result pages after three delayed retries: "+
+    resultByRace.size+"/"+allRaceCnames.length+" unresolved="+JSON.stringify(unresolvedRacePages)+
+    " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
 }
-for(let attempt=0;attempt<2;attempt++){
-  const missing=allRaceCnames.filter(cname=>!resultByRace.has(cname));
-  if(!missing.length)break;
-  await new Promise(resolve=>setTimeout(resolve,1500*(attempt+1)));
-  for(let index=0;index<missing.length;index+=12){
-    const batch=missing.slice(index,index+12);
-    const retryQuery=new URLSearchParams({cname:batch.join(",")});
-    const retryResponse=await fetch(worker+"/margins?"+retryQuery,{signal:AbortSignal.timeout(90000)});
-    if(!retryResponse.ok)continue;
-    const retryPayload=await retryResponse.json();
-    for(const [raceCname,rows] of Object.entries(retryPayload.data?.results||{})){
-      resultByRace.set(raceCname,rows);
+
+const knownProfileCnames=new Set(profileCnames);
+const candidateProfileCnames=new Map();
+for(const rows of resultByRace.values()){
+  const byHorseNo=new Map();
+  for(const value of Object.values(rows)){
+    const horseNo=Number(value?.horseNo);
+    const profileCname=String(value?.horseProfileCname||"").trim();
+    if(horseNo>0&&profileCname&&!knownProfileCnames.has(profileCname)){
+      byHorseNo.set(horseNo,profileCname);
     }
   }
+  for(const cname of byHorseNo.values())candidateProfileCnames.set(cname,true);
 }
-const unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
-if (unresolvedRacePages.length) {
-  throw new Error("Incomplete JRA result pages after two delayed retries; refusing to report a complete backtest: " +
-    resultByRace.size + "/" + allRaceCnames.length + " unresolved=" + JSON.stringify(unresolvedRacePages));
+const additionalProfileCandidates=[...candidateProfileCnames.keys()].slice(0,18);
+let additionalProfileFailures=[];
+let additionalProfiles=[];
+if(additionalProfileCandidates.length){
+  const extraQuery=new URLSearchParams({cname:additionalProfileCandidates.join(",")});
+  const extraResponse=await fetch(worker+"/profiles?"+extraQuery,{signal:AbortSignal.timeout(180000)});
+  if(!extraResponse.ok)throw new Error("Additional JRA profiles HTTP "+extraResponse.status);
+  const extraPayload=await extraResponse.json();
+  if(!extraPayload.ok)throw new Error("Additional JRA profiles failed: "+JSON.stringify(extraPayload));
+  const extraMap=new Map((extraPayload.data?.profiles||[]).map(profile=>[profile.profileCname,profile]));
+  for(let attempt=0;attempt<2;attempt++){
+    const failed=additionalProfileCandidates.filter(cname=>!extraMap.get(cname)?.ok);
+    if(!failed.length)break;
+    for(const cname of failed){
+      await new Promise(resolve=>setTimeout(resolve,700));
+      const retryQuery=new URLSearchParams({cname});
+      const retryResponse=await fetch(worker+"/profiles?"+retryQuery,{signal:AbortSignal.timeout(90000)});
+      if(!retryResponse.ok)continue;
+      const retryPayload=await retryResponse.json();
+      const retried=retryPayload.data?.profiles?.[0];
+      if(retried)extraMap.set(cname,retried);
+    }
+  }
+  additionalProfileFailures=[...extraMap.values()].filter(profile=>!profile.ok);
+  additionalProfiles=[...extraMap.values()].filter(profile=>profile.ok&&Array.isArray(profile.runs)&&profile.runs.length>=3)
+    .map(profile=>({...profile,runs:[...profile.runs].sort((a,b)=>dateKey(b.date)-dateKey(a.date).slice(0,10)}));
 }
+const additionalRecentRunsByProfile=additionalProfiles;
+const additionalRaceCnames=[...new Set(additionalRecentRunsByProfile.flatMap(profile=>
+  profile.runs.map(run=>run.raceCname).filter(Boolean)
+))];
+const missingAdditionalRaceCnames=additionalRaceCnames.filter(cname=>!resultByRace.has(cname));
+await fetchRacePages(missingAdditionalRaceCnames);
+await retryMissingRacePages(missingAdditionalRaceCnames);
+const expandedRaceCnames=[...new Set([...allRaceCnames,...additionalRaceCnames])];
+unresolvedRacePages=expandedRaceCnames.filter(cname=>!resultByRace.has(cname));
+if(unresolvedRacePages.length){
+  throw new Error("Incomplete expanded JRA result pages after retries: "+resultByRace.size+"/"+expandedRaceCnames.length+
+    " unresolved="+JSON.stringify(unresolvedRacePages)+
+    " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
+}
+const expandedProfiles=[...recentRunsByProfile,...additionalRecentRunsByProfile];
 const normalizeName = value => String(value || "").normalize("NFKC")
   .replace(/[（(【\[].*?[）)】\]]/g, "")
   .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g, "")
@@ -136,7 +187,7 @@ let profileRunCount = 0;
 let paceRunCount = 0;
 let matchedPaceRuns = 0;
 let raceLinks = 0;
-for (const profile of recentRunsByProfile) {
+for (const profile of expandedProfiles) {
   profileRunCount += profile.runs.length;
   raceLinks += profile.runs.filter(run => Boolean(run.raceCname)).length;
   for (const run of profile.runs) {
@@ -438,11 +489,13 @@ const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
 }));
 
 console.log(JSON.stringify({
-  profileCount: successful.length,
-  requestedProfileCount: profileCnames.length,
-  failedProfiles,
+  profileCount: expandedProfiles.length,
+  requestedProfileCount: profileCnames.length+additionalProfileCandidates.length,
+  failedProfiles:[...failedProfiles,...additionalProfileFailures],
+  additionalProfileCandidates:additionalProfileCandidates.length,
+  additionalProfilesUsed:additionalProfiles.length,
   profileRunCount,
-  uniqueRacePagesRequested: allRaceCnames.length,
+  uniqueRacePagesRequested: expandedRaceCnames.length,
   racePagesFetched: resultByRace.size,
   racePageFailures: unresolvedRacePages.length,
   racePageFailureSamples: unresolvedRacePages.slice(0,5),
@@ -476,7 +529,7 @@ console.log(JSON.stringify({
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
   noFutureData: true,
-  method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
+  method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Additional profiles are drawn from JRA result-page horse links. Compared with most-recent-prior-run baseline."
 }, null, 2));
 
 assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
