@@ -417,8 +417,6 @@ function parseJraRaceMargins(html) {
     if(gap===null)continue;
     cumulative=finish===1?0:cumulative+gap;
     const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
-    const horseProfileMatch=row.match(/href=["'][^"']*[?&]CNAME=(pw01dud[^&"'#]+)[^"']*["']/i);
-    const horseProfileCname=horseProfileMatch?decodeURIComponent(horseProfileMatch[1].replace(/&amp;/g,"&")):"";
     const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
     const cornerPositions=(cornerText.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
     const alignedCornerNumbers=cornerNumbers.length===cornerPositions.length?cornerNumbers:[];
@@ -427,7 +425,7 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,horseProfileCname,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
     };
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
