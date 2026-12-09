@@ -5,10 +5,10 @@
   const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
   assert.equal(raceResponse.status, 200, "JRA result page must be reachable");
   const raceHtml = await raceResponse.text();
-  const rows = [...raceHtml.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match => match[1]);
+  const rows = [...raceHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const targetRow = rows.find(row => /ミッキーファイト/.test(row));
   assert.ok(targetRow, "Target horse row must exist in JRA result HTML");
-  const anchors = [...targetRow.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+  const anchors = [...targetRow.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
   const targetAnchor = anchors.find(match => /ミッキーファイト/.test(match[2].replace(/<[^>]+>/g, "")));
   assert.ok(targetAnchor, "Horse-name anchor must exist in the target result row");
   const href = (targetAnchor[1].match(/href=["']([^"']+)["']/i) || [])[1] || "";
