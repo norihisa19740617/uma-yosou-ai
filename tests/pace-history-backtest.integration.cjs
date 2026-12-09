@@ -71,9 +71,9 @@ for (let attempt=0; attempt<2; attempt++) {
 const profiles = [...profileMap.values()];
 const successful = profiles.filter(profile => profile.ok);
 const failedProfiles = profiles.filter(profile => !profile.ok);
-if (successful.length < 10) {
-  throw new Error("Too few profiles for meaningful historical backtest: " + successful.length + "/" + profileCnames.length +
-    " " + JSON.stringify(failedProfiles));
+if (successful.length !== profileCnames.length) {
+  throw new Error("Incomplete JRA profiles; refusing to report a complete backtest: " +
+    successful.length + "/" + profileCnames.length + " " + JSON.stringify(failedProfiles));
 }
 
 const recentRunsByProfile = successful.map(profile => ({
@@ -99,6 +99,10 @@ for (let index=0; index<allRaceCnames.length; index+=12) {
   }
   marginFailures.push(...Object.entries(marginPayload.data?.failures || {}));
   if (index + 12 < allRaceCnames.length) await new Promise(resolve => setTimeout(resolve, 300));
+}
+if (resultByRace.size !== allRaceCnames.length) {
+  throw new Error("Incomplete JRA result pages; refusing to report a complete backtest: " +
+    resultByRace.size + "/" + allRaceCnames.length + " failures=" + JSON.stringify(marginFailures));
 }
 const normalizeName = value => String(value || "").normalize("NFKC")
   .replace(/[（(【\[].*?[）)】\]]/g, "")
