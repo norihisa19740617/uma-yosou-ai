@@ -280,6 +280,8 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     sameSurfaceScenario:scenarioFor(item.sameSurfaceStyles),
     sameSurfaceDistanceScenario:scenarioFor(item.sameSurfaceDistanceStyles),
     predictedStyleCounts:countStyles(item.predictedStyles),
+    sameSurfaceStyleCounts:countStyles(item.sameSurfaceStyles),
+    sameSurfaceDistanceStyleCounts:countStyles(item.sameSurfaceDistanceStyles),
     potentialEscapeStyleCounts:countStyles(item.potentialEscapeStyles),
     repeatEscapeStyleCounts:countStyles(item.repeatEscapeStyles),
     actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
@@ -307,6 +309,14 @@ const scenarioBacktest={
   availableRaceGroups:scenarioCoverage.length,
   correct:scenarioEligible.filter(item=>item.predictedScenario===item.actualFullFieldScenario).length,
   accuracyPercent:scenarioEligible.length?Number((scenarioEligible.filter(item=>item.predictedScenario===item.actualFullFieldScenario).length/scenarioEligible.length*100).toFixed(1)):null,
+  accuracyByScope:Object.fromEntries([
+    ["all","predictedScenario"],
+    ["sameSurface","sameSurfaceScenario"],
+    ["sameSurfaceDistance","sameSurfaceDistanceScenario"]
+  ].map(([scope,key])=>{
+    const correct= scenarioEligible.filter(item=>item[key]===item.actualFullFieldScenario).length;
+    return [scope,{correct,accuracyPercent:scenarioEligible.length?Number((correct/scenarioEligible.length*100).toFixed(1)):null}];
+  })),
   coverageSamples:scenarioCoverage.sort((a,b)=>b.coverage-a.coverage).slice(0,8)
 };
 
