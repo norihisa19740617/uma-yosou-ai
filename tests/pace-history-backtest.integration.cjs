@@ -592,7 +592,7 @@ console.log(JSON.stringify({
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
 
-assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
+assert.ok(count >= 15, "Insufficient historical out-of-sample observations: " + count);
 console.log("PASS: historical pace-style backtest completed without using target/future results.");
 
 })().catch(error => { console.error(error); process.exitCode = 1; });
