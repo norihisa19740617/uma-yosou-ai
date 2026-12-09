@@ -324,6 +324,7 @@ for (const profile of expandedProfiles) {
       repeatEscapeStyle,
       scopePredictions,
       signals,
+      priorStyleRates: priorFirstCornerRates,
       priorCount: priorFirstCornerRuns.length
     });
   }
@@ -341,6 +342,45 @@ const mae = key => count ? observations.reduce((sum,row) => sum + Math.abs(row[k
 const modelPositionMae = mae("predictedRate");
 const persistencePositionMae = mae("persistenceRate");
 const styles = ["escape","front","stalker","closer"];
+// Exploratory flexible-style model: retain a probability distribution across styles
+// from prior starts instead of forcing each horse into one permanent class.
+// Only earlier starts are included; newer runs receive higher weight when decay < 1.
+const flexibleStyleMetrics = [1,0.8,0.6].map(decay=>{
+  const scored=observations.map(row=>{
+    const weights=Object.fromEntries(styles.map(style=>[style,0]));
+    row.priorStyleRates.forEach((rate,index)=>{
+      weights[styleFromRate(rate)]+=Math.pow(decay,index);
+    });
+    const alpha=0.5;
+    const denominator=styles.reduce((sum,style)=>sum+weights[style]+alpha,0);
+    const probabilities=Object.fromEntries(styles.map(style=>[
+      style,(weights[style]+alpha)/denominator
+    ]));
+    const predicted=styles.reduce((best,style)=>
+      probabilities[style]>probabilities[best]?style:best,styles[0]);
+    const actualProbability=Math.max(1e-9,probabilities[row.actual]);
+    const brier=styles.reduce((sum,style)=>
+      sum+Math.pow(probabilities[style]-(style===row.actual?1:0),2),0);
+    return {row,probabilities,predicted,logLoss:-Math.log(actualProbability),brier};
+  });
+  const total=scored.length;
+  return {
+    recencyDecay:decay,
+    observations:total,
+    topStyleCorrect:scored.filter(item=>item.predicted===item.row.actual).length,
+    topStyleAccuracyPercent:total?Number((scored.filter(item=>item.predicted===item.row.actual).length/total*100).toFixed(1)):0,
+    meanLogLoss:total?Number((scored.reduce((sum,item)=>sum+item.logLoss,0)/total).toFixed(4)):null,
+    meanMulticlassBrier:total?Number((scored.reduce((sum,item)=>sum+item.brier,0)/total).toFixed(4)):null,
+    averageStyleProbabilities:Object.fromEntries(styles.map(style=>[
+      style, total?Number((scored.reduce((sum,item)=>sum+item.probabilities[style],0)/total).toFixed(3)):0
+    ])),
+    examples:scored.slice(0,5).map(item=>({
+      horse:item.row.horse,
+      actual:item.row.actual,
+      probabilities:Object.fromEntries(styles.map(style=>[style,Number(item.probabilities[style].toFixed(2))]))
+    }))
+  };
+});
 const byClass = {};
 const confusion = {};
 for (const style of styles) {
@@ -827,6 +867,7 @@ console.log(JSON.stringify({
   byActualStyle: byClass,
   confusionMatrixActualRowsPredictedColumns: confusion,
   positionSignalComparison: signalMetrics,
+  flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   historyScopeComparison: scopeMetrics,
   leaveOneHorseOutThresholdCalibration: {
     correct: cvCorrect,
