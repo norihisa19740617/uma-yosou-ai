@@ -139,6 +139,9 @@ for (const profile of recentRunsByProfile) {
       predicted,
       persistence,
       actual,
+      predictedRate: median(priorRates),
+      persistenceRate: priorRates[0],
+      actualRate: Number(target.cornerPositions[0]) / Number(target.fieldSize),
       priorCount: prior.length
     });
   }
@@ -149,15 +152,23 @@ const modelCorrect = accuracy("predicted");
 const persistenceCorrect = accuracy("persistence");
 const count = observations.length;
 const modelRate = count ? modelCorrect / count * 100 : 0;
-const persistenceRate = count ? persistenceCorrect / count * 100 : 0;
+const persistenceAccuracyRate = count ? persistenceCorrect / count * 100 : 0;
+const mae = key => count ? observations.reduce((sum,row) => sum + Math.abs(row[key]-row.actualRate),0) / count : 0;
+const modelPositionMae = mae("predictedRate");
+const persistencePositionMae = mae("persistenceRate");
+const styles = ["escape","front","stalker","closer"];
 const byClass = {};
-for (const style of ["escape","front","stalker","closer"]) {
+const confusion = {};
+for (const style of styles) {
   const subset = observations.filter(row => row.actual === style);
   byClass[style] = {
     actual: subset.length,
     predictedCorrect: subset.filter(row => row.predicted === style).length,
     persistenceCorrect: subset.filter(row => row.persistence === style).length
   };
+  confusion[style] = Object.fromEntries(styles.map(predicted => [
+    predicted, subset.filter(row => row.predicted === predicted).length
+  ]));
 }
 const raceCounts = new Map();
 for (const row of observations) raceCounts.set(row.raceCname, (raceCounts.get(row.raceCname)||0)+1);
@@ -171,14 +182,21 @@ console.log(JSON.stringify({
   uniqueRacePagesRequested: allRaceCnames.length,
   racePagesFetched: resultByRace.size,
   racePageFailures: marginFailures.length,
+  racePageFailureSamples: marginFailures.slice(0,5),
   paceHistoryRuns: paceRunCount,
   matchedPaceHistoryRuns: matchedPaceRuns,
   raceLinks,
   backtestObservations: count,
   model: { correct: modelCorrect, accuracyPercent: Number(modelRate.toFixed(1)) },
-  latestRunBaseline: { correct: persistenceCorrect, accuracyPercent: Number(persistenceRate.toFixed(1)) },
-  differencePercentagePoints: Number((modelRate-persistenceRate).toFixed(1)),
+  latestRunBaseline: { correct: persistenceCorrect, accuracyPercent: Number(persistenceAccuracyRate.toFixed(1)) },
+  differencePercentagePoints: Number((modelRate-persistenceAccuracyRate).toFixed(1)),
+  normalizedFirstCornerPositionMae: {
+    medianOfPriorRuns: Number(modelPositionMae.toFixed(4)),
+    latestPriorRun: Number(persistencePositionMae.toFixed(4)),
+    difference: Number((modelPositionMae-persistencePositionMae).toFixed(4))
+  },
   byActualStyle: byClass,
+  confusionMatrixActualRowsPredictedColumns: confusion,
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
