@@ -1274,8 +1274,8 @@ function runGoingBacktest(){
    }
    targetEntries++;
    priorRunsUsed+=prior.length;
-   if(!races.has(run.raceCname))races.set(run.raceCname,[]);
-   races.get(run.raceCname).push({
+   if(!races.has(raceKey))races.set(raceKey,[]);
+   races.get(raceKey).push({
     id:h.id||h.profileCname||h.name||String(h.no),name:h.name,
     finish:Number(run.finish),without,withGoing,
     priorRunCount:prior.length,conditionRunCount:matching.length,
