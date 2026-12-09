@@ -4,7 +4,8 @@
   const expected = "pw01dud102021105615/51";
   const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
   assert.equal(raceResponse.status, 200, "JRA result page must be reachable");
-  const raceHtml = await raceResponse.text();
+  const raceBytes = await raceResponse.arrayBuffer();
+  const raceHtml = new TextDecoder("shift_jis").decode(raceBytes);
   const rows = [...raceHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const targetRow = rows.find(row => /ミッキーファイト/.test(row));
   assert.ok(targetRow, "Target horse row must exist in JRA result HTML");
@@ -20,7 +21,8 @@
   const profileUrl = "https://jra.jp/JRADB/accessU.html?CNAME=" + encodeURIComponent(actual);
   const profileResponse = await fetch(profileUrl, { signal: AbortSignal.timeout(60000) });
   assert.equal(profileResponse.status, 200, "JRA horse profile must be reachable");
-  const profileHtml = await profileResponse.text();
+  const profileBytes = await profileResponse.arrayBuffer();
+  const profileHtml = new TextDecoder("shift_jis").decode(profileBytes);
   assert.match(profileHtml, /ミッキーファイト/, "Fetched profile must identify the same horse");
   assert.match(profileHtml, /出走レース/, "Fetched profile must contain the career-race section");
   console.log(JSON.stringify({
