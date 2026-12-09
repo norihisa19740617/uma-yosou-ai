@@ -1091,6 +1091,18 @@ async function maybeAutoFetchJraEntries(raceData) {
 }
 
 
+function backtestRunKey(run){
+ if(!run||typeof run!=='object')return '';
+ if(run.raceCname)return 'JRA|'+String(run.raceCname).trim();
+ const date=String(run.date||'').trim();
+ const venue=String(run.venue||'').trim();
+ const raceName=String(run.raceName||'').trim();
+ const distance=Number(run.distance);
+ const surface=String(run.surface||'').trim();
+ if(!date||!venue||!raceName||!Number.isFinite(distance)||distance<=0||!['芝','ダート','障害'].includes(surface))return '';
+ return ['ALT',date,venue,raceName,String(distance),surface].join('|');
+}
+
 function runMarginBacktest(){
  const races=new Map();
  const archiveKey='uma_margin_backtest_archive_v1';
@@ -1101,11 +1113,14 @@ function runMarginBacktest(){
   const key=h.jraProfileCname||h.name;
   if(!key)return;
   const existing=archiveMap.get(key)||{profileCname:key,name:h.name||'',jraPastRuns:[]};
-  const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
+  const runMap=new Map();
+   (existing.jraPastRuns||[]).forEach((run,index)=>{const runKey=backtestRunKey(run);runMap.set(runKey||('UNKEYED|existing|'+index),run);});
+  let unkeyedIndex=0;
   h.jraPastRuns.slice(0,10).forEach(run=>{
-   const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
+   const runKey=backtestRunKey(run);
    const previous=runKey?runMap.get(runKey):null;
    if(runKey&&!previous)runMap.set(runKey,run);
+   else if(!runKey)runMap.set('UNKEYED|incoming|'+(unkeyedIndex++),run);
    else if(runKey&&run.marginFetched===true)runMap.set(runKey,run);
    else if(runKey&&run.surface==='障害'&&previous?.surface!=='障害'){
     runMap.set(runKey,{...previous,...run,marginFetched:previous?.marginFetched===true||run.marginFetched===true});
@@ -1131,8 +1146,8 @@ function runMarginBacktest(){
    if(prior.length<3)return;
    const without=weightedRunAverage(prior,false),withMargin=weightedRunAverage(prior,true);
    if(without===null||withMargin===null)return;
-   if(!races.has(run.raceCname))races.set(run.raceCname,[]);
-   races.get(run.raceCname).push({
+   if(!races.has(raceKey))races.set(raceKey,[]);
+   races.get(raceKey).push({
     id:h.id||h.profileCname||h.name||String(h.no),name:h.name,finish:Number(run.finish),without,withMargin,
     priorRunCount:prior.length,priorRuns:prior,
     marginRunCount:prior.filter(r=>r.marginFetched===true&&Number.isFinite(Number(r.marginToWinner))).length
@@ -1205,11 +1220,14 @@ function runGoingBacktest(){
   const key=h.jraProfileCname||h.name;
   if(!key)return;
   const existing=archiveMap.get(key)||{profileCname:key,name:h.name||'',jraPastRuns:[]};
-  const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
+  const runMap=new Map();
+   (existing.jraPastRuns||[]).forEach((run,index)=>{const runKey=backtestRunKey(run);runMap.set(runKey||('UNKEYED|existing|'+index),run);});
+  let unkeyedIndex=0;
   h.jraPastRuns.slice(0,10).forEach(run=>{
-   const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
+   const runKey=backtestRunKey(run);
    const previous=runKey?runMap.get(runKey):null;
    if(runKey&&!previous)runMap.set(runKey,run);
+   else if(!runKey)runMap.set('UNKEYED|incoming|'+(unkeyedIndex++),run);
    else if(runKey&&run.marginFetched===true)runMap.set(runKey,run);
    else if(runKey&&run.surface==='障害'&&previous?.surface!=='障害'){
     runMap.set(runKey,{...previous,...run,marginFetched:previous?.marginFetched===true||run.marginFetched===true});
@@ -1236,7 +1254,8 @@ function runGoingBacktest(){
   const runs=Array.isArray(h.jraPastRuns)?h.jraPastRuns:[];
   runs.slice(0,7).forEach((run,index)=>{
    const targetGoing=goingClass(run.going);
-   if(!run.raceCname||!Number.isFinite(Number(run.finish))||Number(run.finish)<1||
+   const raceKey=backtestRunKey(run);
+   if(!raceKey||!Number.isFinite(Number(run.finish))||Number(run.finish)<1||
       !['芝','ダート'].includes(run.surface)||!targetGoing)return;
    const prior=runs.slice(index+1,10).filter(r=>jraRunPerformance(r,false)!==null).slice(0,5);
    if(prior.length<3)return;
@@ -1429,7 +1448,7 @@ async function fetchJraHorseProfiles() {
    profile.marginFetchedCount=(profile.runs||[]).filter(run=>run.marginFetched).length;
    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
-  // 検証専用アーカイブ：取得済みプロフィールを馬単位で蓄積し、同一過去走はraceCnameで重複排除する。
+  // 検証専用アーカイブ：JRA公式ID、または不足時は5項目の複合キーで過去走を識別する。
   const archiveKey='uma_margin_backtest_archive_v1';
   let backtestArchive=[];
   try{backtestArchive=JSON.parse(localStorage.getItem(archiveKey)||'[]');}catch{}
@@ -1438,9 +1457,11 @@ async function fetchJraHorseProfiles() {
    const key=p.profileCname||p.name;
    if(!key)return;
    const existing=archiveMap.get(key)||{profileCname:key,name:p.name||'',jraPastRuns:[]};
-   const runMap=new Map((existing.jraPastRuns||[]).map(run=>[run.raceCname||[run.date,run.venue,run.raceName].join('|'),run]));
+   const runMap=new Map();
+   (existing.jraPastRuns||[]).forEach((run,index)=>{const runKey=backtestRunKey(run);runMap.set(runKey||('UNKEYED|existing|'+index),run);});
+  let unkeyedIndex=0;
    (p.runs||[]).forEach(run=>{
-    const runKey=run.raceCname||[run.date,run.venue,run.raceName].join('|');
+    const runKey=backtestRunKey(run);
     if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
     else if(runKey&&runMap.has(runKey)&&run.marginFetched===true)runMap.set(runKey,run);
    });
