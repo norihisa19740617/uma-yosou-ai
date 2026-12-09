@@ -385,12 +385,13 @@ function parseJraRaceMargins(html) {
     .replace(/[－−―‐]/g,"-");
   const lapSection=pageText.match(/ハロンタイム\s*([\d. \t-]+?)(?=\s*上り|\s*コーナー通過順位|\s*払戻金)/);
   const lapTimes=lapSection?(lapSection[1].match(/\d+(?:\.\d+)?/g)||[]).map(Number):[];
-  const cornerSection=pageText.match(/コーナー\s*通過順位([\s\S]*?)(?=払戻金|$)/);
-  const cornerNumbers=cornerSection
-    ?[...cornerSection[1].matchAll(/([1-4])\s*コーナー/g)].map(match=>Number(match[1]))
-    :[];
-  const cornerLabelContext=[...pageText.matchAll(/.{0,12}コーナー.{0,32}/g)]
-    .map(match=>match[0]).slice(-8);
+  const cornerHeadings=[...pageText.matchAll(/コーナー\s*通過順位/g)];
+  const lastCornerHeading=cornerHeadings.at(-1);
+  const cornerSection=lastCornerHeading
+    ?pageText.slice(lastCornerHeading.index+lastCornerHeading[0].length).split("払戻金")[0]
+    :"";
+  const cornerNumbers=[...cornerSection.matchAll(/([1-4])\s*コーナー/g)]
+    .map(match=>Number(match[1]));
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
   let cumulative=0;
@@ -424,8 +425,7 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,cornerNumbersFound:cornerNumbers.length,
-      cornerLabelContext,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
     };
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
