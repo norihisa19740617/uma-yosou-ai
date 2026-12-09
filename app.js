@@ -1531,7 +1531,7 @@ async function fetchJraHorseProfiles() {
      for(const [name,value] of Object.entries(rows)){if(normalizeHorseName(name)===key){margin=value;break;}}
     }
     if(margin?.paceFetched===true){
-     Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
+     Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,cornerNumbers:margin.cornerNumbers,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
      profile.paceMatchedCount++;
     }
     if(margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin.status||'着差対象外';}
