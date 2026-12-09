@@ -48,6 +48,7 @@ const paceRuns = [
 ];
 const paceProfile = context.jraPaceHistory({ jraPastRuns: paceRuns });
 assert.equal(paceProfile.count, 3, "same-surface, similar-distance runs are selected");
+assert.equal(paceProfile.comparisonLabel, "同馬場・近距離");
 assert.ok(Math.abs(paceProfile.positionShift - (11/48)) < 0.0001);
 assert.equal(paceProfile.closingDelta, -0.5);
 assert.equal(paceProfile.paceShape, -1);
