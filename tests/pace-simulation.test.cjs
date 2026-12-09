@@ -47,7 +47,7 @@ context.horses = [
 assert.equal(context.currentScenario(), "high");
 assert.equal(context.paceAdjustment(context.horses[0]), -1);
 assert.equal(context.effectivePace({ pace: 5, runningStyle: "escape" }), 4);
-assert.equal(context.effectivePace({ runningStyle: "closer" }), 5, "missing base score uses neutral 5");
+assert.equal(context.effectivePace({ runningStyle: "unknown" }), 5, "missing base score uses neutral 5");
 
 context.horses = [
   { runningStyle: "escape" },
