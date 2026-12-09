@@ -7,6 +7,7 @@ on:
     paths:
       - "app.js"
       - "cloudflare-worker/src/index.js"
+      - "tests/**"
       - ".github/workflows/validate-uma-source.yml"
   workflow_dispatch:
 
@@ -24,3 +25,5 @@ jobs:
         run: node --check app.js
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare-worker/src/index.js
+      - name: Test historical pace inference
+        run: node tests/pace-simulation.test.cjs
