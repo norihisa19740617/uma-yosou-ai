@@ -214,20 +214,27 @@ for (const profile of expandedProfiles) {
     const priorRuns = runs.slice(index+1)
       .filter(run => dateKey(run.date) > 0 && dateKey(run.date) < targetDate && validPositionRun(run));
     const prior = priorRuns.slice(0,5);
-    if (prior.length < 3) continue;
+    const priorFirstCornerRuns=priorRuns
+      .filter(run=>positionRate(run,"first")!==null).slice(0,5);
+    if(priorFirstCornerRuns.length<3)continue;
     const sameSurfaceRuns = target.surface
       ? priorRuns.filter(run=>run.surface===target.surface) : [];
+    const sameSurfaceFirstCornerRuns=sameSurfaceRuns
+      .filter(run=>positionRate(run,"first")!==null).slice(0,5);
     const distanceTolerance = Math.max(200,Number(target.distance||0)*0.15);
     const sameSurfaceDistanceRuns = Number(target.distance)>0
       ? sameSurfaceRuns.filter(run=>Number(run.distance)>0&&Math.abs(Number(run.distance)-Number(target.distance))<=distanceTolerance)
       : [];
-    const selectedSameSurface = sameSurfaceRuns.length>=3 ? sameSurfaceRuns.slice(0,5) : prior;
-    const selectedSameSurfaceDistance = sameSurfaceDistanceRuns.length>=3
-      ? sameSurfaceDistanceRuns.slice(0,5)
-      : sameSurfaceRuns.length>=3 ? sameSurfaceRuns.slice(0,5) : prior;
+    const sameSurfaceDistanceFirstCornerRuns=sameSurfaceDistanceRuns
+      .filter(run=>positionRate(run,"first")!==null).slice(0,5);
+    const selectedSameSurface = sameSurfaceFirstCornerRuns.length>=3
+      ? sameSurfaceFirstCornerRuns : priorFirstCornerRuns;
+    const selectedSameSurfaceDistance = sameSurfaceDistanceFirstCornerRuns.length>=3
+      ? sameSurfaceDistanceFirstCornerRuns
+      : sameSurfaceFirstCornerRuns.length>=3 ? sameSurfaceFirstCornerRuns : priorFirstCornerRuns;
     const scopePredictions = {};
     for(const [scope,selected] of [
-      ["all",prior],
+      ["all",priorFirstCornerRuns],
       ["sameSurface",selectedSameSurface],
       ["sameSurfaceDistance",selectedSameSurfaceDistance]
     ]){
@@ -238,13 +245,14 @@ for (const profile of expandedProfiles) {
         predicted:styleFromRate(predictedRate),
         predictedRate,
         runCount:rates.length,
-        actualScope:scope==="sameSurface"?(sameSurfaceRuns.length>=3?"sameSurface":"all"):
-          scope==="sameSurfaceDistance"?(sameSurfaceDistanceRuns.length>=3?"sameSurfaceDistance":sameSurfaceRuns.length>=3?"sameSurface":"all"):"all"
+        actualScope:scope==="sameSurface"?(sameSurfaceFirstCornerRuns.length>=3?"sameSurface":"all"):
+          scope==="sameSurfaceDistance"?(sameSurfaceDistanceFirstCornerRuns.length>=3?"sameSurfaceDistance":sameSurfaceFirstCornerRuns.length>=3?"sameSurface":"all"):"all"
       };
     }
     const signals = {};
     for (const mode of ["first","last","mean"]) {
-      const priorRates = prior.map(run=>positionRate(run,mode)).filter(value=>value!==null);
+      const sourceRuns=mode==="first"?priorFirstCornerRuns:prior;
+      const priorRates = sourceRuns.map(run=>positionRate(run,mode)).filter(value=>value!==null);
       const actualRate = positionRate(target,mode);
       if (priorRates.length<3 || actualRate===null) continue;
       const predictedRate=median(priorRates);
@@ -259,7 +267,7 @@ for (const profile of expandedProfiles) {
     }
     const first=signals.first;
     if(!first)continue;
-    const priorFirstCornerRates=prior.map(run=>positionRate(run,"first")).filter(rate=>rate!==null);
+    const priorFirstCornerRates=priorFirstCornerRuns.map(run=>positionRate(run,"first")).filter(rate=>rate!==null);
     const priorEscapeCount=priorFirstCornerRates.filter(rate=>rate<=0.15).length;
     const priorMinRate=priorFirstCornerRates.length?Math.min(...priorFirstCornerRates):null;
     const potentialEscapeStyle=priorMinRate!==null&&priorMinRate<=0.15?"escape":first.predicted;
@@ -281,7 +289,7 @@ for (const profile of expandedProfiles) {
       repeatEscapeStyle,
       scopePredictions,
       signals,
-      priorCount: prior.length
+      priorCount: priorFirstCornerRuns.length
     });
   }
 }
