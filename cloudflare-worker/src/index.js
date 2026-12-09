@@ -402,10 +402,20 @@ function parseJraRaceMargins(html) {
     const finishText=finishCell.replace(/[^0-9]/g,"");
     const horseName=cells[3]||"";
     if(!horseName)continue;
-    // 取消・除外・競走中止など、着差そのものが存在しない馬は照合対象外として保持する。
+    const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+    const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
+    const cornerPositions=(cornerText.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
+    const alignedCornerNumbers=cornerNumbers.length===cornerPositions.length?cornerNumbers:[];
+    const last3FMatch=String(cells[10]||"").replace(/．/g,".").match(/\d+(?:\.\d+)?/);
+    const last3F=last3FMatch?Number(last3FMatch[0]):null;
+    // 取消・除外・競走中止馬も、取得できるコーナー通過順位は保持する。
     if(!/^\d+$/.test(finishCell)){
       if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
-        const value={marginFetched:false,marginNotApplicable:true,status:finishCell};
+        const value={
+          marginFetched:false,marginNotApplicable:true,status:finishCell,horseNo,
+          cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,
+          paceFetched:cornerPositions.length>0||lapTimes.length>0||last3F!==null
+        };
         result.set(horseName,value);
         result.set(normalizeJraHorseName(horseName),value);
       }
@@ -416,12 +426,6 @@ function parseJraRaceMargins(html) {
     const gap=finish===1?0:jraMarginLengths(marginText);
     if(gap===null)continue;
     cumulative=finish===1?0:cumulative+gap;
-    const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
-    const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
-    const cornerPositions=(cornerText.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
-    const alignedCornerNumbers=cornerNumbers.length===cornerPositions.length?cornerNumbers:[];
-    const last3FMatch=String(cells[10]||"").replace(/．/g,".").match(/\d+(?:\.\d+)?/);
-    const last3F=last3FMatch?Number(last3FMatch[0]):null;
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
