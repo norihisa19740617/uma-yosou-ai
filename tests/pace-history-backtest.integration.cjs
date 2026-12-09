@@ -774,12 +774,19 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
   const countStyles=values=>Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
     style,values.filter(value=>value===style).length
   ]));
+  const raceObservations=observations.filter(row=>row.raceCname===raceCname);
+  const flexibleExpectedStyleCounts=expectedStyleCounts(raceObservations.map(row=>({
+    styleProbabilities:styleProbabilitiesFromRates(row.priorStyleRates)
+  })));
+  const flexibleExpectedScenario=scenarioForExpectedCounts(flexibleExpectedStyleCounts);
   return {
     raceCname,
     testedRunners:item.testedRunners,
     fieldSize:item.fieldSize,
     coverage:Number((item.testedRunners/item.fieldSize*100).toFixed(1)),
     predictedScenario:scenarioFor(item.predictedStyles),
+    flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(flexibleExpectedStyleCounts).map(([style,value])=>[style,Number(value.toFixed(2))])),
+    flexibleExpectedScenario,
     potentialEscapeScenario:scenarioFor(item.potentialEscapeStyles),
     repeatEscapeScenario:scenarioFor(item.repeatEscapeStyles),
     sameSurfaceScenario:scenarioFor(item.sameSurfaceStyles),
@@ -790,6 +797,8 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     potentialEscapeStyleCounts:countStyles(item.potentialEscapeStyles),
     repeatEscapeStyleCounts:countStyles(item.repeatEscapeStyles),
     actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
+    flexibleScenarioCorrect:raceObservations.length>=8&&actualStyles.length>=Math.ceil(item.fieldSize*0.75)
+      ?flexibleExpectedScenario===scenarioFor(actualStyles):null,
     actualFirstCornerDataCount:actualStyles.length,
     actualStyleCounts:countStyles(actualStyles),
     actualCornerDataCount:actualStyles.length,
@@ -798,7 +807,7 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
       horseName,
       actualStyle:styleFromRate(firstCornerPosition/item.fieldSize)
     })).sort((a,b)=>a.horseNo-b.horseNo),
-    testedHorsePredictions:observations.filter(row=>row.raceCname===raceCname).map(row=>({
+    testedHorsePredictions:raceObservations.map(row=>({
       horse:row.horse,
       predictedStyle:row.predicted,
       potentialEscapeStyle:row.potentialEscapeStyle,
@@ -815,6 +824,8 @@ const scenarioBacktest={
   availableRaceGroups:scenarioCoverage.length,
   correct:scenarioEligible.filter(item=>item.predictedScenario===item.actualFullFieldScenario).length,
   accuracyPercent:scenarioEligible.length?Number((scenarioEligible.filter(item=>item.predictedScenario===item.actualFullFieldScenario).length/scenarioEligible.length*100).toFixed(1)):null,
+  flexibleCorrect:scenarioEligible.filter(item=>item.flexibleExpectedScenario===item.actualFullFieldScenario).length,
+  flexibleAccuracyPercent:scenarioEligible.length?Number((scenarioEligible.filter(item=>item.flexibleExpectedScenario===item.actualFullFieldScenario).length/scenarioEligible.length*100).toFixed(1)):null,
   accuracyByScope:Object.fromEntries([
     ["all","predictedScenario"],
     ["sameSurface","sameSurfaceScenario"],
