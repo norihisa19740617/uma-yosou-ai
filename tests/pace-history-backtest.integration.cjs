@@ -189,10 +189,7 @@ const successful = [...profilesByHorse.values()];
 // The additional 16 Miyako Stakes profiles are used only for the separate full-field scenario test.
 const genericProfiles = successful.filter(profile=>profileCnames.includes(profile.profileCname));
 if(genericProfiles.length!==16)throw new Error("Original pace cohort incomplete: "+genericProfiles.length+"/16");
-// Expand historical pace observations to every uniquely resolved horse profile.
- // Keep the original 16-horse cohort definition above for continuity checks, while using
- // the full 66-horse set to discover more naturally occurring multi-runner race groups.
-const recentRunsByProfile = successful.map(profile => ({
+const recentRunsByProfile = genericProfiles.map(profile => ({
   ...profile,
   runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
 }));
