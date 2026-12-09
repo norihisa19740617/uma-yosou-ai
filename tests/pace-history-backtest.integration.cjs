@@ -319,7 +319,7 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     actualFirstCornerDataCount:actualStyles.length,
     actualStyleCounts:countStyles(actualStyles),
     actualCornerDataCount:actualStyles.length,
-    actualFullFieldHorses:actualRows.map(({horseName,value})=>({
+    actualFullFieldHorses:actualRows.map(({horseName,value,firstCornerPosition})=>({
       horseNo:Number(value.horseNo),
       horseName,
       actualStyle:styleFromRate(firstCornerPosition/item.fieldSize)
