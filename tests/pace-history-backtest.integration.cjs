@@ -153,7 +153,7 @@ for (const profile of recentRunsByProfile) {
     }
     const first=signals.first;
     if(!first)continue;
-    const priorEscapeCount=priorRatesCount(prior);
+    const priorEscapeCount=prior.map(run=>Number(run.cornerPositions[0])/Number(run.fieldSize)).filter(rate=>rate<=0.15).length;
     const priorFirstCornerRates=prior.map(run=>Number(run.cornerPositions[0])/Number(run.fieldSize));
     const priorMinRate=Math.min(...priorFirstCornerRates);
     const potentialEscapeStyle=priorMinRate<=0.15?"escape":first.predicted;
