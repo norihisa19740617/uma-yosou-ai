@@ -23,3 +23,70 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: cloudflare-worker
           command: deploy
+
+      - name: Verify JRA pace data on three real race pages
+        run: |
+          node --input-type=module <<'NODE'
+          const races = [
+            {
+              cname: "pw01sde1007202604021120261206/64",
+              expectedCount: 16,
+              horseNo: 11,
+              corners: [5, 3, 3, 6],
+              last3F: 35.8,
+              laps: [12.6, 10.7, 12.4, 12.6, 12.7, 12.9, 12.3, 11.4, 12.4]
+            },
+            {
+              cname: "pw01sde0106202605020520261206/EE",
+              expectedCount: 12,
+              horseNo: 7,
+              corners: [3, 2],
+              last3F: 34.2,
+              laps: [12.3, 11.4, 12.1, 11.9, 11.2, 11.3]
+            },
+            {
+              cname: "pw01sde0109202605010320261205/32",
+              expectedCount: 9,
+              horseNo: 3,
+              corners: [1, 1, 1, 1],
+              last3F: 36.7,
+              laps: [12.9, 11.5, 12.9, 12.9, 13.3, 13.4, 13.1, 11.8, 11.8]
+            }
+          ];
+          const query = new URLSearchParams({ cname: races.map(r => r.cname).join(",") });
+          const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/margins?" + query);
+          if (!response.ok) throw new Error("Worker HTTP " + response.status);
+          const payload = await response.json();
+          if (!payload.ok || payload.data?.pageCount !== races.length || payload.data?.requestedCount !== races.length) {
+            throw new Error("JRA結果ページ取得数が不一致: " + JSON.stringify(payload.data || payload));
+          }
+          let totalHorses = 0;
+          let totalCornerRows = 0;
+          for (const race of races) {
+            const rows = payload.data.results?.[race.cname];
+            if (!rows) throw new Error("結果データなし: " + race.cname);
+            const byNo = new Map();
+            for (const value of Object.values(rows)) {
+              if (Number(value?.horseNo) > 0) byNo.set(Number(value.horseNo), value);
+            }
+            if (byNo.size !== race.expectedCount) {
+              throw new Error("馬番照合数不一致 " + race.cname + ": " + byNo.size + "/" + race.expectedCount);
+            }
+            const cornerRows = [...byNo.values()].filter(value => Array.isArray(value.cornerPositions) && value.cornerPositions.length >= 2);
+            if (cornerRows.length !== race.expectedCount) {
+              throw new Error("コーナー通過順位の取得漏れ " + race.cname + ": " + cornerRows.length + "/" + race.expectedCount);
+            }
+            const sample = byNo.get(race.horseNo);
+            if (!sample || JSON.stringify(sample.cornerPositions) !== JSON.stringify(race.corners)) {
+              throw new Error("馬番と通過順位の照合不一致 " + race.cname + ": " + JSON.stringify(sample));
+            }
+            if (sample.last3F !== race.last3F || JSON.stringify(sample.lapTimes) !== JSON.stringify(race.laps)) {
+              throw new Error("上がり・ハロンタイムの照合不一致 " + race.cname + ": " + JSON.stringify(sample));
+            }
+            totalHorses += byNo.size;
+            totalCornerRows += cornerRows.length;
+          }
+          console.log("PASS: 3 races, " + totalHorses + "/" + totalHorses +
+            " horses, corner positions " + totalCornerRows + "/" + totalHorses +
+            ", exact horse-number and lap checks passed.");
+          NODE
