@@ -54,6 +54,16 @@ jobs:
               cornerNumbers: [1, 2, 3, 4],
               last3F: 36.7,
               laps: [12.9, 11.5, 12.9, 12.9, 13.3, 13.4, 13.1, 11.8, 11.8]
+            },
+            {
+              cname: "pw01sde0110202602060720260712/B3",
+              expectedCount: 15,
+              horseNo: 9,
+              corners: [3, 3, 5, 15],
+              cornerNumbers: [1, 2, 3, 4],
+              last3F: null,
+              laps: [7.2, 10.8, 11.5, 12.1, 12.2, 12.5, 13.0, 13.6, 13.1],
+              expectedStatus: "中止"
             }
           ];
           const query = new URLSearchParams({ cname: races.map(r => r.cname).join(",") });
@@ -92,6 +102,10 @@ jobs:
             }
             if (sample.last3F !== race.last3F || JSON.stringify(sample.lapTimes) !== JSON.stringify(race.laps)) {
               throw new Error("上がり・ハロンタイムの照合不一致 " + race.cname + ": " + JSON.stringify(sample));
+            }
+            if (race.expectedStatus && (sample.status !== race.expectedStatus ||
+                !Array.isArray(sample.cornerPositions) || sample.cornerPositions.length < 2)) {
+              throw new Error("競走中止馬のコーナー通過順位を保持できていません: " + JSON.stringify(sample));
             }
             totalHorses += byNo.size;
             totalCornerRows += cornerRows.length;
