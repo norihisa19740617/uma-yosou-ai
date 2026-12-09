@@ -132,10 +132,37 @@ for (const profile of recentRunsByProfile) {
     if (!validPositionRun(target) || !Number.isFinite(Number(target.finish)) || !target.raceCname) continue;
     const targetDate = dateKey(target.date);
     if (!targetDate) continue;
-    const prior = runs.slice(index+1)
-      .filter(run => dateKey(run.date) > 0 && dateKey(run.date) < targetDate && validPositionRun(run))
-      .slice(0,5);
+    const priorRuns = runs.slice(index+1)
+      .filter(run => dateKey(run.date) > 0 && dateKey(run.date) < targetDate && validPositionRun(run));
+    const prior = priorRuns.slice(0,5);
     if (prior.length < 3) continue;
+    const sameSurfaceRuns = target.surface
+      ? priorRuns.filter(run=>run.surface===target.surface) : [];
+    const distanceTolerance = Math.max(200,Number(target.distance||0)*0.15);
+    const sameSurfaceDistanceRuns = Number(target.distance)>0
+      ? sameSurfaceRuns.filter(run=>Number(run.distance)>0&&Math.abs(Number(run.distance)-Number(target.distance))<=distanceTolerance)
+      : [];
+    const selectedSameSurface = sameSurfaceRuns.length>=3 ? sameSurfaceRuns.slice(0,5) : prior;
+    const selectedSameSurfaceDistance = sameSurfaceDistanceRuns.length>=3
+      ? sameSurfaceDistanceRuns.slice(0,5)
+      : sameSurfaceRuns.length>=3 ? sameSurfaceRuns.slice(0,5) : prior;
+    const scopePredictions = {};
+    for(const [scope,selected] of [
+      ["all",prior],
+      ["sameSurface",selectedSameSurface],
+      ["sameSurfaceDistance",selectedSameSurfaceDistance]
+    ]){
+      const rates=selected.map(run=>positionRate(run,"first")).filter(value=>value!==null);
+      if(rates.length<3)continue;
+      const predictedRate=median(rates);
+      scopePredictions[scope]={
+        predicted:styleFromRate(predictedRate),
+        predictedRate,
+        runCount:rates.length,
+        actualScope:scope==="sameSurface"?(sameSurfaceRuns.length>=3?"sameSurface":"all"):
+          scope==="sameSurfaceDistance"?(sameSurfaceDistanceRuns.length>=3?"sameSurfaceDistance":sameSurfaceRuns.length>=3?"sameSurface":"all"):"all"
+      };
+    }
     const signals = {};
     for (const mode of ["first","last","mean"]) {
       const priorRates = prior.map(run=>positionRate(run,mode)).filter(value=>value!==null);
@@ -173,6 +200,7 @@ for (const profile of recentRunsByProfile) {
       priorEscapeCount,
       potentialEscapeStyle,
       repeatEscapeStyle,
+      scopePredictions,
       signals,
       priorCount: prior.length
     });
@@ -209,12 +237,14 @@ for (const row of observations) raceCounts.set(row.raceCname, (raceCounts.get(ro
 const multiHorseRaces = [...raceCounts.values()].filter(value => value >= 3).length;
 const raceCoverageMap = new Map();
 for (const row of observations) {
-  if (!raceCoverageMap.has(row.raceCname)) raceCoverageMap.set(row.raceCname,{testedRunners:0,fieldSize:row.fieldSize,predictedStyles:[],potentialEscapeStyles:[],repeatEscapeStyles:[]});
+  if (!raceCoverageMap.has(row.raceCname)) raceCoverageMap.set(row.raceCname,{testedRunners:0,fieldSize:row.fieldSize,predictedStyles:[],potentialEscapeStyles:[],repeatEscapeStyles:[],sameSurfaceStyles:[],sameSurfaceDistanceStyles:[]});
   const item=raceCoverageMap.get(row.raceCname);
   item.testedRunners++;
   item.predictedStyles.push(row.predicted);
   item.potentialEscapeStyles.push(row.potentialEscapeStyle);
   item.repeatEscapeStyles.push(row.repeatEscapeStyle);
+  item.sameSurfaceStyles.push(row.scopePredictions.sameSurface?.predicted||row.predicted);
+  item.sameSurfaceDistanceStyles.push(row.scopePredictions.sameSurfaceDistance?.predicted||row.predicted);
 }
 const scenarioFor = stylesInRace => {
   const escapes=stylesInRace.filter(style=>style==="escape").length;
@@ -247,6 +277,8 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     predictedScenario:scenarioFor(item.predictedStyles),
     potentialEscapeScenario:scenarioFor(item.potentialEscapeStyles),
     repeatEscapeScenario:scenarioFor(item.repeatEscapeStyles),
+    sameSurfaceScenario:scenarioFor(item.sameSurfaceStyles),
+    sameSurfaceDistanceScenario:scenarioFor(item.sameSurfaceDistanceStyles),
     predictedStyleCounts:countStyles(item.predictedStyles),
     potentialEscapeStyleCounts:countStyles(item.potentialEscapeStyles),
     repeatEscapeStyleCounts:countStyles(item.repeatEscapeStyles),
@@ -333,6 +365,21 @@ const cvThresholdSummary={
   foldCount:foldThresholds.length,
   thresholdsVaried:styles.slice(0,3).some(key=>new Set(foldThresholds.map(value=>value[key])).size>1)
 };
+const scopeMetrics=Object.fromEntries(["all","sameSurface","sameSurfaceDistance"].map(scope=>{
+  const rows=observations.filter(row=>row.scopePredictions?.[scope]);
+  const total=rows.length;
+  const correct=rows.filter(row=>row.scopePredictions[scope].predicted===row.actual).length;
+  const positionMae=total?rows.reduce((sum,row)=>sum+Math.abs(row.scopePredictions[scope].predictedRate-row.actualRate),0)/total:0;
+  const usage=Object.fromEntries(["all","sameSurface","sameSurfaceDistance"].map(actualScope=>[
+    actualScope,rows.filter(row=>row.scopePredictions[scope].actualScope===actualScope).length
+  ]));
+  return [scope,{
+    observations:total,
+    accuracyPercent:total?Number((correct/total*100).toFixed(1)):0,
+    firstCornerPositionMae:Number(positionMae.toFixed(4)),
+    actualDataScopeUsed:usage
+  }];
+}));
 const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
   const rows=observations.filter(row=>row.signals?.[mode]);
   const total=rows.length;
@@ -376,6 +423,7 @@ console.log(JSON.stringify({
   byActualStyle: byClass,
   confusionMatrixActualRowsPredictedColumns: confusion,
   positionSignalComparison: signalMetrics,
+  historyScopeComparison: scopeMetrics,
   leaveOneHorseOutThresholdCalibration: {
     correct: cvCorrect,
     accuracyPercent: Number(cvAccuracy.toFixed(1)),
