@@ -387,7 +387,7 @@ function parseJraRaceMargins(html) {
   const lapTimes=lapSection?(lapSection[1].match(/\d+(?:\.\d+)?/g)||[]).map(Number):[];
   const cornerSection=pageText.match(/コーナー\s*通過順位([\s\S]*?)(?=払戻金|$)/);
   const cornerNumbers=cornerSection
-    ?[...cornerSection[1].matchAll(/([1-4])コーナー/g)].map(match=>Number(match[1]))
+    ?[...cornerSection[1].matchAll(/([1-4])\s*コーナー/g)].map(match=>Number(match[1]))
     :[];
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
