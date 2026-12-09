@@ -167,6 +167,42 @@ function inferredRunningStyle(h){
  if(median<=0.65)return 'stalker';
  return 'closer';
 }
+function jraPaceHistory(h){
+ const surface=$('raceSurface')?.value||'';
+ const distance=Number(String($('raceDistance')?.value||'').replace(/[^0-9]/g,''))||0;
+ const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).filter(run=>
+  run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
+  Array.isArray(run.lapTimes)&&run.lapTimes.length>=6&&Number.isFinite(Number(run.last3F))&&
+  Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0&&Number(run.cornerPositions.at(-1))>0
+ );
+ const sameSurface=surface?runs.filter(run=>run.surface===surface):runs;
+ const tolerance=Math.max(200,distance*0.15);
+ const closeDistance=distance?sameSurface.filter(run=>Number(run.distance)>0&&Math.abs(Number(run.distance)-distance)<=tolerance):sameSurface;
+ const selected=(closeDistance.length>=2?closeDistance:sameSurface).slice(0,5);
+ if(selected.length<2)return null;
+ const values=selected.map(run=>{
+  const laps=run.lapTimes.map(Number);
+  const early3F=laps.slice(0,3).reduce((sum,value)=>sum+value,0);
+  const late3F=laps.slice(-3).reduce((sum,value)=>sum+value,0);
+  const first=Number(run.cornerPositions[0]),last=Number(run.cornerPositions.at(-1)),field=Number(run.fieldSize);
+  return {
+   positionShift:(last-first)/field,
+   closingDelta:Number(run.last3F)-late3F,
+   paceShape:early3F-late3F
+  };
+ });
+ const average=key=>values.reduce((sum,item)=>sum+item[key],0)/values.length;
+ return {count:selected.length,positionShift:average('positionShift'),closingDelta:average('closingDelta'),paceShape:average('paceShape')};
+}
+function paceHistoryText(h){
+ const p=jraPaceHistory(h);
+ if(!p)return '過去の展開傾向：比較可能なJRAデータ不足（採点未反映）';
+ const shift=Math.abs(p.positionShift)*100;
+ const position=p.positionShift>0.05?'前半位置から後退傾向 '+shift.toFixed(0)+'%':p.positionShift< -0.05?'後半に位置を上げる傾向 '+shift.toFixed(0)+'%':'位置維持傾向';
+ const closing=p.closingDelta< -0.3?'上がりはレース基準より速め '+p.closingDelta.toFixed(1)+'秒':p.closingDelta>0.3?'上がりはレース基準より遅め +'+p.closingDelta.toFixed(1)+'秒':'上がりはレース基準並み';
+ const shape=p.paceShape< -0.6?'レース前半が速め':p.paceShape>0.6?'レース後半が速め':'レース前後半は同水準';
+ return '過去展開傾向（同馬場・近距離 '+p.count+'走／参考）：'+position+'／'+closing+'／'+shape+'（採点未反映）';
+}
 function effectiveRunningStyle(h){
  const manual=h.runningStyle;
  return manual&&manual!=='unknown'?manual:inferredRunningStyle(h);
@@ -248,7 +284,7 @@ function render(){
   const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h),tAdj=trackFitAdjustment(h),gAdj=goingFitAdjustment(h),track=currentTrackData(),surface=$('raceSurface')?.value,going=track?(surface==='芝'?track.turf:surface==='ダート'?track.dirt:''):'',fitLabels={strong:'得意',slightGood:'やや得意',neutral:'普通',slightPoor:'やや苦手',poor:'苦手'},goingFitLabels={firm:'良馬場型',intermediate:'稍重型',wet:'重・不良型'};
   const ratingText=rp===null?'未確認':`${esc(h.rating)}（換算 ${rp.toFixed(1)}点/15）`;
   const totalText=rp===null?`${score(h).toFixed(1)}点（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${(()=>{const auto=jraHistoryScores(h);return auto?'<div class="muted">中央・地方共通分析：能力 '+auto.ability.toFixed(1)+'/15・近走 '+auto.form.toFixed(1)+'/10・'+auto.courseLabel+'適性 '+(auto.course===null?'未算出':auto.course.toFixed(1)+'/10')+'（近走'+auto.recentCount+'走・適性対象'+auto.courseCount+'走）</div>':''})()}${h.jraPastRuns&&h.jraPastRuns.length?'<div class="muted">JRA過去成績：'+h.jraPastRuns.length+'走取得（直近：'+esc(h.jraPastRuns[0].date||"")+' '+esc(h.jraPastRuns[0].venue||"")+' '+esc(h.jraPastRuns[0].distance||"")+'m・'+esc(h.jraPastRuns[0].finish||"")+'着）</div>'+(function(){const groups=jraGoingHistory(h);return groups.length?'<div class="muted">直近10走の馬場別傾向（平均指数・参考／採点未反映）：'+groups.map(g=>g.surface+' '+g.going+' '+g.count+'走 '+g.average.toFixed(2)+(g.delta===null?'（参考値）':'（同馬場平均差 '+(g.delta>=0?'+':'')+g.delta.toFixed(2)+'）')).join('／')+'</div>':''})() : ""}<div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（当日条件への総合評価／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点）・馬場タイプ：${esc(goingFitLabels[h.goingFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${gAdj>0?'+':''}${gAdj.toFixed(1)}点、合計は枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${(()=>{const auto=jraHistoryScores(h);return auto?'<div class="muted">中央・地方共通分析：能力 '+auto.ability.toFixed(1)+'/15・近走 '+auto.form.toFixed(1)+'/10・'+auto.courseLabel+'適性 '+(auto.course===null?'未算出':auto.course.toFixed(1)+'/10')+'（近走'+auto.recentCount+'走・適性対象'+auto.courseCount+'走）</div>':''})()}${h.jraPastRuns&&h.jraPastRuns.length?'<div class="muted">JRA過去成績：'+h.jraPastRuns.length+'走取得（直近：'+esc(h.jraPastRuns[0].date||"")+' '+esc(h.jraPastRuns[0].venue||"")+' '+esc(h.jraPastRuns[0].distance||"")+'m・'+esc(h.jraPastRuns[0].finish||"")+'着）</div>'+(function(){const groups=jraGoingHistory(h);return groups.length?'<div class="muted">直近10走の馬場別傾向（平均指数・参考／採点未反映）：'+groups.map(g=>g.surface+' '+g.going+' '+g.count+'走 '+g.average.toFixed(2)+(g.delta===null?'（参考値）':'（同馬場平均差 '+(g.delta>=0?'+':'')+g.delta.toFixed(2)+'）')).join('／')+'</div>':''})() : ""}<div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（当日条件への総合評価／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点）・馬場タイプ：${esc(goingFitLabels[h.goingFit]||'未確認')}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${gAdj>0?'+':''}${gAdj.toFixed(1)}点、合計は枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">${esc(paceHistoryText(h))}</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合表示：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
