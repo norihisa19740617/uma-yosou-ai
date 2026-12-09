@@ -513,7 +513,7 @@ if(heianProfiles.length!==16||heianPredictions.length<8||heianActualStyles.lengt
 // Independent full-field verification: 2026-07-12 Aso Stakes (Kokura, dirt 1700m).
 // The 11 starters' profile CNAMEs were individually resolved from official JRA horse pages.
 // Only starts before 2026-07-12 are used for predictions.
-const asoRaceCname = "pw01sde0110202602061120260712/C7";
+const asoRaceCname = "pw01sde1010202602061120260712/A6";
 const asoTargetDate = 20260712;
 const asoHorseNames = [
   "レイナデアルシーラ","スナークラファエロ","シュラザック","ジンセイ",
