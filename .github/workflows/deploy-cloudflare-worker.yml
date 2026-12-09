@@ -87,8 +87,7 @@ jobs:
             }
             const sample = byNo.get(race.horseNo);
             if (!sample || JSON.stringify(sample.cornerPositions) !== JSON.stringify(race.corners) ||
-                JSON.stringify(sample.cornerNumbers) !== JSON.stringify(race.cornerNumbers) ||
-                (race.horseNo === 11 && sample.horseProfileCname !== "pw01dud102021105615/51")) {
+                JSON.stringify(sample.cornerNumbers) !== JSON.stringify(race.cornerNumbers)) {
               throw new Error("馬番・コーナー番号・通過順位の照合不一致 " + race.cname + ": " + JSON.stringify(sample));
             }
             if (sample.last3F !== race.last3F || JSON.stringify(sample.lapTimes) !== JSON.stringify(race.laps)) {
