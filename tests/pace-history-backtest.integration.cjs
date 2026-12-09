@@ -68,15 +68,57 @@ if (successful.length < 10) {
     " " + JSON.stringify(failedProfiles));
 }
 
-const observations = [];
+const recentRunsByProfile = successful.map(profile => ({
+  ...profile,
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
+}));
+const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
+  profile.runs.map(run => run.raceCname).filter(Boolean)
+))];
+const resultByRace = new Map();
+const marginFailures = [];
+for (let index=0; index<allRaceCnames.length; index+=12) {
+  const batch = allRaceCnames.slice(index,index+12);
+  const marginQuery = new URLSearchParams({ cname: batch.join(",") });
+  const marginResponse = await fetch(worker + "/margins?" + marginQuery, {
+    signal: AbortSignal.timeout(120000)
+  });
+  if (!marginResponse.ok) throw new Error("Worker margins HTTP " + marginResponse.status);
+  const marginPayload = await marginResponse.json();
+  if (!marginPayload.ok) throw new Error("Worker margins failed: " + JSON.stringify(marginPayload));
+  for (const [raceCname, rows] of Object.entries(marginPayload.data?.results || {})) {
+    resultByRace.set(raceCname, rows);
+  }
+  marginFailures.push(...Object.entries(marginPayload.data?.failures || {}));
+  if (index + 12 < allRaceCnames.length) await new Promise(resolve => setTimeout(resolve, 300));
+}
+const normalizeName = value => String(value || "").normalize("NFKC")
+  .replace(/[（(【\[].*?[）)】\]]/g, "")
+  .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g, "")
+  .replace(/[\s　]+/g, "").replace(/[・･]/g, "").trim();
 let profileRunCount = 0;
 let paceRunCount = 0;
+let matchedPaceRuns = 0;
 let raceLinks = 0;
-for (const profile of successful) {
-  const runs = [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date));
-  profileRunCount += runs.length;
-  paceRunCount += runs.filter(validPositionRun).length;
-  raceLinks += runs.filter(run => Boolean(run.raceCname)).length;
+for (const profile of recentRunsByProfile) {
+  profileRunCount += profile.runs.length;
+  raceLinks += profile.runs.filter(run => Boolean(run.raceCname)).length;
+  for (const run of profile.runs) {
+    if (!run.raceCname) continue;
+    const rows = resultByRace.get(run.raceCname);
+    if (!rows) continue;
+    const match = Object.entries(rows).find(([name]) =>
+      normalizeName(name) === normalizeName(profile.name));
+    if (match) {
+      Object.assign(run, match[1]);
+      if (validPositionRun(run)) matchedPaceRuns++;
+    }
+  }
+  paceRunCount += profile.runs.filter(validPositionRun).length;
+}
+const observations = [];
+for (const profile of recentRunsByProfile) {
+  const runs = profile.runs;
   for (let index=0; index<runs.length; index++) {
     const target = runs[index];
     if (!validPositionRun(target) || !Number.isFinite(Number(target.finish)) || !target.raceCname) continue;
@@ -86,7 +128,6 @@ for (const profile of successful) {
       .filter(run => dateKey(run.date) > 0 && dateKey(run.date) < targetDate && validPositionRun(run))
       .slice(0,5);
     if (prior.length < 3) continue;
-
     const priorRates = prior.map(run => Number(run.cornerPositions[0]) / Number(run.fieldSize));
     const predicted = styleFromRate(median(priorRates));
     const persistence = styleFromRate(priorRates[0]);
@@ -127,7 +168,11 @@ console.log(JSON.stringify({
   requestedProfileCount: profileCnames.length,
   failedProfiles,
   profileRunCount,
+  uniqueRacePagesRequested: allRaceCnames.length,
+  racePagesFetched: resultByRace.size,
+  racePageFailures: marginFailures.length,
   paceHistoryRuns: paceRunCount,
+  matchedPaceHistoryRuns: matchedPaceRuns,
   raceLinks,
   backtestObservations: count,
   model: { correct: modelCorrect, accuracyPercent: Number(modelRate.toFixed(1)) },
