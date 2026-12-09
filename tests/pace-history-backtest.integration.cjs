@@ -117,9 +117,13 @@ for (const profile of fetchedProfiles) {
 }
 const successful = [...profilesByHorse.values()];
 
-const recentRunsByProfile = successful.map(profile => ({
+// Keep the original 16-horse cohort for comparable horse-level metrics.
+// The additional 16 Miyako Stakes profiles are used only for the separate full-field scenario test.
+const genericProfiles = successful.filter(profile=>profileCnames.includes(profile.profileCname));
+if(genericProfiles.length!==16)throw new Error("Original pace cohort incomplete: "+genericProfiles.length+"/16");
+const recentRunsByProfile = genericProfiles.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,5)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
@@ -551,7 +555,8 @@ const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
 console.log(JSON.stringify({
   profileCount: expandedProfiles.length,
   requestedProfileCount: allProfileCnames.length,
-  uniqueHorseProfileCount: expandedProfiles.length,
+  uniqueHorseProfileCount: successful.length,
+  paceBacktestProfileCount: expandedProfiles.length,
   failedProfiles,
   profileRunCount,
   uniqueRacePagesRequested: expandedRaceCnames.length,
@@ -592,7 +597,7 @@ console.log(JSON.stringify({
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
 
-assert.ok(count >= 15, "Insufficient historical out-of-sample observations: " + count);
+assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
 console.log("PASS: historical pace-style backtest completed without using target/future results.");
 
 })().catch(error => { console.error(error); process.exitCode = 1; });
