@@ -838,6 +838,7 @@ console.log(JSON.stringify({
   miyakoFullFieldBacktest,
   heianFullFieldBacktest,
   asoFullFieldBacktest,
+  kokura7FullFieldBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
