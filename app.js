@@ -1266,7 +1266,7 @@ function runGoingBacktest(){
    if(matching.length>=minConditionRuns){
     const conditionAverage=weightedRunAverage(matching,false);
     if(conditionAverage!==null){
-     const reliability=matching.length/(matching.length+2);
+     const reliability=matching.length/(matching.length+(matching.length===2?4:2)); // 2走だけの条件は過剰補正を避けて強めに縮小
      withGoing=without+(conditionAverage-without)*reliability;
      matchedEntries++;
      conditionRunsUsed+=matching.length;
