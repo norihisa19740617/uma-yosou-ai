@@ -21,6 +21,27 @@ const profileCnames = [
   "pw01dud002021103020/37"
 ];
 
+// Expand the independent cohort with the full active field from the 2026-04-26 Oasis Stakes.
+// These profile links were individually resolved from the official JRA result table.
+const additionalProfileCnames = [
+  "pw01dud102022106942/36",
+  "pw01dud102021102236/53",
+  "pw01dud102020103005/B1",
+  "pw01dud102020101874/58",
+  "pw01dud102019103879/F6",
+  "pw01dud102018105431/AC",
+  "pw01dud102020102843/A4",
+  "pw01dud102020105545/C4",
+  "pw01dud102020106873/90",
+  "pw01dud102018102040/B8",
+  "pw01dud102021106637/46",
+  "pw01dud102022102493/48",
+  "pw01dud102022104584/BA",
+  "pw01dud102019105512/BC",
+  "pw01dud102020103325/64"
+];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames])];
+
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
   return match ? Number(match[1]) * 10000 + Number(match[2]) * 100 + Number(match[3]) : 0;
@@ -57,12 +78,16 @@ const median = values => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle]) / 2;
 };
 
-const query = new URLSearchParams({ cname: profileCnames.join(",") });
-const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
-if (!response.ok) throw new Error("Worker profile request HTTP " + response.status);
-const payload = await response.json();
-if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
-const profileMap = new Map((payload.data?.profiles || []).map(profile => [profile.profileCname, profile]));
+const profileMap = new Map();
+for (let offset=0; offset<allProfileCnames.length; offset+=18) {
+  const batch = allProfileCnames.slice(offset, offset+18);
+  const query = new URLSearchParams({ cname: batch.join(",") });
+  const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
+  if (!response.ok) throw new Error("Worker profile request HTTP " + response.status);
+  const payload = await response.json();
+  if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
+  for (const profile of payload.data?.profiles || []) profileMap.set(profile.profileCname, profile);
+}
 for (let attempt=0; attempt<2; attempt++) {
   const failed = [...profileMap.values()].filter(profile => !profile.ok);
   if (!failed.length) break;
@@ -76,13 +101,20 @@ for (let attempt=0; attempt<2; attempt++) {
     if (retried) profileMap.set(profile.profileCname, retried);
   }
 }
-const profiles = [...profileMap.values()];
-const successful = profiles.filter(profile => profile.ok);
-const failedProfiles = profiles.filter(profile => !profile.ok);
-if (successful.length !== profileCnames.length) {
+const fetchedProfiles = [...profileMap.values()];
+const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
+if (fetchedProfiles.length !== allProfileCnames.length || failedProfiles.length) {
   throw new Error("Incomplete JRA profiles; refusing to report a complete backtest: " +
-    successful.length + "/" + profileCnames.length + " " + JSON.stringify(failedProfiles));
+    fetchedProfiles.length + "/" + allProfileCnames.length + " " + JSON.stringify(failedProfiles));
 }
+// Different JRA result/profile link variants can identify the same horse. Count each horse once.
+const profilesByHorse = new Map();
+for (const profile of fetchedProfiles) {
+  const horseKey = String(profile.name || "").normalize("NFKC").replace(/[\\s　]+/g, "").replace(/[・･]/g, "");
+  if (!horseKey) throw new Error("JRA profile name missing for " + profile.profileCname);
+  if (!profilesByHorse.has(horseKey)) profilesByHorse.set(horseKey, profile);
+}
+const successful = [...profilesByHorse.values()];
 
 const recentRunsByProfile = successful.map(profile => ({
   ...profile,
@@ -445,7 +477,8 @@ const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
 
 console.log(JSON.stringify({
   profileCount: expandedProfiles.length,
-  requestedProfileCount: profileCnames.length,
+  requestedProfileCount: allProfileCnames.length,
+  uniqueHorseProfileCount: expandedProfiles.length,
   failedProfiles,
   profileRunCount,
   uniqueRacePagesRequested: expandedRaceCnames.length,
