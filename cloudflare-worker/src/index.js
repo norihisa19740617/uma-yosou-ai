@@ -385,6 +385,10 @@ function parseJraRaceMargins(html) {
     .replace(/[－−―‐ー]/g,"-");
   const lapSection=pageText.match(/ハロンタイム\s*([\d. \t-]+?)(?=\s*上り|\s*コーナー通過順位|\s*払戻金)/);
   const lapTimes=lapSection?(lapSection[1].match(/\d+(?:\.\d+)?/g)||[]).map(Number):[];
+  const cornerSection=pageText.match(/コーナー通過順位([\s\S]*?)(?=払戻金|$)/);
+  const cornerNumbers=cornerSection
+    ?[...cornerSection[1].matchAll(/([1-4])コーナー/g)].map(match=>Number(match[1]))
+    :[];
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
   let cumulative=0;
@@ -412,12 +416,13 @@ function parseJraRaceMargins(html) {
     const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
     const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
     const cornerPositions=(cornerText.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
+    const alignedCornerNumbers=cornerNumbers.length===cornerPositions.length?cornerNumbers:[];
     const last3FMatch=String(cells[10]||"").replace(/．/g,".").match(/\d+(?:\.\d+)?/);
     const last3F=last3FMatch?Number(last3FMatch[0]):null;
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
     };
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
