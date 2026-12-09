@@ -204,7 +204,7 @@ for (const profile of expandedProfiles) {
   paceRunCount += profile.runs.filter(validPositionRun).length;
 }
 const observations = [];
-for (const profile of recentRunsByProfile) {
+for (const profile of expandedProfiles) {
   const runs = profile.runs;
   for (let index=0; index<runs.length; index++) {
     const target = runs[index];
