@@ -153,6 +153,11 @@ for (const profile of recentRunsByProfile) {
     }
     const first=signals.first;
     if(!first)continue;
+    const priorEscapeCount=priorRatesCount(prior);
+    const priorFirstCornerRates=prior.map(run=>Number(run.cornerPositions[0])/Number(run.fieldSize));
+    const priorMinRate=Math.min(...priorFirstCornerRates);
+    const potentialEscapeStyle=priorMinRate<=0.15?"escape":first.predicted;
+    const repeatEscapeStyle=priorEscapeCount>=2?"escape":first.predicted;
     observations.push({
       horse: profile.name,
       raceCname: target.raceCname,
@@ -164,6 +169,10 @@ for (const profile of recentRunsByProfile) {
       predictedRate:first.predictedRate,
       persistenceRate:first.persistenceRate,
       actualRate:first.actualRate,
+      priorMinRate,
+      priorEscapeCount,
+      potentialEscapeStyle,
+      repeatEscapeStyle,
       signals,
       priorCount: prior.length
     });
@@ -173,6 +182,8 @@ for (const profile of recentRunsByProfile) {
 const accuracy = key => observations.filter(row => row[key] === row.actual).length;
 const modelCorrect = accuracy("predicted");
 const persistenceCorrect = accuracy("persistence");
+const potentialEscapeCorrect=observations.filter(row=>row.potentialEscapeStyle===row.actual).length;
+const repeatEscapeCorrect=observations.filter(row=>row.repeatEscapeStyle===row.actual).length;
 const count = observations.length;
 const modelRate = count ? modelCorrect / count * 100 : 0;
 const persistenceAccuracyRate = count ? persistenceCorrect / count * 100 : 0;
@@ -198,10 +209,12 @@ for (const row of observations) raceCounts.set(row.raceCname, (raceCounts.get(ro
 const multiHorseRaces = [...raceCounts.values()].filter(value => value >= 3).length;
 const raceCoverageMap = new Map();
 for (const row of observations) {
-  if (!raceCoverageMap.has(row.raceCname)) raceCoverageMap.set(row.raceCname,{testedRunners:0,fieldSize:row.fieldSize,predictedStyles:[]});
+  if (!raceCoverageMap.has(row.raceCname)) raceCoverageMap.set(row.raceCname,{testedRunners:0,fieldSize:row.fieldSize,predictedStyles:[],potentialEscapeStyles:[],repeatEscapeStyles:[]});
   const item=raceCoverageMap.get(row.raceCname);
   item.testedRunners++;
   item.predictedStyles.push(row.predicted);
+  item.potentialEscapeStyles.push(row.potentialEscapeStyle);
+  item.repeatEscapeStyles.push(row.repeatEscapeStyle);
 }
 const scenarioFor = stylesInRace => {
   const escapes=stylesInRace.filter(style=>style==="escape").length;
@@ -232,7 +245,11 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     fieldSize:item.fieldSize,
     coverage:Number((item.testedRunners/item.fieldSize*100).toFixed(1)),
     predictedScenario:scenarioFor(item.predictedStyles),
+    potentialEscapeScenario:scenarioFor(item.potentialEscapeStyles),
+    repeatEscapeScenario:scenarioFor(item.repeatEscapeStyles),
     predictedStyleCounts:countStyles(item.predictedStyles),
+    potentialEscapeStyleCounts:countStyles(item.potentialEscapeStyles),
+    repeatEscapeStyleCounts:countStyles(item.repeatEscapeStyles),
     actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
     actualStyleCounts:countStyles(actualStyles),
     actualCornerDataCount:actualStyles.length,
@@ -244,6 +261,8 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     testedHorsePredictions:observations.filter(row=>row.raceCname===raceCname).map(row=>({
       horse:row.horse,
       predictedStyle:row.predicted,
+      potentialEscapeStyle:row.potentialEscapeStyle,
+      repeatEscapeStyle:row.repeatEscapeStyle,
       actualStyle:row.actual,
       predictedPositionRate:Number(row.predictedRate.toFixed(3)),
       actualPositionRate:Number(row.actualRate.toFixed(3))
@@ -343,6 +362,10 @@ console.log(JSON.stringify({
   raceLinks,
   backtestObservations: count,
   model: { correct: modelCorrect, accuracyPercent: Number(modelRate.toFixed(1)) },
+  escapePotentialExploration: {
+    anyPriorRunAtOrAheadOfTop15Percent: { correct: potentialEscapeCorrect, accuracyPercent: Number((potentialEscapeCorrect/count*100).toFixed(1)) },
+    atLeastTwoPriorRunsAtOrAheadOfTop15Percent: { correct: repeatEscapeCorrect, accuracyPercent: Number((repeatEscapeCorrect/count*100).toFixed(1)) }
+  },
   latestRunBaseline: { correct: persistenceCorrect, accuracyPercent: Number(persistenceAccuracyRate.toFixed(1)) },
   differencePercentagePoints: Number((modelRate-persistenceAccuracyRate).toFixed(1)),
   normalizedFirstCornerPositionMae: {
