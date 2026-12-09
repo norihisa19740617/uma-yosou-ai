@@ -82,7 +82,7 @@ jobs:
               throw new Error("コーナー通過順位の取得漏れ " + race.cname + ": " + cornerRows.length + "/" + race.expectedCount +
                 " sample=" + JSON.stringify(byNo.get(race.horseNo)) +
                 " counts=" + JSON.stringify([...byNo.values()].slice(0,3).map(value=>({
-                  horseNo:value.horseNo,positions:value.cornerPositions,numbers:value.cornerNumbers,found:value.cornerNumbersFound,context:value.cornerLabelContext
+                  horseNo:value.horseNo,positions:value.cornerPositions,numbers:value.cornerNumbers
                 }))));
             }
             const sample = byNo.get(race.horseNo);
