@@ -155,11 +155,20 @@ function effectiveHistoryField(h,key){
 }
 function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
 function inferredRunningStyle(h){
+ const firstCornerPosition=run=>{
+  const cornerNumbers=Array.isArray(run.cornerNumbers)?run.cornerNumbers:[];
+  const positions=Array.isArray(run.cornerPositions)?run.cornerPositions:[];
+  const index=cornerNumbers.indexOf(1);
+  if(index<0||index>=positions.length)return null;
+  const position=Number(positions[index]),field=Number(run.fieldSize);
+  return Number.isFinite(position)&&Number.isFinite(field)&&field>1&&position>0&&position<=field?position:null;
+ };
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
-  .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0&&Number(run.cornerPositions[0])<=Number(run.fieldSize))
+  .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
+   Array.isArray(run.cornerNumbers)&&run.cornerNumbers.length===run.cornerPositions.length&&firstCornerPosition(run)!==null)
   .slice(0,5);
  if(runs.length<3)return null;
- const rates=runs.map(run=>Math.min(1,Number(run.cornerPositions[0])/Number(run.fieldSize))).sort((a,b)=>a-b);
+ const rates=runs.map(run=>Math.min(1,firstCornerPosition(run)/Number(run.fieldSize))).sort((a,b)=>a-b);
  const middle=Math.floor(rates.length/2);
  const median=rates.length%2?rates[middle]:(rates[middle-1]+rates[middle])/2;
  if(median<=0.15)return 'escape';
