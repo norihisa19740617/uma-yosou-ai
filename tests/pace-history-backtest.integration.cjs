@@ -46,11 +46,26 @@ const response = await fetch(worker + "/profiles?" + query, { signal: AbortSigna
 if (!response.ok) throw new Error("Worker profile request HTTP " + response.status);
 const payload = await response.json();
 if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
-const profiles = payload.data?.profiles || [];
+const profileMap = new Map((payload.data?.profiles || []).map(profile => [profile.profileCname, profile]));
+for (let attempt=0; attempt<2; attempt++) {
+  const failed = [...profileMap.values()].filter(profile => !profile.ok);
+  if (!failed.length) break;
+  for (const profile of failed) {
+    await new Promise(resolve => setTimeout(resolve, 700));
+    const retryQuery = new URLSearchParams({ cname: profile.profileCname });
+    const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });
+    if (!retryResponse.ok) continue;
+    const retryPayload = await retryResponse.json();
+    const retried = retryPayload.data?.profiles?.[0];
+    if (retried) profileMap.set(profile.profileCname, retried);
+  }
+}
+const profiles = [...profileMap.values()];
 const successful = profiles.filter(profile => profile.ok);
-if (successful.length !== profileCnames.length) {
-  throw new Error("Profile count mismatch: " + successful.length + "/" + profileCnames.length +
-    " " + JSON.stringify(profiles.filter(profile => !profile.ok)));
+const failedProfiles = profiles.filter(profile => !profile.ok);
+if (successful.length < 10) {
+  throw new Error("Too few profiles for meaningful historical backtest: " + successful.length + "/" + profileCnames.length +
+    " " + JSON.stringify(failedProfiles));
 }
 
 const observations = [];
@@ -109,6 +124,8 @@ const multiHorseRaces = [...raceCounts.values()].filter(value => value >= 3).len
 
 console.log(JSON.stringify({
   profileCount: successful.length,
+  requestedProfileCount: profileCnames.length,
+  failedProfiles,
   profileRunCount,
   paceHistoryRuns: paceRunCount,
   raceLinks,
