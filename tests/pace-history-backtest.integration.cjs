@@ -128,14 +128,28 @@ const median = values => {
 };
 
 const profileMap = new Map();
-for (let offset=0; offset<allProfileCnames.length; offset+=18) {
-  const batch = allProfileCnames.slice(offset, offset+18);
+// Small batches reduce upstream JRA/Worker 502s; retry transient HTTP and payload failures.
+for (let offset=0; offset<allProfileCnames.length; offset+=5) {
+  const batch = allProfileCnames.slice(offset, offset+5);
   const query = new URLSearchParams({ cname: batch.join(",") });
-  const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
-  if (!response.ok) throw new Error("Worker profile request HTTP " + response.status);
-  const payload = await response.json();
-  if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
+  let payload = null;
+  let lastError = null;
+  for (let attempt=0; attempt<4; attempt++) {
+    try {
+      const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      payload = await response.json();
+      if (!payload.ok) throw new Error(JSON.stringify(payload));
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt<3) await new Promise(resolve => setTimeout(resolve, 1500*(attempt+1)));
+    }
+  }
+  if (lastError) throw new Error("Worker profile batch failed after retries ("+batch.length+" profiles): "+lastError.message);
   for (const profile of payload.data?.profiles || []) profileMap.set(profile.profileCname, profile);
+  if (offset+5<allProfileCnames.length) await new Promise(resolve=>setTimeout(resolve,500));
 }
 for (let attempt=0; attempt<2; attempt++) {
   const failed = [...profileMap.values()].filter(profile => !profile.ok);
