@@ -33,6 +33,7 @@ jobs:
               expectedCount: 16,
               horseNo: 11,
               corners: [5, 3, 3, 6],
+              cornerNumbers: [1, 2, 3, 4],
               last3F: 35.8,
               laps: [12.6, 10.7, 12.4, 12.6, 12.7, 12.9, 12.3, 11.4, 12.4]
             },
@@ -41,6 +42,7 @@ jobs:
               expectedCount: 12,
               horseNo: 7,
               corners: [3, 2],
+              cornerNumbers: [3, 4],
               last3F: 34.2,
               laps: [12.3, 11.4, 12.1, 11.9, 11.2, 11.3]
             },
@@ -49,6 +51,7 @@ jobs:
               expectedCount: 9,
               horseNo: 3,
               corners: [1, 1, 1, 1],
+              cornerNumbers: [1, 2, 3, 4],
               last3F: 36.7,
               laps: [12.9, 11.5, 12.9, 12.9, 13.3, 13.4, 13.1, 11.8, 11.8]
             }
@@ -72,13 +75,16 @@ jobs:
             if (byNo.size !== race.expectedCount) {
               throw new Error("馬番照合数不一致 " + race.cname + ": " + byNo.size + "/" + race.expectedCount);
             }
-            const cornerRows = [...byNo.values()].filter(value => Array.isArray(value.cornerPositions) && value.cornerPositions.length >= 2);
+            const cornerRows = [...byNo.values()].filter(value =>
+              Array.isArray(value.cornerPositions) && value.cornerPositions.length >= 2 &&
+              Array.isArray(value.cornerNumbers) && value.cornerNumbers.length === value.cornerPositions.length);
             if (cornerRows.length !== race.expectedCount) {
               throw new Error("コーナー通過順位の取得漏れ " + race.cname + ": " + cornerRows.length + "/" + race.expectedCount);
             }
             const sample = byNo.get(race.horseNo);
-            if (!sample || JSON.stringify(sample.cornerPositions) !== JSON.stringify(race.corners)) {
-              throw new Error("馬番と通過順位の照合不一致 " + race.cname + ": " + JSON.stringify(sample));
+            if (!sample || JSON.stringify(sample.cornerPositions) !== JSON.stringify(race.corners) ||
+                JSON.stringify(sample.cornerNumbers) !== JSON.stringify(race.cornerNumbers)) {
+              throw new Error("馬番・コーナー番号・通過順位の照合不一致 " + race.cname + ": " + JSON.stringify(sample));
             }
             if (sample.last3F !== race.last3F || JSON.stringify(sample.lapTimes) !== JSON.stringify(race.laps)) {
               throw new Error("上がり・ハロンタイムの照合不一致 " + race.cname + ": " + JSON.stringify(sample));
@@ -116,7 +122,8 @@ jobs:
             if (!resultRows) continue;
             const match = Object.entries(resultRows).find(([name]) => normalize(name) === normalize(profile.name));
             if (match?.[1]?.paceFetched === true &&
-                Array.isArray(match[1].cornerPositions) && match[1].cornerPositions.length >= 2) {
+                Array.isArray(match[1].cornerPositions) && match[1].cornerPositions.length >= 2 &&
+                Array.isArray(match[1].cornerNumbers) && match[1].cornerNumbers.length === match[1].cornerPositions.length) {
               profilePaceMatches++;
             }
           }
