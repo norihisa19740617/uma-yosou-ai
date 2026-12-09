@@ -192,6 +192,8 @@ const fetchRacePages=async cnames=>{
     if(index+6<unique.length)await new Promise(resolve=>setTimeout(resolve,500));
   }
 };
+// Fetch the independent Kokura target result before the larger history batch to avoid JRA throttling.
+await fetchRacePages(["pw01sde0110202602060720260712/B3"]);
 await fetchRacePages(allRaceCnames);
 const retryMissingRacePages=async cnames=>{
   for(let attempt=0;attempt<3;attempt++){
