@@ -172,14 +172,17 @@ function jraPaceHistory(h){
  const distance=Number(String($('raceDistance')?.value||'').replace(/[^0-9]/g,''))||0;
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).filter(run=>
   run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
-  Array.isArray(run.lapTimes)&&run.lapTimes.length>=6&&Number.isFinite(Number(run.last3F))&&
+  Array.isArray(run.lapTimes)&&run.lapTimes.length>=6&&run.lapTimes.every(value=>Number.isFinite(Number(value)))&&
+  run.last3F!==null&&run.last3F!==undefined&&Number.isFinite(Number(run.last3F))&&
   Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0&&Number(run.cornerPositions.at(-1))>0
  );
  const sameSurface=surface?runs.filter(run=>run.surface===surface):runs;
  const tolerance=Math.max(200,distance*0.15);
  const closeDistance=distance?sameSurface.filter(run=>Number(run.distance)>0&&Math.abs(Number(run.distance)-distance)<=tolerance):sameSurface;
- const selected=(closeDistance.length>=2?closeDistance:sameSurface).slice(0,5);
+ const useCloseDistance=distance&&closeDistance.length>=2;
+ const selected=(useCloseDistance?closeDistance:sameSurface).slice(0,5);
  if(selected.length<2)return null;
+ const comparisonLabel=useCloseDistance?(surface?'同馬場・近距離':'近距離'):(surface?'同馬場':'直近JRA過去走');
  const values=selected.map(run=>{
   const laps=run.lapTimes.map(Number);
   const early3F=laps.slice(0,3).reduce((sum,value)=>sum+value,0);
@@ -192,16 +195,16 @@ function jraPaceHistory(h){
   };
  });
  const average=key=>values.reduce((sum,item)=>sum+item[key],0)/values.length;
- return {count:selected.length,positionShift:average('positionShift'),closingDelta:average('closingDelta'),paceShape:average('paceShape')};
+ return {count:selected.length,comparisonLabel,positionShift:average('positionShift'),closingDelta:average('closingDelta'),paceShape:average('paceShape')};
 }
 function paceHistoryText(h){
  const p=jraPaceHistory(h);
  if(!p)return '過去の展開傾向：比較可能なJRAデータ不足（採点未反映）';
  const shift=Math.abs(p.positionShift)*100;
  const position=p.positionShift>0.05?'前半位置から後退傾向 '+shift.toFixed(0)+'%':p.positionShift< -0.05?'後半に位置を上げる傾向 '+shift.toFixed(0)+'%':'位置維持傾向';
- const closing=p.closingDelta< -0.3?'上がりはレース基準より速め '+p.closingDelta.toFixed(1)+'秒':p.closingDelta>0.3?'上がりはレース基準より遅め +'+p.closingDelta.toFixed(1)+'秒':'上がりはレース基準並み';
- const shape=p.paceShape< -0.6?'レース前半が速め':p.paceShape>0.6?'レース後半が速め':'レース前後半は同水準';
- return '過去展開傾向（同馬場・近距離 '+p.count+'走／参考）：'+position+'／'+closing+'／'+shape+'（採点未反映）';
+ const closing=p.closingDelta< -0.3?'上がり差 '+p.closingDelta.toFixed(1)+'秒（レース末尾3F比）':p.closingDelta>0.3?'上がり差 +'+p.closingDelta.toFixed(1)+'秒（レース末尾3F比）':'上がり差はレース末尾3Fと同水準';
+ const shape=p.paceShape< -0.6?'レース前半3Fが速め':p.paceShape>0.6?'レース後半3Fが速め':'レース前後半3Fは同水準';
+ return '過去展開傾向（'+p.comparisonLabel+' '+p.count+'走／参考）：'+position+'／'+closing+'／'+shape+'（採点未反映）';
 }
 function effectiveRunningStyle(h){
  const manual=h.runningStyle;
