@@ -355,7 +355,7 @@ const scenarioBacktest={
     const correct= scenarioEligible.filter(item=>item[key]===item.actualFullFieldScenario).length;
     return [scope,{correct,accuracyPercent:scenarioEligible.length?Number((correct/scenarioEligible.length*100).toFixed(1)):null}];
   })),
-  coverageSamples:scenarioCoverage.sort((a,b)=>b.coverage-a.coverage).slice(0,8)
+  coverageSamples:scenarioCoverage.sort((a,b)=>b.coverage-a.coverage).slice(0,20)
 };
 
 const classifyWith = (rate, thresholds) => rate <= thresholds.escape ? "escape" :
