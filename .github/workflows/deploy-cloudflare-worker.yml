@@ -86,6 +86,46 @@ jobs:
             totalHorses += byNo.size;
             totalCornerRows += cornerRows.length;
           }
+          const profileQuery = new URLSearchParams({ cname: "pw01dud102021105615/51" });
+          const profileResponse = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/profiles?" + profileQuery);
+          if (!profileResponse.ok) throw new Error("JRA profile HTTP " + profileResponse.status);
+          const profilePayload = await profileResponse.json();
+          const profile = profilePayload.data?.profiles?.find(item => item.ok);
+          if (!profilePayload.ok || !profile || profile.name !== "ミッキーファイト") {
+            throw new Error("JRA horse profile check failed: " + JSON.stringify(profilePayload));
+          }
+          const recentRuns = (profile.runs || []).slice(0, 10);
+          const latestChampionsRun = recentRuns.find(run => run.date === "2026年12月6日");
+          if (!latestChampionsRun || latestChampionsRun.raceCname !== races[0].cname) {
+            throw new Error("Horse profile to Champions Cup race-link mismatch: " + JSON.stringify(latestChampionsRun));
+          }
+          const profileCnames = [...new Set(recentRuns.map(run => run.raceCname).filter(Boolean))];
+          const profileMarginQuery = new URLSearchParams({ cname: profileCnames.join(",") });
+          const profileMarginResponse = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/margins?" + profileMarginQuery);
+          if (!profileMarginResponse.ok) throw new Error("Profile race results HTTP " + profileMarginResponse.status);
+          const profileMarginPayload = await profileMarginResponse.json();
+          if (!profileMarginPayload.ok) throw new Error("Profile race results failed: " + JSON.stringify(profileMarginPayload));
+          const normalize = value => String(value || "").normalize("NFKC")
+            .replace(/[（(【\[].*?[）)】\]]/g, "")
+            .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g, "")
+            .replace(/[\s　]+/g, "").replace(/[・･]/g, "").trim();
+          let profilePaceMatches = 0;
+          for (const run of recentRuns) {
+            if (!run.raceCname) continue;
+            const resultRows = profileMarginPayload.data?.results?.[run.raceCname];
+            if (!resultRows) continue;
+            const match = Object.entries(resultRows).find(([name]) => normalize(name) === normalize(profile.name));
+            if (match?.[1]?.paceFetched === true &&
+                Array.isArray(match[1].cornerPositions) && match[1].cornerPositions.length >= 2) {
+              profilePaceMatches++;
+            }
+          }
+          if (profileCnames.length < 3 || profilePaceMatches < 3) {
+            throw new Error("Horse profile history did not provide enough matched corner data: " +
+              profilePaceMatches + "/" + profileCnames.length);
+          }
+          console.log("PASS: profile " + profile.name + ", recent result links " +
+            profileCnames.length + ", matched corner-history runs " + profilePaceMatches + ".");
           console.log("PASS: 3 races, " + totalHorses + "/" + totalHorses +
             " horses, corner positions " + totalCornerRows + "/" + totalHorses +
             ", exact horse-number and lap checks passed.");
