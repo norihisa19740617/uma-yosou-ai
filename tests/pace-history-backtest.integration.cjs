@@ -41,7 +41,25 @@ const additionalProfileCnames = [
   "pw01dud102021104094/49",
   "pw01dud102021106610/01"
 ];
-const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames])];
+const heianProfileCnames = [
+  "pw01dud102021100169/CD", // ロードクロンヌ
+  "pw01dud102019102437/1D", // ヴァルツァーシャル
+  "pw01dud102020102750/2A", // タイトニット
+  "pw01dud102022100394/AC", // メリークリスマス
+  "pw01dud102018101087/2E", // ヴァンヤール
+  "pw01dud102020104497/DA", // サイモンザナドゥ
+  "pw01dud002021104873/57", // ポッドロゴ
+  "pw01dud102022101638/9A", // ナルカミ
+  "pw01dud002020104760/31", // ゼットリアン
+  "pw01dud102022102117/01", // シュラザック
+  "pw01dud102020100912/54", // ジューンアヲニヨシ
+  "pw01dud102022105702/A5", // リアライズカミオン
+  "pw01dud102022102280/7D", // チュウワクリスエス
+  "pw01dud002020100116/B1", // アクションプラン
+  "pw01dud102022103115/0A", // キョウキランブ
+  "pw01dud102022106925/6F"  // ハグ
+];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames])];
 
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
@@ -396,6 +414,78 @@ const miyakoFullFieldBacktest={
 if(miyakoProfiles.length!==16||miyakoPredictions.length<8||miyakoActualStyles.length<12){
   throw new Error("Miyako full-field backtest has insufficient verified coverage: "+JSON.stringify(miyakoFullFieldBacktest));
 }
+// Independent full-field verification: 2026-05-23 Heian Stakes (Kyoto, dirt 1900m).
+// All 16 JRA profile CNAMEs were individually resolved from official JRA horse pages.
+// Only starts before 2026-05-23 are eligible prediction inputs.
+const heianRaceCname = "pw01sde1008202603091120260523/05";
+const heianTargetDate = 20260523;
+const heianHorseNames = [
+  "ロードクロンヌ","ヴァルツァーシャル","タイトニット","メリークリスマス",
+  "ヴァンヤール","サイモンザナドゥ","ポッドロゴ","ナルカミ",
+  "ゼットリアン","シュラザック","ジューンアヲニヨシ","リアライズカミオン",
+  "チュウワクリスエス","アクションプラン","キョウキランブ","ハグ"
+];
+const heianNameSet=new Set(heianHorseNames.map(normalizeName));
+const heianProfiles=fetchedProfiles.filter(profile=>heianProfileCnames.includes(profile.profileCname)&&heianNameSet.has(normalizeName(profile.name)));
+const heianPriorRuns=heianProfiles.flatMap(profile=>
+  (profile.runs||[])
+    .filter(run=>dateKey(run.date)<heianTargetDate&&run.raceCname)
+    .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
+    .slice(0,5)
+    .map(run=>({...run,profileName:profile.name}))
+);
+const heianNeededRaceCnames=[...new Set([heianRaceCname,...heianPriorRuns.map(run=>run.raceCname)])];
+await fetchRacePages(heianNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
+await retryMissingRacePages(heianNeededRaceCnames);
+const heianPredictions=[];
+const heianHistoryDiagnostics=[];
+for(const profile of heianProfiles){
+  const priorRuns=heianPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
+  const validPrior=priorRuns.map(run=>{
+    const rows=resultByRace.get(run.raceCname)||{};
+    const match=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
+    return match?{...run,...match[1]}:run;
+  }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
+  heianHistoryDiagnostics.push({horse:profile.name,priorStarts:priorRuns.length,validFirstCornerRuns:validPrior.length});
+  if(validPrior.length>=3){
+    const predictedRate=median(validPrior.map(run=>positionRate(run,"first")));
+    heianPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+  }
+}
+const heianActualRows=resultByRace.get(heianRaceCname)||{};
+const heianActualByHorseNo=new Map();
+for(const [horseName,value] of Object.entries(heianActualRows)){
+  const horseNo=Number(value.horseNo);
+  const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
+  const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
+  if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16){
+    heianActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
+  }
+}
+const heianActualStyles=[...heianActualByHorseNo.values()];
+const heianFullFieldBacktest={
+  raceCname:heianRaceCname,
+  expectedRunners:16,
+  profilesFound:heianProfiles.length,
+  predictedRunners:heianPredictions.length,
+  actualFirstCornerRunners:heianActualStyles.length,
+  predictedScenario:scenarioFor(heianPredictions.map(row=>row.predictedStyle)),
+  actualScenario:scenarioFor(heianActualStyles.map(row=>row.actualStyle)),
+  scenarioCorrect:heianPredictions.length>=8&&heianActualStyles.length>=12
+    ?scenarioFor(heianPredictions.map(row=>row.predictedStyle))===scenarioFor(heianActualStyles.map(row=>row.actualStyle))
+    :null,
+  predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,heianPredictions.filter(row=>row.predictedStyle===style).length
+  ])),
+  actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,heianActualStyles.filter(row=>row.actualStyle===style).length
+  ])),
+  predictionDetails:heianPredictions,
+  historyDiagnostics:heianHistoryDiagnostics
+};
+if(heianProfiles.length!==16||heianPredictions.length<8||heianActualStyles.length<12){
+  throw new Error("Heian Stakes full-field backtest has insufficient verified coverage: "+JSON.stringify(heianFullFieldBacktest));
+}
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
   const actualRowsByHorseNo=new Map();
@@ -593,6 +683,7 @@ console.log(JSON.stringify({
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
   miyakoFullFieldBacktest,
+  heianFullFieldBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
