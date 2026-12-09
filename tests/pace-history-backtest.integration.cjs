@@ -119,7 +119,7 @@ const successful = [...profilesByHorse.values()];
 
 const recentRunsByProfile = successful.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,8)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,5)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
@@ -337,7 +337,7 @@ const miyakoPriorRuns = miyakoProfiles.flatMap(profile=>
   (profile.runs||[])
     .filter(run=>dateKey(run.date)<miyakoTargetDate&&run.raceCname)
     .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
-    .slice(0,8)
+    .slice(0,5)
     .map(run=>({...run,profileName:profile.name}))
 );
 const miyakoNeededRaceCnames = [...new Set([
