@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "cloudflare-worker/**"
+      - "tests/**"
       - ".github/workflows/deploy-cloudflare-worker.yml"
   workflow_dispatch:
 
