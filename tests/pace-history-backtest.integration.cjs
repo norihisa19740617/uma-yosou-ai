@@ -24,21 +24,22 @@ const profileCnames = [
 // Expand the independent cohort with the full active field from the 2026-04-26 Oasis Stakes.
 // These profile links were individually resolved from the official JRA result table.
 const additionalProfileCnames = [
-  "pw01dud102022106942/36",
-  "pw01dud102021102236/53",
-  "pw01dud102020103005/B1",
-  "pw01dud102020101874/58",
-  "pw01dud102019103879/F6",
-  "pw01dud102018105431/AC",
-  "pw01dud102020102843/A4",
-  "pw01dud102020105545/C4",
-  "pw01dud102020106873/90",
-  "pw01dud102018102040/B8",
-  "pw01dud102021106637/46",
-  "pw01dud102022102493/48",
-  "pw01dud102022104584/BA",
-  "pw01dud102019105512/BC",
-  "pw01dud102020103325/64"
+  "pw01dud102021100169/CD",
+  "pw01dud102022103686/E2",
+  "pw01dud102021104503/3B",
+  "pw01dud102019102437/1D",
+  "pw01dud102021103020/1E",
+  "pw01dud102023100547/A3",
+  "pw01dud102022104928/EA",
+  "pw01dud102023107036/B4",
+  "pw01dud102020104497/DA",
+  "pw01dud102021104411/34",
+  "pw01dud102021105630/32",
+  "pw01dud102021106640/31",
+  "pw01dud102020101694/16",
+  "pw01dud102021103717/8A",
+  "pw01dud102021104094/49",
+  "pw01dud102021106610/01"
 ];
 const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames])];
 
@@ -322,31 +323,32 @@ const scenarioFor = stylesInRace => {
 
 // Independently validate a complete historical field. Use only each runner's starts before
 // the target date; the target race itself is used solely for the actual first-corner outcome.
-const oasisRaceCname = "pw01sde1005202602021020260426/4B";
-const oasisTargetDate = 20260426;
-const oasisHorseNames = [
-  "ドンインザムード","テーオーパスワード","ナイトアクアリウム","ペリエール","バトルクライ",
-  "ミッキーヌチバナ","アッチャゴーラ","アルムラトゥール","オウギノカナメ","ヴィヴァン",
-  "アンシール","トリリオンボーイ","アドマイヤデイトナ","ジャスティンスカイ","プロトポロス"
+const miyakoRaceCname = "pw01sde1008202605021120261108/DE";
+const miyakoTargetDate = 20261108;
+const miyakoHorseNames = [
+  "ロードクロンヌ","テスティモーネ","パシアンジャン","ヴァルツァーシャル",
+  "ムルソー","ビービークローサー","トリポリタニア","ショウナンバンライ",
+  "サイモンザナドゥ","マイノワール","ルシュヴァルドール","ラムジェット",
+  "シゲルショウグン","レヴォントゥレット","シリウスコルト","バスタードサフラン"
 ];
-const oasisNameSet = new Set(oasisHorseNames.map(normalizeName));
-const oasisProfiles = successful.filter(profile=>oasisNameSet.has(normalizeName(profile.name)));
-const oasisPriorRuns = oasisProfiles.flatMap(profile=>
+const miyakoNameSet = new Set(miyakoHorseNames.map(normalizeName));
+const miyakoProfiles = successful.filter(profile=>miyakoNameSet.has(normalizeName(profile.name)));
+const miyakoPriorRuns = miyakoProfiles.flatMap(profile=>
   (profile.runs||[])
-    .filter(run=>dateKey(run.date)<oasisTargetDate&&run.raceCname)
+    .filter(run=>dateKey(run.date)<miyakoTargetDate&&run.raceCname)
     .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
     .slice(0,8)
     .map(run=>({...run,profileName:profile.name}))
 );
-const oasisNeededRaceCnames = [...new Set([
-  oasisRaceCname,
-  ...oasisPriorRuns.map(run=>run.raceCname)
+const miyakoNeededRaceCnames = [...new Set([
+  miyakoRaceCname,
+  ...miyakoPriorRuns.map(run=>run.raceCname)
 ])];
-await fetchRacePages(oasisNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
-await retryMissingRacePages(oasisNeededRaceCnames);
-const oasisPredictions = [];
-for(const profile of oasisProfiles){
-  const priorRuns = oasisPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
+await fetchRacePages(miyakoNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
+await retryMissingRacePages(miyakoNeededRaceCnames);
+const miyakoPredictions = [];
+for(const profile of miyakoProfiles){
+  const priorRuns = miyakoPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
   const validPrior = priorRuns.map(run=>{
     const rows=resultByRace.get(run.raceCname)||{};
     const match=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
@@ -354,39 +356,39 @@ for(const profile of oasisProfiles){
   }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
   if(validPrior.length>=3){
     const predictedRate=median(validPrior.map(run=>positionRate(run,"first")));
-    oasisPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+    miyakoPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
   }
 }
-const oasisActualRows=resultByRace.get(oasisRaceCname)||{};
-const oasisActualStyles=[];
-for(const [horseName,value] of Object.entries(oasisActualRows)){
+const miyakoActualRows=resultByRace.get(miyakoRaceCname)||{};
+const miyakoActualStyles=[];
+for(const [horseName,value] of Object.entries(miyakoActualRows)){
   const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
   const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
-  if(firstCornerPosition>0&&firstCornerPosition<=15){
-    oasisActualStyles.push({horse:horseName,actualStyle:styleFromRate(firstCornerPosition/15)});
+  if(firstCornerPosition>0&&firstCornerPosition<=16){
+    miyakoActualStyles.push({horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
   }
 }
-const oasisFullFieldBacktest={
-  raceCname:oasisRaceCname,
-  expectedRunners:15,
-  profilesFound:oasisProfiles.length,
-  predictedRunners:oasisPredictions.length,
-  actualFirstCornerRunners:oasisActualStyles.length,
-  predictedScenario:scenarioFor(oasisPredictions.map(row=>row.predictedStyle)),
-  actualScenario:scenarioFor(oasisActualStyles.map(row=>row.actualStyle)),
-  scenarioCorrect:oasisPredictions.length>=8&&oasisActualStyles.length>=12
-    ?scenarioFor(oasisPredictions.map(row=>row.predictedStyle))===scenarioFor(oasisActualStyles.map(row=>row.actualStyle))
+const miyakoFullFieldBacktest={
+  raceCname:miyakoRaceCname,
+  expectedRunners:16,
+  profilesFound:miyakoProfiles.length,
+  predictedRunners:miyakoPredictions.length,
+  actualFirstCornerRunners:miyakoActualStyles.length,
+  predictedScenario:scenarioFor(miyakoPredictions.map(row=>row.predictedStyle)),
+  actualScenario:scenarioFor(miyakoActualStyles.map(row=>row.actualStyle)),
+  scenarioCorrect:miyakoPredictions.length>=8&&miyakoActualStyles.length>=12
+    ?scenarioFor(miyakoPredictions.map(row=>row.predictedStyle))===scenarioFor(miyakoActualStyles.map(row=>row.actualStyle))
     :null,
   predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
-    style,oasisPredictions.filter(row=>row.predictedStyle===style).length
+    style,miyakoPredictions.filter(row=>row.predictedStyle===style).length
   ])),
   actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
-    style,oasisActualStyles.filter(row=>row.actualStyle===style).length
+    style,miyakoActualStyles.filter(row=>row.actualStyle===style).length
   ])),
-  predictionDetails:oasisPredictions
+  predictionDetails:miyakoPredictions
 };
-if(oasisProfiles.length!==15||oasisPredictions.length<8||oasisActualStyles.length<12){
-  throw new Error("Oasis full-field backtest has insufficient verified coverage: "+JSON.stringify(oasisFullFieldBacktest));
+if(miyakoProfiles.length!==16||miyakoPredictions.length<8||miyakoActualStyles.length<12){
+  throw new Error("Miyako full-field backtest has insufficient verified coverage: "+JSON.stringify(miyakoFullFieldBacktest));
 }
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
@@ -583,7 +585,7 @@ console.log(JSON.stringify({
   },
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
-  oasisFullFieldBacktest,
+  miyakoFullFieldBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
