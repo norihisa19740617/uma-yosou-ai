@@ -194,7 +194,7 @@ if(genericProfiles.length < 60) {
 }
 const recentRunsByProfile = genericProfiles.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,6)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,8)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
@@ -203,8 +203,8 @@ const resultByRace = new Map();
 const marginFailures = [];
 const fetchRacePages=async cnames=>{
   const unique=[...new Set(cnames)];
-  for(let index=0;index<unique.length;index+=6){
-    const batch=unique.slice(index,index+6);
+  for(let index=0;index<unique.length;index+=4){
+    const batch=unique.slice(index,index+4);
     const query=new URLSearchParams({cname:batch.join(",")});
     const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(120000)});
     if(!response.ok)throw new Error("Worker margins HTTP "+response.status);
@@ -212,24 +212,24 @@ const fetchRacePages=async cnames=>{
     if(!payload.ok)throw new Error("Worker margins failed: "+JSON.stringify(payload));
     for(const [raceCname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(raceCname,rows);
     marginFailures.push(...Object.entries(payload.data?.failures||{}));
-    if(index+6<unique.length)await new Promise(resolve=>setTimeout(resolve,500));
+    if(index+4<unique.length)await new Promise(resolve=>setTimeout(resolve,1000));
   }
 };
 // Fetch the independent Kokura target result before the larger history batch to avoid JRA throttling.
 await fetchRacePages(["pw01sde0110202602060720260712/B3"]);
 await fetchRacePages(allRaceCnames);
 const retryMissingRacePages=async cnames=>{
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<4;attempt++){
     const missing=cnames.filter(cname=>!resultByRace.has(cname));
     if(!missing.length)break;
-    await new Promise(resolve=>setTimeout(resolve,2000*(attempt+1)));
+    await new Promise(resolve=>setTimeout(resolve,3000*(attempt+1)));
     await fetchRacePages(missing);
   }
 };
 await retryMissingRacePages(allRaceCnames);
 let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
 if(unresolvedRacePages.length){
-  console.warn("WARN: Some JRA result pages remained unavailable after three delayed retries; missing runs are excluded, not inferred: "+
+  console.warn("WARN: Some JRA result pages remained unavailable after four delayed retries; missing runs are excluded, not inferred: "+
     resultByRace.size+"/"+allRaceCnames.length+" unresolved="+JSON.stringify(unresolvedRacePages)+
     " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
 }
