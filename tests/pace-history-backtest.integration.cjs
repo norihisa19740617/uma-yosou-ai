@@ -319,6 +319,75 @@ const scenarioFor = stylesInRace => {
   if(escapes===0&&escapes+fronts<=2)return "slow";
   return "average";
 };
+
+// Independently validate a complete historical field. Use only each runner's starts before
+// the target date; the target race itself is used solely for the actual first-corner outcome.
+const oasisRaceCname = "pw01sde1005202602021020260426/4B";
+const oasisTargetDate = 20260426;
+const oasisHorseNames = [
+  "ドンインザムード","テーオーパスワード","ナイトアクアリウム","ペリエール","バトルクライ",
+  "ミッキーヌチバナ","アッチャゴーラ","アルムラトゥール","オウギノカナメ","ヴィヴァン",
+  "アンシール","トリリオンボーイ","アドマイヤデイトナ","ジャスティンスカイ","プロトポロス"
+];
+const oasisNameSet = new Set(oasisHorseNames.map(normalizeName));
+const oasisProfiles = successful.filter(profile=>oasisNameSet.has(normalizeName(profile.name)));
+const oasisPriorRuns = oasisProfiles.flatMap(profile=>
+  (profile.runs||[])
+    .filter(run=>dateKey(run.date)<oasisTargetDate&&run.raceCname)
+    .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
+    .slice(0,8)
+    .map(run=>({...run,profileName:profile.name}))
+);
+const oasisNeededRaceCnames = [...new Set([
+  oasisRaceCname,
+  ...oasisPriorRuns.map(run=>run.raceCname)
+])];
+await fetchRacePages(oasisNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
+await retryMissingRacePages(oasisNeededRaceCnames);
+const oasisPredictions = [];
+for(const profile of oasisProfiles){
+  const priorRuns = oasisPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
+  const validPrior = priorRuns.map(run=>{
+    const rows=resultByRace.get(run.raceCname)||{};
+    const match=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
+    return match?{...run,...match[1]}:run;
+  }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
+  if(validPrior.length>=3){
+    const predictedRate=median(validPrior.map(run=>positionRate(run,"first")));
+    oasisPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+  }
+}
+const oasisActualRows=resultByRace.get(oasisRaceCname)||{};
+const oasisActualStyles=[];
+for(const [horseName,value] of Object.entries(oasisActualRows)){
+  const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
+  const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
+  if(firstCornerPosition>0&&firstCornerPosition<=15){
+    oasisActualStyles.push({horse:horseName,actualStyle:styleFromRate(firstCornerPosition/15)});
+  }
+}
+const oasisFullFieldBacktest={
+  raceCname:oasisRaceCname,
+  expectedRunners:15,
+  profilesFound:oasisProfiles.length,
+  predictedRunners:oasisPredictions.length,
+  actualFirstCornerRunners:oasisActualStyles.length,
+  predictedScenario:scenarioFor(oasisPredictions.map(row=>row.predictedStyle)),
+  actualScenario:scenarioFor(oasisActualStyles.map(row=>row.actualStyle)),
+  scenarioCorrect:oasisPredictions.length>=8&&oasisActualStyles.length>=12
+    ?scenarioFor(oasisPredictions.map(row=>row.predictedStyle))===scenarioFor(oasisActualStyles.map(row=>row.actualStyle))
+    :null,
+  predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,oasisPredictions.filter(row=>row.predictedStyle===style).length
+  ])),
+  actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,oasisActualStyles.filter(row=>row.actualStyle===style).length
+  ])),
+  predictionDetails:oasisPredictions
+};
+if(oasisProfiles.length!==15||oasisPredictions.length<8||oasisActualStyles.length<12){
+  throw new Error("Oasis full-field backtest has insufficient verified coverage: "+JSON.stringify(oasisFullFieldBacktest));
+}
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
   const actualRowsByHorseNo=new Map();
@@ -514,6 +583,7 @@ console.log(JSON.stringify({
   },
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
+  oasisFullFieldBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
