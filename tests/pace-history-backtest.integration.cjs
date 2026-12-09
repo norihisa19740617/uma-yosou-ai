@@ -118,7 +118,7 @@ const successful = [...profilesByHorse.values()];
 
 const recentRunsByProfile = successful.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,8)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
