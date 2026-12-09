@@ -382,7 +382,7 @@ function parseJraRaceMargins(html) {
   const pageText=jraCellText(html)
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
     .replace(/．/g,".")
-    .replace(/[－−―‐ー]/g,"-");
+    .replace(/[－−―‐]/g,"-");
   const lapSection=pageText.match(/ハロンタイム\s*([\d. \t-]+?)(?=\s*上り|\s*コーナー通過順位|\s*払戻金)/);
   const lapTimes=lapSection?(lapSection[1].match(/\d+(?:\.\d+)?/g)||[]).map(Number):[];
   const cornerSection=pageText.match(/コーナー\s*通過順位([\s\S]*?)(?=払戻金|$)/);
