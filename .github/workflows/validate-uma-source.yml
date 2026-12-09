@@ -31,3 +31,5 @@ jobs:
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
         run: node tests/pace-history-backtest.integration.cjs
+
+# Trigger validation for the flexible pace scenario backtest.
