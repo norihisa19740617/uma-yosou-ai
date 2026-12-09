@@ -522,7 +522,7 @@ async function enrichJraHorseMargins(profiles) {
   });
 }
 async function getJraHorseProfiles(cnames) {
-  const valid = cnames.filter(cname => /^pw01dud[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
+  const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
   if (!valid.length || valid.length !== cnames.length) throw new Error("競走馬プロフィール連携情報が不正です。");
   const results = [];
   for (let i=0; i<valid.length; i+=4) {
