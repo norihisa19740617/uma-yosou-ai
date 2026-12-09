@@ -118,7 +118,15 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
 </section>
+<section class="card">
+<h2>⑧ データバックアップ</h2>
+<p class="sub">登録馬・レース情報・当日馬場情報・検証履歴を1つのJSONファイルに保存します。</p>
+<div class="info">端末変更やデータ移行の前に、必ずバックアップを作成してください。復元すると現在の4種類の保存データをバックアップ内容で置き換えます。</div>
+<div class="actions"><button class="btn" type="button" id="exportBackup">バックアップを保存</button><button class="btn secondary" type="button" id="chooseBackup">バックアップから復元</button></div>
+<input id="backupFile" type="file" accept="application/json,.json" style="display:none">
+<div class="muted" id="backupStatus" aria-live="polite">まだバックアップ操作は行われていません。</div>
+</section>
 <footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=96"></script>
+<script src="app.js?v=97"></script>
 </body></html>
