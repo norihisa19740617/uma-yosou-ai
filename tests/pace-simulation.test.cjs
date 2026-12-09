@@ -10,7 +10,11 @@ const impactEnd = source.indexOf("function impactText", impactStart);
 assert(helperStart >= 0 && helperEnd > helperStart, "pace helper block exists");
 assert(impactStart >= 0 && impactEnd > impactStart, "pace impact function exists");
 
-const context = vm.createContext({ horses: [], Math, Number });
+const dom = {
+  raceSurface: { value: "ダート" },
+  raceDistance: { value: "1800m" }
+};
+const context = vm.createContext({ horses: [], Math, Number, $: id => dom[id] });
 vm.runInContext(
   source.slice(helperStart, helperEnd) + "\n" +
   source.slice(impactStart, impactEnd),
@@ -35,6 +39,20 @@ assert.equal(inferred([1, 2]), null, "fewer than three usable runs must remain u
 
 const manual = { runningStyle: "closer", jraPastRuns: history([1, 1, 1]) };
 assert.equal(context.effectiveRunningStyle(manual), "closer", "manual style must take priority");
+
+const paceRuns = [
+  { paceFetched:true, cornerPositions:[2,3,5,6], fieldSize:16, last3F:35.5, lapTimes:[11,12,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
+  { paceFetched:true, cornerPositions:[3,4,6,8], fieldSize:16, last3F:36.0, lapTimes:[12,11,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
+  { paceFetched:true, cornerPositions:[1,2,2,3], fieldSize:16, last3F:35.0, lapTimes:[11,12,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
+  { paceFetched:true, cornerPositions:[1,1,1,1], fieldSize:16, last3F:30.0, lapTimes:[10,10,10,10,10,10], surface:"芝", distance:1800 }
+];
+const paceProfile = context.jraPaceHistory({ jraPastRuns: paceRuns });
+assert.equal(paceProfile.count, 3, "same-surface, similar-distance runs are selected");
+assert.ok(Math.abs(paceProfile.positionShift - (11/48)) < 0.0001);
+assert.equal(paceProfile.closingDelta, -0.5);
+assert.equal(paceProfile.paceShape, -1);
+assert.match(context.paceHistoryText({ jraPastRuns: paceRuns }), /採点未反映/);
+assert.equal(context.jraPaceHistory({ jraPastRuns: paceRuns.slice(0,1) }), null);
 
 context.horses = [
   { runningStyle: "escape" },
