@@ -389,6 +389,8 @@ function parseJraRaceMargins(html) {
   const cornerNumbers=cornerSection
     ?[...cornerSection[1].matchAll(/([1-4])\s*コーナー/g)].map(match=>Number(match[1]))
     :[];
+  const cornerLabelContext=[...pageText.matchAll(/.{0,12}コーナー.{0,32}/g)]
+    .map(match=>match[0]).slice(-8);
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
   let cumulative=0;
@@ -422,7 +424,8 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,cornerNumbersFound:cornerNumbers.length,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,cornerNumbersFound:cornerNumbers.length,
+      cornerLabelContext,last3F,lapTimes,paceFetched
     };
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
