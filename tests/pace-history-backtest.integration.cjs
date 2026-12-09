@@ -360,14 +360,16 @@ for(const profile of miyakoProfiles){
   }
 }
 const miyakoActualRows=resultByRace.get(miyakoRaceCname)||{};
-const miyakoActualStyles=[];
+const miyakoActualByHorseNo=new Map();
 for(const [horseName,value] of Object.entries(miyakoActualRows)){
+  const horseNo=Number(value.horseNo);
   const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
   const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
-  if(firstCornerPosition>0&&firstCornerPosition<=16){
-    miyakoActualStyles.push({horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
+  if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16){
+    miyakoActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
   }
 }
+const miyakoActualStyles=[...miyakoActualByHorseNo.values()];
 const miyakoFullFieldBacktest={
   raceCname:miyakoRaceCname,
   expectedRunners:16,
