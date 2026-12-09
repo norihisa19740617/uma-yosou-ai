@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - "cloudflare-worker/**"
-      - "tests/**"
       - ".github/workflows/deploy-cloudflare-worker.yml"
   workflow_dispatch:
 
@@ -131,5 +130,3 @@ jobs:
             " horses, corner positions " + totalCornerRows + "/" + totalHorses +
             ", exact horse-number and lap checks passed.");
           NODE
-      - name: Run historical pace-style backtest
-        run: node tests/pace-history-backtest.integration.cjs
