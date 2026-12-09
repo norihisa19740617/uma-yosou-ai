@@ -21,8 +21,8 @@ const profileCnames = [
   "pw01dud002021103020/37"
 ];
 
-// Expand the independent cohort with the full active field from the 2026-04-26 Oasis Stakes.
-// These profile links were individually resolved from the official JRA result table.
+// Add all 16 runners from the 2026-11-08 Miyako Stakes as an independent full-field cohort.
+// These profile links were individually resolved from official JRA horse pages.
 const additionalProfileCnames = [
   "pw01dud102021100169/CD",
   "pw01dud102022103686/E2",
@@ -464,6 +464,13 @@ for(const [horseName,value] of Object.entries(heianActualRows)){
   }
 }
 const heianActualStyles=[...heianActualByHorseNo.values()];
+const heianActualByName=new Map(heianActualStyles.map(row=>[normalizeName(row.horse),row.actualStyle]));
+const heianStyleComparisons=heianPredictions.map(row=>{
+  const actualStyle=heianActualByName.get(normalizeName(row.horse))||null;
+  return {horse:row.horse,predictedStyle:row.predictedStyle,actualStyle,correct:actualStyle===null?null:row.predictedStyle===actualStyle};
+});
+const heianStyleCorrect=heianStyleComparisons.filter(row=>row.correct===true).length;
+
 const heianFullFieldBacktest={
   raceCname:heianRaceCname,
   expectedRunners:16,
@@ -481,6 +488,8 @@ const heianFullFieldBacktest={
   actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
     style,heianActualStyles.filter(row=>row.actualStyle===style).length
   ])),
+  individualStyleComparison:{matched:heianStyleComparisons.filter(row=>row.correct!==null).length,correct:heianStyleCorrect,accuracyPercent:heianStyleComparisons.some(row=>row.correct!==null)?Number((heianStyleCorrect/heianStyleComparisons.filter(row=>row.correct!==null).length*100).toFixed(1)):null},
+  styleComparisons:heianStyleComparisons,
   predictionDetails:heianPredictions,
   historyDiagnostics:heianHistoryDiagnostics
 };
