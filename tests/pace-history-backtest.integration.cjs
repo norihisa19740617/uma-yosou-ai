@@ -715,6 +715,43 @@ flexibleScenarioCorrect:kokura7Predictions.length>=8&&kokura7ActualStyles.length
  // Official first-corner positions are unavailable for this race in the fetched result rows.
  // Keep the case in diagnostics, but exclude it from scenario-accuracy scoring (correctness remains null).
 
+// Sensitivity check: confirm full-field scenario outcomes do not depend on one smoothing constant.
+const fullFieldScenarioCases = [
+  miyakoFullFieldBacktest,
+  heianFullFieldBacktest,
+  asoFullFieldBacktest,
+  kokura7FullFieldBacktest
+];
+const fullFieldScenarioSensitivity = [0,0.25,0.5,1,2].map(alpha=>{
+  const eligible=fullFieldScenarioCases.filter(item=>item.flexibleScenarioCorrect!==null);
+  const outcomes=eligible.map(item=>{
+    const counts=Object.fromEntries(["escape","front","stalker","closer"].map(style=>[style,0]));
+    for(const row of item.predictionDetails||[]){
+      const n=Number(row.validPriorRuns)||0;
+      const probabilities=row.styleProbabilities||{};
+      const rawCounts=Object.fromEntries(Object.keys(counts).map(style=>[
+        style,Math.max(0,(Number(probabilities[style])||0)*(n+2)-0.5)
+      ]));
+      const denominator=n+4*alpha;
+      if(denominator>0)for(const style of Object.keys(counts)){
+        counts[style]+=(rawCounts[style]+alpha)/denominator;
+      }
+    }
+    const predicted=scenarioForExpectedCounts(counts);
+    return {predicted,actual:item.actualScenario,correct:predicted===item.actualScenario};
+  });
+  return {smoothingAlpha:alpha,eligibleRaces:eligible.length,correct:outcomes.filter(item=>item.correct).length,
+    accuracyPercent:eligible.length?Number((outcomes.filter(item=>item.correct).length/eligible.length*100).toFixed(1)):null,
+    outcomes};
+});
+const fullFieldFixedScenarioAccuracy={
+  eligibleRaces:fullFieldScenarioCases.filter(item=>item.scenarioCorrect!==null).length,
+  correct:fullFieldScenarioCases.filter(item=>item.scenarioCorrect===true).length,
+  accuracyPercent:fullFieldScenarioCases.some(item=>item.scenarioCorrect!==null)
+    ?Number((fullFieldScenarioCases.filter(item=>item.scenarioCorrect===true).length/
+      fullFieldScenarioCases.filter(item=>item.scenarioCorrect!==null).length*100).toFixed(1)):null
+};
+
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
   const actualRowsByHorseNo=new Map();
@@ -916,6 +953,8 @@ console.log(JSON.stringify({
   heianFullFieldBacktest,
   asoFullFieldBacktest,
   kokura7FullFieldBacktest,
+  fullFieldFixedScenarioAccuracy,
+  fullFieldScenarioSensitivity,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
