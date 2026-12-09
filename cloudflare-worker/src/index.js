@@ -422,7 +422,7 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,cornerNumbersFound:cornerNumbers.length,last3F,lapTimes,paceFetched
     };
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
