@@ -218,18 +218,10 @@ const fetchRacePages=async cnames=>{
 // Fetch the independent Kokura target result before the larger history batch to avoid JRA throttling.
 await fetchRacePages(["pw01sde0110202602060720260712/B3"]);
 await fetchRacePages(allRaceCnames);
-const retryMissingRacePages=async cnames=>{
-  for(let attempt=0;attempt<5;attempt++){
-    const missing=cnames.filter(cname=>!resultByRace.has(cname));
-    if(!missing.length)break;
-    await new Promise(resolve=>setTimeout(resolve,4000*(attempt+1)));
-    await fetchRacePages(missing);
-  }
-};
-await retryMissingRacePages(allRaceCnames);
+// One bounded fetch pass only; HTTP 403 pages are recorded and excluded, not hammered.
 let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
 if(unresolvedRacePages.length){
-  console.warn("WARN: Some JRA result pages remained unavailable after five delayed retries; missing runs are excluded, not inferred: "+
+  console.warn("WARN: Some JRA result pages remained unavailable after one bounded fetch pass; missing runs are excluded, not inferred: "+
     resultByRace.size+"/"+allRaceCnames.length+" unresolved="+JSON.stringify(unresolvedRacePages)+
     " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
 }
@@ -463,7 +455,7 @@ const miyakoNeededRaceCnames = [...new Set([
   ...miyakoPriorRuns.map(run=>run.raceCname)
 ])];
 await fetchRacePages(miyakoNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
-await retryMissingRacePages(miyakoNeededRaceCnames);
+
 const miyakoPredictions = [];
 for(const profile of miyakoProfiles){
   const priorRuns = miyakoPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
@@ -535,7 +527,7 @@ const heianPriorRuns=heianProfiles.flatMap(profile=>
 );
 const heianNeededRaceCnames=[...new Set([heianRaceCname,...heianPriorRuns.map(run=>run.raceCname)])];
 await fetchRacePages(heianNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
-await retryMissingRacePages(heianNeededRaceCnames);
+
 const heianPredictions=[];
 const heianHistoryDiagnostics=[];
 for(const profile of heianProfiles){
@@ -621,7 +613,7 @@ const asoPriorRuns = asoProfiles.flatMap(profile =>
 );
 const asoNeededRaceCnames = [...new Set([asoRaceCname,...asoPriorRuns.map(run=>run.raceCname)])];
 await fetchRacePages(asoNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
-await retryMissingRacePages(asoNeededRaceCnames);
+
 const asoPredictions = [];
 const asoHistoryDiagnostics = [];
 for (const profile of asoProfiles) {
@@ -696,7 +688,7 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
  const kokura7Profiles=fetchedProfiles.filter(p=>kokura7ProfileCnames.includes(p.profileCname)&&kokura7NameSet.has(normalizeName(p.name)));
  const kokura7PriorRuns=kokura7Profiles.flatMap(p=>(p.runs||[]).filter(run=>dateKey(run.date)<kokura7TargetDate&&run.raceCname).sort((a,b)=>dateKey(b.date)-dateKey(a.date)).slice(0,5).map(run=>({...run,profileName:p.name})));
  const kokura7Needed=[...new Set([kokura7RaceCname,...kokura7PriorRuns.map(run=>run.raceCname)])];
- await fetchRacePages(kokura7Needed.filter(c=>!resultByRace.has(c))); await retryMissingRacePages(kokura7Needed);
+ await fetchRacePages(kokura7Needed.filter(c=>!resultByRace.has(c))); 
  const kokura7Predictions=[],kokura7HistoryDiagnostics=[];
  for(const p of kokura7Profiles){
    const prior=kokura7PriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(p.name));
