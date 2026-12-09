@@ -79,7 +79,11 @@ jobs:
               Array.isArray(value.cornerPositions) && value.cornerPositions.length >= 2 &&
               Array.isArray(value.cornerNumbers) && value.cornerNumbers.length === value.cornerPositions.length);
             if (cornerRows.length !== race.expectedCount) {
-              throw new Error("コーナー通過順位の取得漏れ " + race.cname + ": " + cornerRows.length + "/" + race.expectedCount);
+              throw new Error("コーナー通過順位の取得漏れ " + race.cname + ": " + cornerRows.length + "/" + race.expectedCount +
+                " sample=" + JSON.stringify(byNo.get(race.horseNo)) +
+                " counts=" + JSON.stringify([...byNo.values()].slice(0,3).map(value=>({
+                  horseNo:value.horseNo,positions:value.cornerPositions,numbers:value.cornerNumbers,found:value.cornerNumbersFound
+                }))));
             }
             const sample = byNo.get(race.horseNo);
             if (!sample || JSON.stringify(sample.cornerPositions) !== JSON.stringify(race.corners) ||
