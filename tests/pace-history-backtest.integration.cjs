@@ -213,15 +213,16 @@ const scenarioFor = stylesInRace => {
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
   const actualRowsByHorseNo=new Map();
-  for(const value of Object.values(rows)){
+  for(const [horseName,value] of Object.entries(rows)){
     const horseNo=Number(value?.horseNo);
     if(horseNo>0&&Array.isArray(value.cornerPositions)&&value.cornerPositions.length>=2&&
       Number(value.cornerPositions[0])>0&&Number(value.cornerPositions[0])<=item.fieldSize){
-      actualRowsByHorseNo.set(horseNo,value);
+      actualRowsByHorseNo.set(horseNo,{horseName,value});
     }
   }
-  const actualStyles=[...actualRowsByHorseNo.values()]
-    .map(value=>styleFromRate(Number(value.cornerPositions[0])/item.fieldSize));
+  const actualRows=[...actualRowsByHorseNo.values()];
+  const actualStyles=actualRows.map(({value})=>
+    styleFromRate(Number(value.cornerPositions[0])/item.fieldSize));
   const countStyles=values=>Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
     style,values.filter(value=>value===style).length
   ]));
@@ -234,7 +235,19 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     predictedStyleCounts:countStyles(item.predictedStyles),
     actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
     actualStyleCounts:countStyles(actualStyles),
-    actualCornerDataCount:actualStyles.length
+    actualCornerDataCount:actualStyles.length,
+    actualFullFieldHorses:actualRows.map(({horseName,value})=>({
+      horseNo:Number(value.horseNo),
+      horseName,
+      actualStyle:styleFromRate(Number(value.cornerPositions[0])/item.fieldSize)
+    })).sort((a,b)=>a.horseNo-b.horseNo),
+    testedHorsePredictions:observations.filter(row=>row.raceCname===raceCname).map(row=>({
+      horse:row.horse,
+      predictedStyle:row.predicted,
+      actualStyle:row.actual,
+      predictedPositionRate:Number(row.predictedRate.toFixed(3)),
+      actualPositionRate:Number(row.actualRate.toFixed(3))
+    }))
   };
 });
 const scenarioEligible=scenarioCoverage.filter(item=>item.testedRunners>=8&&item.coverage>=50&&item.actualFullFieldScenario);
