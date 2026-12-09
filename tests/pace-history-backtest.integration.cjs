@@ -182,6 +182,7 @@ if(unresolvedRacePages.length){
 const expandedRaceCnames=allRaceCnames;
 const expandedProfiles=recentRunsByProfile;
 const normalizeName = value => String(value || "").normalize("NFKC")
+  .replace(/^マルチ/, "")
   .replace(/[（(【\[].*?[）)】\]]/g, "")
   .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g, "")
   .replace(/[\s　]+/g, "").replace(/[・･]/g, "").trim();
@@ -417,7 +418,7 @@ if(miyakoProfiles.length!==16||miyakoPredictions.length<8||miyakoActualStyles.le
 // Independent full-field verification: 2026-05-23 Heian Stakes (Kyoto, dirt 1900m).
 // All 16 JRA profile CNAMEs were individually resolved from official JRA horse pages.
 // Only starts before 2026-05-23 are eligible prediction inputs.
-const heianRaceCname = "pw01sde1008202603091120260523/05";
+const heianRaceCname = "pw01sde1008202603091120260523/78";
 const heianTargetDate = 20260523;
 const heianHorseNames = [
   "ロードクロンヌ","ヴァルツァーシャル","タイトニット","メリークリスマス",
