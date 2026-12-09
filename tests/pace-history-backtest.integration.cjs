@@ -185,13 +185,16 @@ for (const profile of fetchedProfiles) {
 }
 const successful = [...profilesByHorse.values()];
 
-// Keep the original 16-horse cohort for comparable horse-level metrics.
-// The additional 16 Miyako Stakes profiles are used only for the separate full-field scenario test.
-const genericProfiles = successful.filter(profile=>profileCnames.includes(profile.profileCname));
-if(genericProfiles.length!==16)throw new Error("Original pace cohort incomplete: "+genericProfiles.length+"/16");
+// Expand the out-of-sample horse-level cohort across all independently resolved JRA profiles.
+// Keep the most recent six starts per horse: the first three targets can each use at least
+// three strictly earlier starts, while avoiding an unnecessarily large result-page request.
+const genericProfiles = successful;
+if(genericProfiles.length < 60) {
+  throw new Error("Expanded pace cohort incomplete: " + genericProfiles.length + "/" + allProfileCnames.length);
+}
 const recentRunsByProfile = genericProfiles.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,6)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
