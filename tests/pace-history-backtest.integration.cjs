@@ -1,3 +1,4 @@
+(async () => {
 const assert = require("node:assert/strict");
 
 const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
@@ -123,3 +124,5 @@ console.log(JSON.stringify({
 
 assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
 console.log("PASS: historical pace-style backtest completed without using target/future results.");
+
+})().catch(error => { console.error(error); process.exitCode = 1; });
