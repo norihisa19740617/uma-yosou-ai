@@ -156,7 +156,7 @@ function effectiveHistoryField(h,key){
 function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
 function inferredRunningStyle(h){
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
-  .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0)
+  .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0&&Number(run.cornerPositions[0])<=Number(run.fieldSize))
   .slice(0,5);
  if(runs.length<3)return null;
  const rates=runs.map(run=>Math.min(1,Number(run.cornerPositions[0])/Number(run.fieldSize))).sort((a,b)=>a-b);
@@ -174,7 +174,7 @@ function jraPaceHistory(h){
   run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
   Array.isArray(run.lapTimes)&&run.lapTimes.length>=6&&run.lapTimes.every(value=>Number.isFinite(Number(value)))&&
   run.last3F!==null&&run.last3F!==undefined&&Number.isFinite(Number(run.last3F))&&
-  Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0&&Number(run.cornerPositions.at(-1))>0
+  Number(run.fieldSize)>1&&run.cornerPositions.every(position=>Number(position)>0&&Number(position)<=Number(run.fieldSize))
  );
  const sameSurface=surface?runs.filter(run=>run.surface===surface):runs;
  const tolerance=Math.max(200,distance*0.15);
@@ -201,7 +201,7 @@ function paceHistoryText(h){
  const p=jraPaceHistory(h);
  if(!p)return '過去の展開傾向：比較可能なJRAデータ不足（採点未反映）';
  const shift=Math.abs(p.positionShift)*100;
- const position=p.positionShift>0.05?'前半位置から後退傾向 '+shift.toFixed(0)+'%':p.positionShift< -0.05?'後半に位置を上げる傾向 '+shift.toFixed(0)+'%':'位置維持傾向';
+ const position=p.positionShift>0.05?'通過順位から後退傾向 '+shift.toFixed(0)+'%':p.positionShift< -0.05?'通過順位を上げる傾向 '+shift.toFixed(0)+'%':'位置維持傾向';
  const closing=p.closingDelta< -0.3?'上がり差 '+p.closingDelta.toFixed(1)+'秒（レース末尾3F比）':p.closingDelta>0.3?'上がり差 +'+p.closingDelta.toFixed(1)+'秒（レース末尾3F比）':'上がり差はレース末尾3Fと同水準';
  const shape=p.paceShape< -0.6?'レース前半3Fが速め':p.paceShape>0.6?'レース後半3Fが速め':'レース前後半3Fは同水準';
  return '過去展開傾向（'+p.comparisonLabel+' '+p.count+'走／参考）：'+position+'／'+closing+'／'+shape+'（採点未反映）';
