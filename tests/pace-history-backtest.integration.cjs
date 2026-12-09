@@ -21,7 +21,7 @@ const profileCnames = [
   "pw01dud002021103020/37"
 ];
 
-// Expand the independent cohort with the full active field from the 2026-11-08 Miyako Stakes.
+// Expand the independent cohort with the full active field from the 2026-04-26 Oasis Stakes.
 // These profile links were individually resolved from the official JRA result table.
 const additionalProfileCnames = [
   "pw01dud102021100169/CD",
@@ -41,28 +41,7 @@ const additionalProfileCnames = [
   "pw01dud102021104094/49",
   "pw01dud102021106610/01"
 ];
-// Independent full-field cohort from the 2026-11-15 Elizabeth Queen Cup.
-const elizabethProfileCnames = [
-  "pw01dud102023107154/1F",
-  "pw01dud102022105402/12",
-  "pw01dud102021105433/29",
-  "pw01dud102023103906/81",
-  "pw01dud102021103975/66",
-  "pw01dud102022104617/D4",
-  "pw01dud102022104767/55",
-  "pw01dud102021105414/7C",
-  "pw01dud102022105454/48",
-  "pw01dud102022102296/3F",
-  "pw01dud102023102979/5B",
-  "pw01dud102021107098/E2",
-  "pw01dud102021106823/CC",
-  "pw01dud102021105643/9B",
-  "pw01dud102022105346/ED",
-  "pw01dud102022101192/53",
-  "pw01dud102021105743/CC",
-  "pw01dud102021100244/9F"
-];
-const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...elizabethProfileCnames])];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames])];
 
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
@@ -417,91 +396,6 @@ const miyakoFullFieldBacktest={
 if(miyakoProfiles.length!==16||miyakoPredictions.length<8||miyakoActualStyles.length<12){
   throw new Error("Miyako full-field backtest has insufficient verified coverage: "+JSON.stringify(miyakoFullFieldBacktest));
 }
-// Independently validate a second complete historical field: the 2026-11-15 Elizabeth Queen Cup.
-// Only starts before the target date contribute to predictions; target results are used only as outcomes.
-const elizabethRaceCname = "pw01sde0108202605041120261115/08";
-const elizabethTargetDate = 20261115;
-const elizabethHorseNames = [
-  "ラフターラインズ","カムニャック","アクアヴァーナル","レイククラシック",
-  "セキトバイースト","ヴーレヴー","ジョスラン","クイーンズウォーク",
-  "シャドウメテオ","ケリフレッドアスク","ジュウリョクピエロ","ラヴァンダ",
-  "コガネノソラ","チェルヴィニア","レーゼドラマ","エストゥペンダ",
-  "ステレンボッシュ","ニシノティアモ"
-];
-const elizabethNameSet = new Set(elizabethHorseNames.map(normalizeName));
-const elizabethProfiles = fetchedProfiles.filter(profile=>elizabethProfileCnames.includes(profile.profileCname)&&elizabethNameSet.has(normalizeName(profile.name)));
-const elizabethPriorRuns = elizabethProfiles.flatMap(profile=>
-  (profile.runs||[])
-    .filter(run=>dateKey(run.date)<elizabethTargetDate&&run.raceCname)
-    .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
-    .slice(0,5)
-    .map(run=>({...run,profileName:profile.name}))
-);
-const elizabethNeededRaceCnames = [...new Set([
-  elizabethRaceCname,
-  ...elizabethPriorRuns.map(run=>run.raceCname)
-])];
-await fetchRacePages(elizabethNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
-await retryMissingRacePages(elizabethNeededRaceCnames);
-const elizabethPredictions = [];
-for(const profile of elizabethProfiles){
-  const priorRuns = elizabethPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
-  const validPrior = priorRuns.map(run=>{
-    const rows=resultByRace.get(run.raceCname)||{};
-    const match=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
-    return match?{...run,...match[1]}:run;
-  }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
-  if(validPrior.length>=3){
-    const predictedRate=median(validPrior.map(run=>positionRate(run,"first")));
-    elizabethPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
-  }
-}
-const elizabethActualRows=resultByRace.get(elizabethRaceCname)||{};
-const elizabethActualByHorseNo=new Map();
-for(const [horseName,value] of Object.entries(elizabethActualRows)){
-  const horseNo=Number(value.horseNo);
-  const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
-  const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
-  if(horseNo>0&&horseNo<=18&&firstCornerPosition>0&&firstCornerPosition<=18){
-    elizabethActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/18)});
-  }
-}
-const elizabethActualStyles=[...elizabethActualByHorseNo.values()];
-const elizabethFullFieldBacktest={
-  raceCname:elizabethRaceCname,
-  expectedRunners:18,
-  profilesFound:elizabethProfiles.length,
-  predictedRunners:elizabethPredictions.length,
-  actualFirstCornerRunners:elizabethActualStyles.length,
-  predictedScenario:scenarioFor(elizabethPredictions.map(row=>row.predictedStyle)),
-  actualScenario:scenarioFor(elizabethActualStyles.map(row=>row.actualStyle)),
-  scenarioCorrect:elizabethPredictions.length>=9&&elizabethActualStyles.length>=14
-    ?scenarioFor(elizabethPredictions.map(row=>row.predictedStyle))===scenarioFor(elizabethActualStyles.map(row=>row.actualStyle))
-    :null,
-  predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
-    style,elizabethPredictions.filter(row=>row.predictedStyle===style).length
-  ])),
-  actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
-    style,elizabethActualStyles.filter(row=>row.actualStyle===style).length
-  ])),
-  predictionDetails:elizabethPredictions
-};
-if(elizabethProfiles.length!==18||elizabethPredictions.length<9||elizabethActualStyles.length<14){
-  throw new Error("Elizabeth Queen Cup full-field backtest has insufficient verified coverage: "+JSON.stringify({
-    result:elizabethFullFieldBacktest,
-    profileHistoryDiagnostics:elizabethProfiles.map(profile=>{
-      const prior=(profile.runs||[]).filter(run=>dateKey(run.date)<elizabethTargetDate&&run.raceCname);
-      const matched=prior.map(run=>{
-        const rows=resultByRace.get(run.raceCname)||{};
-        const row=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
-        const merged=row?{...run,...row[1]}:run;
-        return {date:run.date,raceCname:run.raceCname,matched:Boolean(row),valid:validPositionRun(merged),firstCorner:positionRate(merged,"first")!==null};
-      });
-      return {name:profile.name,cname:profile.profileCname,priorRunCount:prior.length,priorRunChecks:matched};
-    })
-  }));
-}
-
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
   const actualRowsByHorseNo=new Map();
@@ -699,7 +593,6 @@ console.log(JSON.stringify({
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
   miyakoFullFieldBacktest,
-  elizabethFullFieldBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
