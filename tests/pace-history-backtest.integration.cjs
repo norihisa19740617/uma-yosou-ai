@@ -35,6 +35,14 @@ const validPositionRun = run => {
 };
 const styleFromRate = rate => rate <= 0.15 ? "escape" :
   rate <= 0.35 ? "front" : rate <= 0.65 ? "stalker" : "closer";
+const positionRate = (run, mode) => {
+  const field = Number(run.fieldSize);
+  const positions = (run.cornerPositions || []).map(Number);
+  if (!positions.length || positions.some(value => !Number.isFinite(value) || value<1 || value>field)) return null;
+  if (mode==="first") return positions[0]/field;
+  if (mode==="last") return positions.at(-1)/field;
+  return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
+};
 const median = values => {
   const sorted = [...values].sort((a,b) => a-b);
   const middle = Math.floor(sorted.length / 2);
@@ -128,20 +136,34 @@ for (const profile of recentRunsByProfile) {
       .filter(run => dateKey(run.date) > 0 && dateKey(run.date) < targetDate && validPositionRun(run))
       .slice(0,5);
     if (prior.length < 3) continue;
-    const priorRates = prior.map(run => Number(run.cornerPositions[0]) / Number(run.fieldSize));
-    const predicted = styleFromRate(median(priorRates));
-    const persistence = styleFromRate(priorRates[0]);
-    const actual = styleFromRate(Number(target.cornerPositions[0]) / Number(target.fieldSize));
+    const signals = {};
+    for (const mode of ["first","last","mean"]) {
+      const priorRates = prior.map(run=>positionRate(run,mode)).filter(value=>value!==null);
+      const actualRate = positionRate(target,mode);
+      if (priorRates.length<3 || actualRate===null) continue;
+      const predictedRate=median(priorRates);
+      signals[mode]={
+        predicted:styleFromRate(predictedRate),
+        persistence:styleFromRate(priorRates[0]),
+        actual:styleFromRate(actualRate),
+        predictedRate,
+        persistenceRate:priorRates[0],
+        actualRate
+      };
+    }
+    const first=signals.first;
+    if(!first)continue;
     observations.push({
       horse: profile.name,
       raceCname: target.raceCname,
       date: target.date,
-      predicted,
-      persistence,
-      actual,
-      predictedRate: median(priorRates),
-      persistenceRate: priorRates[0],
-      actualRate: Number(target.cornerPositions[0]) / Number(target.fieldSize),
+      predicted:first.predicted,
+      persistence:first.persistence,
+      actual:first.actual,
+      predictedRate:first.predictedRate,
+      persistenceRate:first.persistenceRate,
+      actualRate:first.actualRate,
+      signals,
       priorCount: prior.length
     });
   }
@@ -229,6 +251,20 @@ const cvThresholdSummary={
   foldCount:foldThresholds.length,
   thresholdsVaried:styles.slice(0,3).some(key=>new Set(foldThresholds.map(value=>value[key])).size>1)
 };
+const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
+  const rows=observations.filter(row=>row.signals?.[mode]);
+  const total=rows.length;
+  const correct=rows.filter(row=>row.signals[mode].predicted===row.signals[mode].actual).length;
+  const persistence=rows.filter(row=>row.signals[mode].persistence===row.signals[mode].actual).length;
+  const positionMae=key=>total?rows.reduce((sum,row)=>sum+Math.abs(row.signals[mode][key]-row.signals[mode].actualRate),0)/total:0;
+  return [mode,{
+    observations:total,
+    medianPredictionAccuracyPercent:total?Number((correct/total*100).toFixed(1)):0,
+    latestRunBaselineAccuracyPercent:total?Number((persistence/total*100).toFixed(1)):0,
+    medianPositionMae:Number(positionMae("predictedRate").toFixed(4)),
+    latestRunPositionMae:Number(positionMae("persistenceRate").toFixed(4))
+  }];
+}));
 
 console.log(JSON.stringify({
   profileCount: successful.length,
@@ -253,6 +289,7 @@ console.log(JSON.stringify({
   },
   byActualStyle: byClass,
   confusionMatrixActualRowsPredictedColumns: confusion,
+  positionSignalComparison: signalMetrics,
   leaveOneHorseOutThresholdCalibration: {
     correct: cvCorrect,
     accuracyPercent: Number(cvAccuracy.toFixed(1)),
