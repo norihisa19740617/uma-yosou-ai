@@ -157,6 +157,7 @@ for (const profile of recentRunsByProfile) {
       horse: profile.name,
       raceCname: target.raceCname,
       date: target.date,
+      fieldSize: Number(target.fieldSize),
       predicted:first.predicted,
       persistence:first.persistence,
       actual:first.actual,
@@ -195,6 +196,44 @@ for (const style of styles) {
 const raceCounts = new Map();
 for (const row of observations) raceCounts.set(row.raceCname, (raceCounts.get(row.raceCname)||0)+1);
 const multiHorseRaces = [...raceCounts.values()].filter(value => value >= 3).length;
+const raceCoverageMap = new Map();
+for (const row of observations) {
+  if (!raceCoverageMap.has(row.raceCname)) raceCoverageMap.set(row.raceCname,{testedRunners:0,fieldSize:row.fieldSize,predictedStyles:[]});
+  const item=raceCoverageMap.get(row.raceCname);
+  item.testedRunners++;
+  item.predictedStyles.push(row.predicted);
+}
+const scenarioFor = stylesInRace => {
+  const escapes=stylesInRace.filter(style=>style==="escape").length;
+  const fronts=stylesInRace.filter(style=>style==="front").length;
+  if(escapes>=3||(escapes>=2&&escapes+fronts>=5))return "high";
+  if(escapes===0&&escapes+fronts<=2)return "slow";
+  return "average";
+};
+const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
+  const rows=resultByRace.get(raceCname)||{};
+  const actualStyles=Object.values(rows)
+    .filter(value=>Number(value?.horseNo)>0&&Array.isArray(value.cornerPositions)&&value.cornerPositions.length>=2&&
+      Number(value.cornerPositions[0])>0&&Number(value.cornerPositions[0])<=item.fieldSize)
+    .map(value=>styleFromRate(Number(value.cornerPositions[0])/item.fieldSize));
+  return {
+    raceCname,
+    testedRunners:item.testedRunners,
+    fieldSize:item.fieldSize,
+    coverage:Number((item.testedRunners/item.fieldSize*100).toFixed(1)),
+    predictedScenario:scenarioFor(item.predictedStyles),
+    actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
+    actualCornerDataCount:actualStyles.length
+  };
+});
+const scenarioEligible=scenarioCoverage.filter(item=>item.testedRunners>=8&&item.coverage>=50&&item.actualFullFieldScenario);
+const scenarioBacktest={
+  eligibleRaces:scenarioEligible.length,
+  availableRaceGroups:scenarioCoverage.length,
+  correct:scenarioEligible.filter(item=>item.predictedScenario===item.actualFullFieldScenario).length,
+  accuracyPercent:scenarioEligible.length?Number((scenarioEligible.filter(item=>item.predictedScenario===item.actualFullFieldScenario).length/scenarioEligible.length*100).toFixed(1)):null,
+  coverageSamples:scenarioCoverage.sort((a,b)=>b.coverage-a.coverage).slice(0,8)
+};
 
 const classifyWith = (rate, thresholds) => rate <= thresholds.escape ? "escape" :
   rate <= thresholds.front ? "front" : rate <= thresholds.stalker ? "stalker" : "closer";
@@ -298,6 +337,7 @@ console.log(JSON.stringify({
     medianTrainingThresholds: cvThresholdSummary
   },
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
+  scenarioBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
