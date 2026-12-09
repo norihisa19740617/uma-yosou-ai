@@ -1,0 +1,125 @@
+const assert = require("node:assert/strict");
+
+const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
+const profileCnames = [
+  "pw01dud002019102437/36",
+  "pw01dud002022106942/4F",
+  "pw01dud002021102729/AA",
+  "pw01dud002023101134/7E",
+  "pw01dud002023107043/84",
+  "pw01dud002021101259/F6",
+  "pw01dud002021106640/4A",
+  "pw01dud002020101874/71",
+  "pw01dud002019103879/0F",
+  "pw01dud002021100169/E6",
+  "pw01dud002021105615/6A",
+  "pw01dud002019102383/89",
+  "pw01dud002021105700/4C",
+  "pw01dud002019100630/95",
+  "pw01dud002022100994/EB",
+  "pw01dud002021103020/37"
+];
+
+const dateKey = value => {
+  const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+  return match ? Number(match[1]) * 10000 + Number(match[2]) * 100 + Number(match[3]) : 0;
+};
+const validPositionRun = run => {
+  const field = Number(run?.fieldSize);
+  const corners = run?.cornerPositions;
+  return run?.paceFetched === true &&
+    Array.isArray(corners) && corners.length >= 2 &&
+    Number.isFinite(field) && field > 1 &&
+    Number(corners[0]) > 0 && Number(corners[0]) <= field;
+};
+const styleFromRate = rate => rate <= 0.15 ? "escape" :
+  rate <= 0.35 ? "front" : rate <= 0.65 ? "stalker" : "closer";
+const median = values => {
+  const sorted = [...values].sort((a,b) => a-b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle]) / 2;
+};
+
+const query = new URLSearchParams({ cname: profileCnames.join(",") });
+const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
+if (!response.ok) throw new Error("Worker profile request HTTP " + response.status);
+const payload = await response.json();
+if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
+const profiles = payload.data?.profiles || [];
+const successful = profiles.filter(profile => profile.ok);
+if (successful.length !== profileCnames.length) {
+  throw new Error("Profile count mismatch: " + successful.length + "/" + profileCnames.length +
+    " " + JSON.stringify(profiles.filter(profile => !profile.ok)));
+}
+
+const observations = [];
+let profileRunCount = 0;
+let paceRunCount = 0;
+let raceLinks = 0;
+for (const profile of successful) {
+  const runs = [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date));
+  profileRunCount += runs.length;
+  paceRunCount += runs.filter(validPositionRun).length;
+  raceLinks += runs.filter(run => Boolean(run.raceCname)).length;
+  for (let index=0; index<runs.length; index++) {
+    const target = runs[index];
+    if (!validPositionRun(target) || !Number.isFinite(Number(target.finish)) || !target.raceCname) continue;
+    const targetDate = dateKey(target.date);
+    if (!targetDate) continue;
+    const prior = runs.slice(index+1)
+      .filter(run => dateKey(run.date) > 0 && dateKey(run.date) < targetDate && validPositionRun(run))
+      .slice(0,5);
+    if (prior.length < 3) continue;
+
+    const priorRates = prior.map(run => Number(run.cornerPositions[0]) / Number(run.fieldSize));
+    const predicted = styleFromRate(median(priorRates));
+    const persistence = styleFromRate(priorRates[0]);
+    const actual = styleFromRate(Number(target.cornerPositions[0]) / Number(target.fieldSize));
+    observations.push({
+      horse: profile.name,
+      raceCname: target.raceCname,
+      date: target.date,
+      predicted,
+      persistence,
+      actual,
+      priorCount: prior.length
+    });
+  }
+}
+
+const accuracy = key => observations.filter(row => row[key] === row.actual).length;
+const modelCorrect = accuracy("predicted");
+const persistenceCorrect = accuracy("persistence");
+const count = observations.length;
+const modelRate = count ? modelCorrect / count * 100 : 0;
+const persistenceRate = count ? persistenceCorrect / count * 100 : 0;
+const byClass = {};
+for (const style of ["escape","front","stalker","closer"]) {
+  const subset = observations.filter(row => row.actual === style);
+  byClass[style] = {
+    actual: subset.length,
+    predictedCorrect: subset.filter(row => row.predicted === style).length,
+    persistenceCorrect: subset.filter(row => row.persistence === style).length
+  };
+}
+const raceCounts = new Map();
+for (const row of observations) raceCounts.set(row.raceCname, (raceCounts.get(row.raceCname)||0)+1);
+const multiHorseRaces = [...raceCounts.values()].filter(value => value >= 3).length;
+
+console.log(JSON.stringify({
+  profileCount: successful.length,
+  profileRunCount,
+  paceHistoryRuns: paceRunCount,
+  raceLinks,
+  backtestObservations: count,
+  model: { correct: modelCorrect, accuracyPercent: Number(modelRate.toFixed(1)) },
+  latestRunBaseline: { correct: persistenceCorrect, accuracyPercent: Number(persistenceRate.toFixed(1)) },
+  differencePercentagePoints: Number((modelRate-persistenceRate).toFixed(1)),
+  byActualStyle: byClass,
+  racesWithAtLeastThreeTestedRunners: multiHorseRaces,
+  noFutureData: true,
+  method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
+}, null, 2));
+
+assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
+console.log("PASS: historical pace-style backtest completed without using target/future results.");
