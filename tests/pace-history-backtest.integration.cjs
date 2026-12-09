@@ -59,7 +59,20 @@ const heianProfileCnames = [
   "pw01dud102022103115/0A", // キョウキランブ
   "pw01dud102022106925/6F"  // ハグ
 ];
-const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames])];
+const asoProfileCnames = [
+  "pw01dud102022104628/57",
+  "pw01dud102021103987/5C",
+  "pw01dud102022102117/01",
+  "pw01dud102021104646/05",
+  "pw01dud102020106063/F8",
+  "pw01dud102022100154/0A",
+  "pw01dud102020102045/02",
+  "pw01dud102020100061/78",
+  "pw01dud102021100838/81",
+  "pw01dud102019103419/D2",
+  "pw01dud102022104796/12"
+];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames])];
 
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
@@ -496,6 +509,93 @@ const heianFullFieldBacktest={
 if(heianProfiles.length!==16||heianPredictions.length<8||heianActualStyles.length<12){
   throw new Error("Heian Stakes full-field backtest has insufficient verified coverage: "+JSON.stringify(heianFullFieldBacktest));
 }
+
+// Independent full-field verification: 2026-07-12 Aso Stakes (Kokura, dirt 1700m).
+// The 11 starters' profile CNAMEs were individually resolved from official JRA horse pages.
+// Only starts before 2026-07-12 are used for predictions.
+const asoRaceCname = "pw01sde0110202602061120260712/C7";
+const asoTargetDate = 20260712;
+const asoHorseNames = [
+  "レイナデアルシーラ","スナークラファエロ","シュラザック","ジンセイ",
+  "ゴッドブルービー","メイショウズイウン","フェルヴェンテ","モックモック",
+  "モンブランミノル","サンライズアリオン","メルキオル"
+];
+const asoNameSet = new Set(asoHorseNames.map(normalizeName));
+const asoProfiles = fetchedProfiles.filter(profile =>
+  asoProfileCnames.includes(profile.profileCname) && asoNameSet.has(normalizeName(profile.name))
+);
+const asoPriorRuns = asoProfiles.flatMap(profile =>
+  (profile.runs || [])
+    .filter(run => dateKey(run.date) < asoTargetDate && run.raceCname)
+    .sort((a,b) => dateKey(b.date)-dateKey(a.date))
+    .slice(0,5)
+    .map(run => ({...run,profileName:profile.name}))
+);
+const asoNeededRaceCnames = [...new Set([asoRaceCname,...asoPriorRuns.map(run=>run.raceCname)])];
+await fetchRacePages(asoNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
+await retryMissingRacePages(asoNeededRaceCnames);
+const asoPredictions = [];
+const asoHistoryDiagnostics = [];
+for (const profile of asoProfiles) {
+  const priorRuns = asoPriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(profile.name));
+  const validPrior = priorRuns.map(run => {
+    const rows = resultByRace.get(run.raceCname) || {};
+    const match = Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
+    return match ? {...run,...match[1]} : run;
+  }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
+  asoHistoryDiagnostics.push({horse:profile.name,priorStarts:priorRuns.length,validFirstCornerRuns:validPrior.length});
+  if (validPrior.length>=3) {
+    const predictedRate = median(validPrior.map(run=>positionRate(run,"first")));
+    asoPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+  }
+}
+const asoActualRows = resultByRace.get(asoRaceCname) || {};
+const asoActualByHorseNo = new Map();
+for (const [horseName,value] of Object.entries(asoActualRows)) {
+  const horseNo = Number(value.horseNo);
+  const firstCornerIndex = Array.isArray(value.cornerNumbers) ? value.cornerNumbers.indexOf(1) : -1;
+  const firstCornerPosition = firstCornerIndex>=0 ? Number(value.cornerPositions?.[firstCornerIndex]) : NaN;
+  if (horseNo>0 && horseNo<=11 && firstCornerPosition>0 && firstCornerPosition<=11) {
+    asoActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/11)});
+  }
+}
+const asoActualStyles = [...asoActualByHorseNo.values()];
+const asoActualByName = new Map(asoActualStyles.map(row=>[normalizeName(row.horse),row.actualStyle]));
+const asoStyleComparisons = asoPredictions.map(row=>{
+  const actualStyle = asoActualByName.get(normalizeName(row.horse)) || null;
+  return {horse:row.horse,predictedStyle:row.predictedStyle,actualStyle,correct:actualStyle===null?null:row.predictedStyle===actualStyle};
+});
+const asoStyleMatched = asoStyleComparisons.filter(row=>row.correct!==null);
+const asoFullFieldBacktest = {
+  raceCname:asoRaceCname,
+  expectedRunners:11,
+  profilesFound:asoProfiles.length,
+  predictedRunners:asoPredictions.length,
+  actualFirstCornerRunners:asoActualStyles.length,
+  predictedScenario:scenarioFor(asoPredictions.map(row=>row.predictedStyle)),
+  actualScenario:scenarioFor(asoActualStyles.map(row=>row.actualStyle)),
+  scenarioCorrect:asoPredictions.length>=8 && asoActualStyles.length>=9
+    ? scenarioFor(asoPredictions.map(row=>row.predictedStyle))===scenarioFor(asoActualStyles.map(row=>row.actualStyle))
+    : null,
+  predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,asoPredictions.filter(row=>row.predictedStyle===style).length
+  ])),
+  actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,asoActualStyles.filter(row=>row.actualStyle===style).length
+  ])),
+  individualStyleComparison:{
+    matched:asoStyleMatched.length,
+    correct:asoStyleMatched.filter(row=>row.correct).length,
+    accuracyPercent:asoStyleMatched.length?Number((asoStyleMatched.filter(row=>row.correct).length/asoStyleMatched.length*100).toFixed(1)):null
+  },
+  styleComparisons:asoStyleComparisons,
+  predictionDetails:asoPredictions,
+  historyDiagnostics:asoHistoryDiagnostics
+};
+if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length!==11) {
+  throw new Error("Aso Stakes full-field backtest has insufficient verified coverage: "+JSON.stringify(asoFullFieldBacktest));
+}
+
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
   const actualRowsByHorseNo=new Map();
@@ -694,6 +794,7 @@ console.log(JSON.stringify({
   scenarioBacktest,
   miyakoFullFieldBacktest,
   heianFullFieldBacktest,
+  asoFullFieldBacktest,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
 }, null, 2));
