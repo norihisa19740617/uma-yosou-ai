@@ -212,17 +212,28 @@ const scenarioFor = stylesInRace => {
 };
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
   const rows=resultByRace.get(raceCname)||{};
-  const actualStyles=Object.values(rows)
-    .filter(value=>Number(value?.horseNo)>0&&Array.isArray(value.cornerPositions)&&value.cornerPositions.length>=2&&
-      Number(value.cornerPositions[0])>0&&Number(value.cornerPositions[0])<=item.fieldSize)
+  const actualRowsByHorseNo=new Map();
+  for(const value of Object.values(rows)){
+    const horseNo=Number(value?.horseNo);
+    if(horseNo>0&&Array.isArray(value.cornerPositions)&&value.cornerPositions.length>=2&&
+      Number(value.cornerPositions[0])>0&&Number(value.cornerPositions[0])<=item.fieldSize){
+      actualRowsByHorseNo.set(horseNo,value);
+    }
+  }
+  const actualStyles=[...actualRowsByHorseNo.values()]
     .map(value=>styleFromRate(Number(value.cornerPositions[0])/item.fieldSize));
+  const countStyles=values=>Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
+    style,values.filter(value=>value===style).length
+  ]));
   return {
     raceCname,
     testedRunners:item.testedRunners,
     fieldSize:item.fieldSize,
     coverage:Number((item.testedRunners/item.fieldSize*100).toFixed(1)),
     predictedScenario:scenarioFor(item.predictedStyles),
+    predictedStyleCounts:countStyles(item.predictedStyles),
     actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
+    actualStyleCounts:countStyles(actualStyles),
     actualCornerDataCount:actualStyles.length
   };
 });
