@@ -28,18 +28,26 @@ const dateKey = value => {
 const validPositionRun = run => {
   const field = Number(run?.fieldSize);
   const corners = run?.cornerPositions;
+  const cornerNumbers = run?.cornerNumbers;
   return run?.paceFetched === true &&
     Array.isArray(corners) && corners.length >= 2 &&
+    Array.isArray(cornerNumbers) && cornerNumbers.length === corners.length &&
+    cornerNumbers.every(number => Number.isInteger(Number(number)) && Number(number) >= 1 && Number(number) <= 4) &&
     Number.isFinite(field) && field > 1 &&
-    Number(corners[0]) > 0 && Number(corners[0]) <= field;
+    corners.every(position => Number(position) > 0 && Number(position) <= field);
 };
 const styleFromRate = rate => rate <= 0.15 ? "escape" :
   rate <= 0.35 ? "front" : rate <= 0.65 ? "stalker" : "closer";
 const positionRate = (run, mode) => {
   const field = Number(run.fieldSize);
   const positions = (run.cornerPositions || []).map(Number);
-  if (!positions.length || positions.some(value => !Number.isFinite(value) || value<1 || value>field)) return null;
-  if (mode==="first") return positions[0]/field;
+  const cornerNumbers = (run.cornerNumbers || []).map(Number);
+  if (!positions.length || positions.some(value => !Number.isFinite(value) || value<1 || value>field) ||
+      cornerNumbers.length !== positions.length) return null;
+  if (mode==="first") {
+    const firstCornerIndex=cornerNumbers.indexOf(1);
+    return firstCornerIndex<0?null:positions[firstCornerIndex]/field;
+  }
   if (mode==="last") return positions.at(-1)/field;
   return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
 };
@@ -200,10 +208,10 @@ for (const profile of recentRunsByProfile) {
     }
     const first=signals.first;
     if(!first)continue;
-    const priorEscapeCount=prior.map(run=>Number(run.cornerPositions[0])/Number(run.fieldSize)).filter(rate=>rate<=0.15).length;
-    const priorFirstCornerRates=prior.map(run=>Number(run.cornerPositions[0])/Number(run.fieldSize));
-    const priorMinRate=Math.min(...priorFirstCornerRates);
-    const potentialEscapeStyle=priorMinRate<=0.15?"escape":first.predicted;
+    const priorFirstCornerRates=prior.map(run=>positionRate(run,"first")).filter(rate=>rate!==null);
+    const priorEscapeCount=priorFirstCornerRates.filter(rate=>rate<=0.15).length;
+    const priorMinRate=priorFirstCornerRates.length?Math.min(...priorFirstCornerRates):null;
+    const potentialEscapeStyle=priorMinRate!==null&&priorMinRate<=0.15?"escape":first.predicted;
     const repeatEscapeStyle=priorEscapeCount>=2?"escape":first.predicted;
     observations.push({
       horse: profile.name,
@@ -278,14 +286,17 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
   const actualRowsByHorseNo=new Map();
   for(const [horseName,value] of Object.entries(rows)){
     const horseNo=Number(value?.horseNo);
+    const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
+    const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
     if(horseNo>0&&Array.isArray(value.cornerPositions)&&value.cornerPositions.length>=2&&
-      Number(value.cornerPositions[0])>0&&Number(value.cornerPositions[0])<=item.fieldSize){
-      actualRowsByHorseNo.set(horseNo,{horseName,value});
+      Array.isArray(value.cornerNumbers)&&value.cornerNumbers.length===value.cornerPositions.length&&
+      firstCornerPosition>0&&firstCornerPosition<=item.fieldSize){
+      actualRowsByHorseNo.set(horseNo,{horseName,value,firstCornerPosition});
     }
   }
   const actualRows=[...actualRowsByHorseNo.values()];
-  const actualStyles=actualRows.map(({value})=>
-    styleFromRate(Number(value.cornerPositions[0])/item.fieldSize));
+  const actualStyles=actualRows.map(({firstCornerPosition})=>
+    styleFromRate(firstCornerPosition/item.fieldSize));
   const countStyles=values=>Object.fromEntries(["escape","front","stalker","closer"].map(style=>[
     style,values.filter(value=>value===style).length
   ]));
@@ -305,12 +316,13 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
     potentialEscapeStyleCounts:countStyles(item.potentialEscapeStyles),
     repeatEscapeStyleCounts:countStyles(item.repeatEscapeStyles),
     actualFullFieldScenario:actualStyles.length>=Math.ceil(item.fieldSize*0.75)?scenarioFor(actualStyles):null,
+    actualFirstCornerDataCount:actualStyles.length,
     actualStyleCounts:countStyles(actualStyles),
     actualCornerDataCount:actualStyles.length,
     actualFullFieldHorses:actualRows.map(({horseName,value})=>({
       horseNo:Number(value.horseNo),
       horseName,
-      actualStyle:styleFromRate(Number(value.cornerPositions[0])/item.fieldSize)
+      actualStyle:styleFromRate(firstCornerPosition/item.fieldSize)
     })).sort((a,b)=>a.horseNo-b.horseNo),
     testedHorsePredictions:observations.filter(row=>row.raceCname===raceCname).map(row=>({
       horse:row.horse,
