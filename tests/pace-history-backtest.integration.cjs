@@ -127,6 +127,26 @@ const median = values => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle]) / 2;
 };
 
+// Probability distribution across position-taking styles. This models first-corner
+// position and does not claim a horse has one fixed running style.
+const styleProbabilitiesFromRates = rates => {
+  const counts=Object.fromEntries(["escape","front","stalker","closer"].map(style=>[style,0]));
+  for(const rate of rates) counts[styleFromRate(rate)]++;
+  const smoothing=0.5,denominator=rates.length+smoothing*4;
+  return Object.fromEntries(Object.entries(counts).map(([style,count])=>[style,(count+smoothing)/denominator]));
+};
+const expectedStyleCounts = predictions => Object.fromEntries(
+  ["escape","front","stalker","closer"].map(style=>[
+    style,predictions.reduce((sum,row)=>sum+(row.styleProbabilities?.[style]||0),0)
+  ])
+);
+const scenarioForExpectedCounts = counts => {
+  const escapes=counts.escape||0,fronts=counts.front||0;
+  if(escapes>=3||(escapes>=2&&escapes+fronts>=5))return "high";
+  if(escapes<0.5&&escapes+fronts<=2)return "slow";
+  return "average";
+};
+
 const profileMap = new Map();
 for (let offset=0; offset<allProfileCnames.length; offset+=18) {
   const batch = allProfileCnames.slice(offset, offset+18);
@@ -451,7 +471,7 @@ for(const profile of miyakoProfiles){
   }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
   if(validPrior.length>=3){
     const predictedRate=median(validPrior.map(run=>positionRate(run,"first")));
-    miyakoPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+    miyakoPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),styleProbabilities:styleProbabilitiesFromRates(validPrior.map(run=>positionRate(run,"first"))),validPriorRuns:validPrior.length});
   }
 }
 const miyakoActualRows=resultByRace.get(miyakoRaceCname)||{};
@@ -472,6 +492,9 @@ const miyakoFullFieldBacktest={
   predictedRunners:miyakoPredictions.length,
   actualFirstCornerRunners:miyakoActualStyles.length,
   predictedScenario:scenarioFor(miyakoPredictions.map(row=>row.predictedStyle)),
+flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(expectedStyleCounts(miyakoPredictions)).map(([style,value])=>[style,Number(value.toFixed(2))])),
+flexibleExpectedScenario:scenarioForExpectedCounts(expectedStyleCounts(miyakoPredictions)),
+flexibleScenarioCorrect:miyakoPredictions.length>=8&&miyakoActualStyles.length>=12?scenarioForExpectedCounts(expectedStyleCounts(miyakoPredictions))===scenarioFor(miyakoActualStyles.map(row=>row.actualStyle)):null,
   actualScenario:scenarioFor(miyakoActualStyles.map(row=>row.actualStyle)),
   scenarioCorrect:miyakoPredictions.length>=8&&miyakoActualStyles.length>=12
     ?scenarioFor(miyakoPredictions.map(row=>row.predictedStyle))===scenarioFor(miyakoActualStyles.map(row=>row.actualStyle))
@@ -522,7 +545,7 @@ for(const profile of heianProfiles){
   heianHistoryDiagnostics.push({horse:profile.name,priorStarts:priorRuns.length,validFirstCornerRuns:validPrior.length});
   if(validPrior.length>=3){
     const predictedRate=median(validPrior.map(run=>positionRate(run,"first")));
-    heianPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+    heianPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),styleProbabilities:styleProbabilitiesFromRates(validPrior.map(run=>positionRate(run,"first"))),validPriorRuns:validPrior.length});
   }
 }
 const heianActualRows=resultByRace.get(heianRaceCname)||{};
@@ -550,6 +573,9 @@ const heianFullFieldBacktest={
   predictedRunners:heianPredictions.length,
   actualFirstCornerRunners:heianActualStyles.length,
   predictedScenario:scenarioFor(heianPredictions.map(row=>row.predictedStyle)),
+flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(expectedStyleCounts(heianPredictions)).map(([style,value])=>[style,Number(value.toFixed(2))])),
+flexibleExpectedScenario:scenarioForExpectedCounts(expectedStyleCounts(heianPredictions)),
+flexibleScenarioCorrect:heianPredictions.length>=8&&heianActualStyles.length>=12?scenarioForExpectedCounts(expectedStyleCounts(heianPredictions))===scenarioFor(heianActualStyles.map(row=>row.actualStyle)):null,
   actualScenario:scenarioFor(heianActualStyles.map(row=>row.actualStyle)),
   scenarioCorrect:heianPredictions.length>=8&&heianActualStyles.length>=12
     ?scenarioFor(heianPredictions.map(row=>row.predictedStyle))===scenarioFor(heianActualStyles.map(row=>row.actualStyle))
@@ -605,7 +631,7 @@ for (const profile of asoProfiles) {
   asoHistoryDiagnostics.push({horse:profile.name,priorStarts:priorRuns.length,validFirstCornerRuns:validPrior.length});
   if (validPrior.length>=3) {
     const predictedRate = median(validPrior.map(run=>positionRate(run,"first")));
-    asoPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),validPriorRuns:validPrior.length});
+    asoPredictions.push({horse:profile.name,predictedStyle:styleFromRate(predictedRate),styleProbabilities:styleProbabilitiesFromRates(validPrior.map(run=>positionRate(run,"first"))),validPriorRuns:validPrior.length});
   }
 }
 const asoActualRows = resultByRace.get(asoRaceCname) || {};
@@ -632,6 +658,9 @@ const asoFullFieldBacktest = {
   predictedRunners:asoPredictions.length,
   actualFirstCornerRunners:asoActualStyles.length,
   predictedScenario:scenarioFor(asoPredictions.map(row=>row.predictedStyle)),
+flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(expectedStyleCounts(asoPredictions)).map(([style,value])=>[style,Number(value.toFixed(2))])),
+flexibleExpectedScenario:scenarioForExpectedCounts(expectedStyleCounts(asoPredictions)),
+flexibleScenarioCorrect:asoPredictions.length>=8&&asoActualStyles.length>=9?scenarioForExpectedCounts(expectedStyleCounts(asoPredictions))===scenarioFor(asoActualStyles.map(row=>row.actualStyle)):null,
   actualScenario:scenarioFor(asoActualStyles.map(row=>row.actualStyle)),
   scenarioCorrect:asoPredictions.length>=8 && asoActualStyles.length>=9
     ? scenarioFor(asoPredictions.map(row=>row.predictedStyle))===scenarioFor(asoActualStyles.map(row=>row.actualStyle))
@@ -670,7 +699,7 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
    const prior=kokura7PriorRuns.filter(run=>normalizeName(run.profileName)===normalizeName(p.name));
    const valid=prior.map(run=>{const rows=resultByRace.get(run.raceCname)||{};const match=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(p.name));return match?{...run,...match[1]}:run;}).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
    kokura7HistoryDiagnostics.push({horse:p.name,priorStarts:prior.length,validFirstCornerRuns:valid.length});
-   if(valid.length>=3)kokura7Predictions.push({horse:p.name,predictedStyle:styleFromRate(median(valid.map(run=>positionRate(run,"first")))),validPriorRuns:valid.length});
+   if(valid.length>=3)kokura7Predictions.push({horse:p.name,predictedStyle:styleFromRate(median(valid.map(run=>positionRate(run,"first")))),styleProbabilities:styleProbabilitiesFromRates(valid.map(run=>positionRate(run,"first"))),validPriorRuns:valid.length});
  }
  const kokura7ActualRows=resultByRace.get(kokura7RaceCname)||{},kokura7ActualByHorseNo=new Map();
  for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),i=Array.isArray(v.cornerNumbers)?v.cornerNumbers.indexOf(1):-1,pos=i>=0?Number(v.cornerPositions?.[i]):NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualByHorseNo.set(n,{horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
@@ -678,7 +707,10 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
  const kokura7ActualByName=new Map(kokura7ActualStyles.map(x=>[normalizeName(x.horse),x.actualStyle]));
  const kokura7Comparisons=kokura7Predictions.map(x=>{const a=kokura7ActualByName.get(normalizeName(x.horse))||null;return {horse:x.horse,predictedStyle:x.predictedStyle,actualStyle:a,correct:a===null?null:x.predictedStyle===a};});
  const kokura7Matched=kokura7Comparisons.filter(x=>x.correct!==null);
- const kokura7FullFieldBacktest={raceCname:kokura7RaceCname,expectedRunners:15,profilesFound:kokura7Profiles.length,predictedRunners:kokura7Predictions.length,actualFirstCornerRunners:kokura7ActualStyles.length,predictedScenario:scenarioFor(kokura7Predictions.map(x=>x.predictedStyle)),actualScenario:scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)),scenarioCorrect:kokura7Predictions.length>=8&&kokura7ActualStyles.length>=11?scenarioFor(kokura7Predictions.map(x=>x.predictedStyle))===scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)):null,predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(k=>[k,kokura7Predictions.filter(x=>x.predictedStyle===k).length])),actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(k=>[k,kokura7ActualStyles.filter(x=>x.actualStyle===k).length])),individualStyleComparison:{matched:kokura7Matched.length,correct:kokura7Matched.filter(x=>x.correct).length,accuracyPercent:kokura7Matched.length?Number((kokura7Matched.filter(x=>x.correct).length/kokura7Matched.length*100).toFixed(1)):null},styleComparisons:kokura7Comparisons,predictionDetails:kokura7Predictions,historyDiagnostics:kokura7HistoryDiagnostics};
+ const kokura7FullFieldBacktest={raceCname:kokura7RaceCname,expectedRunners:15,profilesFound:kokura7Profiles.length,predictedRunners:kokura7Predictions.length,actualFirstCornerRunners:kokura7ActualStyles.length,predictedScenario:scenarioFor(kokura7Predictions.map(x=>x.predictedStyle)),
+flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(expectedStyleCounts(kokura7Predictions)).map(([style,value])=>[style,Number(value.toFixed(2))])),
+flexibleExpectedScenario:scenarioForExpectedCounts(expectedStyleCounts(kokura7Predictions)),
+flexibleScenarioCorrect:kokura7Predictions.length>=8&&kokura7ActualStyles.length>=11?scenarioForExpectedCounts(expectedStyleCounts(kokura7Predictions))===scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)):null,actualScenario:scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)),scenarioCorrect:kokura7Predictions.length>=8&&kokura7ActualStyles.length>=11?scenarioFor(kokura7Predictions.map(x=>x.predictedStyle))===scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)):null,predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(k=>[k,kokura7Predictions.filter(x=>x.predictedStyle===k).length])),actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(k=>[k,kokura7ActualStyles.filter(x=>x.actualStyle===k).length])),individualStyleComparison:{matched:kokura7Matched.length,correct:kokura7Matched.filter(x=>x.correct).length,accuracyPercent:kokura7Matched.length?Number((kokura7Matched.filter(x=>x.correct).length/kokura7Matched.length*100).toFixed(1)):null},styleComparisons:kokura7Comparisons,predictionDetails:kokura7Predictions,historyDiagnostics:kokura7HistoryDiagnostics};
  if(kokura7Profiles.length!==15||kokura7Predictions.length<8||kokura7ActualStyles.length<11)throw new Error("Kokura 7R full-field backtest has insufficient verified coverage: "+JSON.stringify(kokura7FullFieldBacktest));
 
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
