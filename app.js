@@ -1157,6 +1157,7 @@ function runMarginBacktest(){
  let racesUsed=0,pairs=0,correctWithout=0,correctWith=0,changedOrderPairs=0,tieChangePairs=0;
  let improvedPairs=0,worsenedPairs=0,sameOutcomePairs=0,shiftTotal=0,shiftCount=0,priorRunsUsed=0,marginRunsUsed=0;
  let jurisdictionCoverage={中央:{total:0,margin:0},地方:{total:0,margin:0},不明:{total:0,margin:0}};
+ let raceAverageWithoutTotal=0,raceAverageWithTotal=0,raceAverageRaceCount=0;
  races.forEach(entries=>{
   const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
   if(unique.length<3)return;
@@ -1168,6 +1169,7 @@ function runMarginBacktest(){
    marginRunsUsed+=entry.marginRunCount;
    entry.priorRuns.forEach(run=>{const jurisdiction=runJurisdiction(run);const key=jurisdictionCoverage[jurisdiction]?jurisdiction:'不明';jurisdictionCoverage[key].total++;if(run.marginFetched===true&&Number.isFinite(Number(run.marginToWinner)))jurisdictionCoverage[key].margin++;});
   });
+  let raceCorrectWithout=0,raceCorrectWith=0,racePairs=0;
   for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
    const a=unique[i],b=unique[j];
    if(a.finish===b.finish)continue;
@@ -1184,7 +1186,11 @@ function runMarginBacktest(){
    else sameOutcomePairs++;
    correctWithout+=before;
    correctWith+=after;
+   raceCorrectWithout+=before;
+   raceCorrectWith+=after;
+   racePairs++;
   }
+  if(racePairs){raceAverageWithoutTotal+=raceCorrectWithout/racePairs*100;raceAverageWithTotal+=raceCorrectWith/racePairs*100;raceAverageRaceCount++;}
  });
  const el=$('marginBacktestResult');
  if(!el)return;
@@ -1198,7 +1204,7 @@ function runMarginBacktest(){
  '<p><b>検証レース：</b>'+racesUsed+'レース　<b>比較ペア：</b>'+pairs+'組</p>'+
  '<p><b>着差補正なし：</b>'+base.toFixed(1)+'%　<b>着差補正あり：</b>'+adjusted.toFixed(1)+'%</p>'+
  '<p><b>差：</b>'+(diff>0?'+':'')+diff.toFixed(1)+'ポイント（比較ペア単位）</p>'+
- '<p><b>レース均等平均：</b>補正なし '+raceAverageWithout.toFixed(1)+'% → 補正あり '+raceAverageWith.toFixed(1)+'%（'+(raceAverageDiff>0?'+':'')+raceAverageDiff.toFixed(1)+'ポイント）</p>'+
+ '<p><b>レース均等平均：</b>補正なし '+(raceAverageWithoutTotal/raceAverageRaceCount).toFixed(1)+'% → 補正あり '+(raceAverageWithTotal/raceAverageRaceCount).toFixed(1)+'%（'+((raceAverageWithTotal-raceAverageWithoutTotal)/raceAverageRaceCount>0?'+':'')+((raceAverageWithTotal-raceAverageWithoutTotal)/raceAverageRaceCount).toFixed(1)+'ポイント）</p>'+
  '<p class="muted">レース均等平均は各レースの正解率を計算してから平均し、1レースを1票として扱います。</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changedOrderPairs+'/'+pairs+'組　<b>同点との変化：</b>'+tieChangePairs+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improvedPairs+'組　<b>不正解に悪化：</b>'+worsenedPairs+'組　<b>正誤変化なし：</b>'+sameOutcomePairs+'組</p>'+
