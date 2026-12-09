@@ -174,6 +174,62 @@ const raceCounts = new Map();
 for (const row of observations) raceCounts.set(row.raceCname, (raceCounts.get(row.raceCname)||0)+1);
 const multiHorseRaces = [...raceCounts.values()].filter(value => value >= 3).length;
 
+const classifyWith = (rate, thresholds) => rate <= thresholds.escape ? "escape" :
+  rate <= thresholds.front ? "front" : rate <= thresholds.stalker ? "stalker" : "closer";
+const thresholdCandidates = [];
+for (let escape=0.10; escape<=0.25001; escape+=0.025) {
+  for (let front=0.25; front<=0.45001; front+=0.025) {
+    if (front<=escape) continue;
+    for (let stalker=0.50; stalker<=0.80001; stalker+=0.025) {
+      if (stalker<=front) continue;
+      thresholdCandidates.push({escape:Number(escape.toFixed(3)),front:Number(front.toFixed(3)),stalker:Number(stalker.toFixed(3))});
+    }
+  }
+}
+const balancedAccuracy = (rows, thresholds) => {
+  const recalls = styles.map(style => {
+    const subset = rows.filter(row => row.actual===style);
+    return subset.length ? subset.filter(row=>classifyWith(row.predictedRate,thresholds)===style).length/subset.length : null;
+  }).filter(value=>value!==null);
+  return recalls.length ? recalls.reduce((sum,value)=>sum+value,0)/recalls.length : 0;
+};
+const horseNames = [...new Set(observations.map(row=>row.horse))];
+const cvPredictions = [];
+const foldThresholds = [];
+for (const heldOutHorse of horseNames) {
+  const training = observations.filter(row=>row.horse!==heldOutHorse);
+  const heldOut = observations.filter(row=>row.horse===heldOutHorse);
+  let best = null;
+  for (const thresholds of thresholdCandidates) {
+    const score = balancedAccuracy(training,thresholds);
+    const correct = training.filter(row=>classifyWith(row.predictedRate,thresholds)===row.actual).length;
+    const distance = Math.abs(thresholds.escape-0.15)+Math.abs(thresholds.front-0.35)+Math.abs(thresholds.stalker-0.65);
+    if (!best || score>best.score+1e-9 ||
+        (Math.abs(score-best.score)<=1e-9 && correct>best.correct) ||
+        (Math.abs(score-best.score)<=1e-9 && correct===best.correct && distance<best.distance)) {
+      best={thresholds,score,correct,distance};
+    }
+  }
+  foldThresholds.push(best.thresholds);
+  for (const row of heldOut) {
+    cvPredictions.push({...row,cvPredicted:classifyWith(row.predictedRate,best.thresholds)});
+  }
+}
+const cvCorrect=cvPredictions.filter(row=>row.cvPredicted===row.actual).length;
+const cvAccuracy=count?cvCorrect/count*100:0;
+const cvByClass=Object.fromEntries(styles.map(style=>{
+  const subset=cvPredictions.filter(row=>row.actual===style);
+  return [style,{actual:subset.length,correct:subset.filter(row=>row.cvPredicted===style).length}];
+}));
+const medianValue=key=>median(foldThresholds.map(value=>value[key]));
+const cvThresholdSummary={
+  escape:Number(medianValue("escape").toFixed(3)),
+  front:Number(medianValue("front").toFixed(3)),
+  stalker:Number(medianValue("stalker").toFixed(3)),
+  foldCount:foldThresholds.length,
+  thresholdsVaried:styles.slice(0,3).some(key=>new Set(foldThresholds.map(value=>value[key])).size>1)
+};
+
 console.log(JSON.stringify({
   profileCount: successful.length,
   requestedProfileCount: profileCnames.length,
@@ -197,6 +253,13 @@ console.log(JSON.stringify({
   },
   byActualStyle: byClass,
   confusionMatrixActualRowsPredictedColumns: confusion,
+  leaveOneHorseOutThresholdCalibration: {
+    correct: cvCorrect,
+    accuracyPercent: Number(cvAccuracy.toFixed(1)),
+    differenceVsFixedThresholdsPercentagePoints: Number((cvAccuracy-modelRate).toFixed(1)),
+    byActualStyle: cvByClass,
+    medianTrainingThresholds: cvThresholdSummary
+  },
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   noFutureData: true,
   method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
