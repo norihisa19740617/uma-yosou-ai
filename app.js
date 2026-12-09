@@ -1464,6 +1464,7 @@ async function fetchJraHorseProfiles() {
     const runKey=backtestRunKey(run);
     if(runKey&&!runMap.has(runKey))runMap.set(runKey,run);
     else if(runKey&&runMap.has(runKey)&&run.marginFetched===true)runMap.set(runKey,run);
+    else if(!runKey)runMap.set('UNKEYED|incoming|'+(unkeyedIndex++),run);
    });
    existing.name=p.name||existing.name;
    existing.jraPastRuns=[...runMap.values()].sort((a,b)=>{
