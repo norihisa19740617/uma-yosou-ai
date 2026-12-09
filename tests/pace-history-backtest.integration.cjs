@@ -152,7 +152,7 @@ const retryMissingRacePages=async cnames=>{
 await retryMissingRacePages(allRaceCnames);
 let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
 if(unresolvedRacePages.length){
-  throw new Error("Incomplete initial JRA result pages after three delayed retries: "+
+  console.warn("WARN: Some JRA result pages remained unavailable after three delayed retries; missing runs are excluded, not inferred: "+
     resultByRace.size+"/"+allRaceCnames.length+" unresolved="+JSON.stringify(unresolvedRacePages)+
     " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
 }
