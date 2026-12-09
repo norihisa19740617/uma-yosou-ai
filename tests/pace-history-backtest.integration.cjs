@@ -429,7 +429,7 @@ const elizabethHorseNames = [
   "ステレンボッシュ","ニシノティアモ"
 ];
 const elizabethNameSet = new Set(elizabethHorseNames.map(normalizeName));
-const elizabethProfiles = successful.filter(profile=>elizabethNameSet.has(normalizeName(profile.name)));
+const elizabethProfiles = fetchedProfiles.filter(profile=>elizabethProfileCnames.includes(profile.profileCname)&&elizabethNameSet.has(normalizeName(profile.name)));
 const elizabethPriorRuns = elizabethProfiles.flatMap(profile=>
   (profile.runs||[])
     .filter(run=>dateKey(run.date)<elizabethTargetDate&&run.raceCname)
@@ -487,7 +487,19 @@ const elizabethFullFieldBacktest={
   predictionDetails:elizabethPredictions
 };
 if(elizabethProfiles.length!==18||elizabethPredictions.length<9||elizabethActualStyles.length<14){
-  throw new Error("Elizabeth Queen Cup full-field backtest has insufficient verified coverage: "+JSON.stringify(elizabethFullFieldBacktest));
+  throw new Error("Elizabeth Queen Cup full-field backtest has insufficient verified coverage: "+JSON.stringify({
+    result:elizabethFullFieldBacktest,
+    profileHistoryDiagnostics:elizabethProfiles.map(profile=>{
+      const prior=(profile.runs||[]).filter(run=>dateKey(run.date)<elizabethTargetDate&&run.raceCname);
+      const matched=prior.map(run=>{
+        const rows=resultByRace.get(run.raceCname)||{};
+        const row=Object.entries(rows).find(([name])=>normalizeName(name)===normalizeName(profile.name));
+        const merged=row?{...run,...row[1]}:run;
+        return {date:run.date,raceCname:run.raceCname,matched:Boolean(row),valid:validPositionRun(merged),firstCorner:positionRate(merged,"first")!==null};
+      });
+      return {name:profile.name,cname:profile.profileCname,priorRunCount:prior.length,priorRunChecks:matched};
+    })
+  }));
 }
 
 const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>{
