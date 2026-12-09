@@ -1516,3 +1516,53 @@ $('raceDate').addEventListener('change',maybeAutoFetchRaceInfo);
 $('venue').addEventListener('change',maybeAutoFetchRaceInfo);
 $('raceNo').addEventListener('change',maybeAutoFetchRaceInfo);
 if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceInfo();
+
+// 端末内データのバックアップ／復元（D1移行前の保全用）
+(()=>{
+ const keys=['uma_horses','uma_race','uma_track_conditions_v1','uma_margin_backtest_archive_v1'];
+ const status=document.getElementById('backupStatus');
+ const fileInput=document.getElementById('backupFile');
+ const setStatus=message=>{if(status)status.textContent=message;};
+ const readJson=(key,fallback)=>{
+  const raw=localStorage.getItem(key);
+  if(raw===null)return fallback;
+  return JSON.parse(raw);
+ };
+ document.getElementById('exportBackup')?.addEventListener('click',()=>{
+  try{
+   const data={};
+   keys.forEach(key=>{data[key]=readJson(key,key==='uma_horses'||key==='uma_margin_backtest_archive_v1'?[]:{});});
+   const backup={format:'UMA-YOSOU-AI-BACKUP',version:1,createdAt:new Date().toISOString(),data,
+    counts:{horses:data.uma_horses.length,archivedHorses:data.uma_margin_backtest_archive_v1.length,trackDays:Object.keys(data.uma_track_conditions_v1).length}};
+   const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+   const url=URL.createObjectURL(blob),link=document.createElement('a');
+   link.href=url;link.download='uma-yosou-ai-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   setStatus('バックアップを作成しました。登録馬 '+backup.counts.horses+'頭／検証履歴 '+backup.counts.archivedHorses+'頭／馬場情報 '+backup.counts.trackDays+'開催分。ファイルが端末に保存されたことを確認してください。');
+  }catch(error){setStatus('バックアップに失敗しました：'+error.message);}
+ });
+ document.getElementById('chooseBackup')?.addEventListener('click',()=>fileInput?.click());
+ fileInput?.addEventListener('change',async()=>{
+  const file=fileInput.files?.[0];if(!file)return;
+  try{
+   if(file.size>25*1024*1024)throw new Error('ファイルは25MB以下にしてください。');
+   const backup=JSON.parse(await file.text());
+   if(backup?.format!=='UMA-YOSOU-AI-BACKUP'||backup.version!==1||!backup.data)throw new Error('UMA予想AIのバックアップファイルではありません。');
+   const d=backup.data;
+   if(!Array.isArray(d.uma_horses)||!Array.isArray(d.uma_margin_backtest_archive_v1)||
+      !d.uma_race||typeof d.uma_race!=='object'||Array.isArray(d.uma_race)||
+      !d.uma_track_conditions_v1||typeof d.uma_track_conditions_v1!=='object'||Array.isArray(d.uma_track_conditions_v1)||
+      d.uma_horses.some(x=>!x||typeof x!=='object')||d.uma_margin_backtest_archive_v1.some(x=>!x||typeof x!=='object')){
+    throw new Error('バックアップ内のデータ形式が正しくありません。現在のデータは変更していません。');
+   }
+   const summary='作成日時：'+(backup.createdAt||'不明')+'\n登録馬：'+d.uma_horses.length+'頭\n検証履歴：'+d.uma_margin_backtest_archive_v1.length+'頭\n馬場情報：'+Object.keys(d.uma_track_conditions_v1).length+'開催分\n\n現在の端末データ4種類をこの内容で置き換えます。復元しますか？';
+   if(!confirm(summary))return;
+   const previous={};keys.forEach(key=>{previous[key]=localStorage.getItem(key);});
+   try{keys.forEach(key=>localStorage.setItem(key,JSON.stringify(d[key])));}
+   catch(error){keys.forEach(key=>{if(previous[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[key]);});throw error;}
+   setStatus('復元しました。保存データを読み直すため、アプリを再読み込みします。');
+   location.reload();
+  }catch(error){setStatus('復元できませんでした：'+error.message);}
+  finally{fileInput.value='';}
+ });
+})();
