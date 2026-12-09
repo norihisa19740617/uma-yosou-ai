@@ -100,9 +100,25 @@ for (let index=0; index<allRaceCnames.length; index+=12) {
   marginFailures.push(...Object.entries(marginPayload.data?.failures || {}));
   if (index + 12 < allRaceCnames.length) await new Promise(resolve => setTimeout(resolve, 300));
 }
-if (resultByRace.size !== allRaceCnames.length) {
-  throw new Error("Incomplete JRA result pages; refusing to report a complete backtest: " +
-    resultByRace.size + "/" + allRaceCnames.length + " failures=" + JSON.stringify(marginFailures));
+for(let attempt=0;attempt<2;attempt++){
+  const missing=allRaceCnames.filter(cname=>!resultByRace.has(cname));
+  if(!missing.length)break;
+  await new Promise(resolve=>setTimeout(resolve,1500*(attempt+1)));
+  for(let index=0;index<missing.length;index+=12){
+    const batch=missing.slice(index,index+12);
+    const retryQuery=new URLSearchParams({cname:batch.join(",")});
+    const retryResponse=await fetch(worker+"/margins?"+retryQuery,{signal:AbortSignal.timeout(90000)});
+    if(!retryResponse.ok)continue;
+    const retryPayload=await retryResponse.json();
+    for(const [raceCname,rows] of Object.entries(retryPayload.data?.results||{})){
+      resultByRace.set(raceCname,rows);
+    }
+  }
+}
+const unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
+if (unresolvedRacePages.length) {
+  throw new Error("Incomplete JRA result pages after two delayed retries; refusing to report a complete backtest: " +
+    resultByRace.size + "/" + allRaceCnames.length + " unresolved=" + JSON.stringify(unresolvedRacePages));
 }
 const normalizeName = value => String(value || "").normalize("NFKC")
   .replace(/[（(【\[].*?[）)】\]]/g, "")
@@ -416,8 +432,8 @@ console.log(JSON.stringify({
   profileRunCount,
   uniqueRacePagesRequested: allRaceCnames.length,
   racePagesFetched: resultByRace.size,
-  racePageFailures: marginFailures.length,
-  racePageFailureSamples: marginFailures.slice(0,5),
+  racePageFailures: unresolvedRacePages.length,
+  racePageFailureSamples: unresolvedRacePages.slice(0,5),
   paceHistoryRuns: paceRunCount,
   matchedPaceHistoryRuns: matchedPaceRuns,
   raceLinks,
