@@ -73,21 +73,21 @@ const asoProfileCnames = [
   "pw01dud102022104796/12"
 ];
 const kokura7ProfileCnames = [
-  "sj01ude102023103919/5F",
-  "sj01ude102023110043/25",
-  "sj01ude102023104411/C1",
-  "sj01ude102019104261/8C",
-  "sj01ude102023103884/5F",
-  "sj01ude102023102469/CB",
-  "sj01ude102022100725/E8",
-  "sj01ude102023107059/A2",
-  "sj01ude102023103677/46",
-  "sj01ude102019103506/0F",
-  "sj01ude102021103316/C8",
-  "sj01ude102022104403/0B",
-  "sj01ude102023103092/01",
-  "sj01ude102022110141/E4",
-  "sj01ude102022106585/80"
+  "pw01dud102023103919/EA",
+  "pw01dud102023110043/B0",
+  "pw01dud102023104411/4C",
+  "pw01dud102019104261/17",
+  "pw01dud102023103884/EA",
+  "pw01dud102023102469/56",
+  "pw01dud102022100725/73",
+  "pw01dud102023107059/2D",
+  "pw01dud102023103677/D1",
+  "pw01dud102019103506/9A",
+  "pw01dud102021103316/53",
+  "pw01dud102022104403/96",
+  "pw01dud102023103092/8C",
+  "pw01dud102022110141/6F",
+  "pw01dud102022106585/0B"
 ];
 const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames])];
 
@@ -128,28 +128,14 @@ const median = values => {
 };
 
 const profileMap = new Map();
-// Small batches reduce upstream JRA/Worker 502s; retry transient HTTP and payload failures.
-for (let offset=0; offset<allProfileCnames.length; offset+=5) {
-  const batch = allProfileCnames.slice(offset, offset+5);
+for (let offset=0; offset<allProfileCnames.length; offset+=18) {
+  const batch = allProfileCnames.slice(offset, offset+18);
   const query = new URLSearchParams({ cname: batch.join(",") });
-  let payload = null;
-  let lastError = null;
-  for (let attempt=0; attempt<4; attempt++) {
-    try {
-      const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      payload = await response.json();
-      if (!payload.ok) throw new Error(JSON.stringify(payload));
-      lastError = null;
-      break;
-    } catch (error) {
-      lastError = error;
-      if (attempt<3) await new Promise(resolve => setTimeout(resolve, 1500*(attempt+1)));
-    }
-  }
-  if (lastError) throw new Error("Worker profile batch failed after retries ("+batch.length+" profiles): "+lastError.message);
+  const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(180000) });
+  if (!response.ok) throw new Error("Worker profile request HTTP " + response.status);
+  const payload = await response.json();
+  if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
   for (const profile of payload.data?.profiles || []) profileMap.set(profile.profileCname, profile);
-  if (offset+5<allProfileCnames.length) await new Promise(resolve=>setTimeout(resolve,500));
 }
 for (let attempt=0; attempt<2; attempt++) {
   const failed = [...profileMap.values()].filter(profile => !profile.ok);
@@ -629,8 +615,8 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
 
 
  // Independent full-field verification: 2026-07-12 Kokura 7R (dirt 1700m).
- // Horse 9 stopped; actual first-corner coverage excludes that non-finisher.
- const kokura7RaceCname="sw01sde0110202602060720260712/40",kokura7TargetDate=20260712;
+ // Horse 9 later stopped, but its official first-corner position is recorded and remains part of first-corner coverage.
+ const kokura7RaceCname="pw01sde0110202602060720260712/B3",kokura7TargetDate=20260712;
  const kokura7HorseNames=["オオツカ","ラブインアクション","コルヴァス","メイショウオグマ","キリオス","タマモスカイ","テーオーノーベル","ジュンプリメーロ","ヴィエントデコラ","エアフォースワン","リアルペガサス","ニシノミチアキ","セルジュバローズ","ジェバーダ","キアヌ"];
  const kokura7NameSet=new Set(kokura7HorseNames.map(normalizeName));
  const kokura7Profiles=fetchedProfiles.filter(p=>kokura7ProfileCnames.includes(p.profileCname)&&kokura7NameSet.has(normalizeName(p.name)));
