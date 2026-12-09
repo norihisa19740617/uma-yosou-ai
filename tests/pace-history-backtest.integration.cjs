@@ -212,7 +212,7 @@ if(unresolvedRacePages.length){
 const expandedRaceCnames=allRaceCnames;
 const expandedProfiles=recentRunsByProfile;
 const normalizeName = value => String(value || "").normalize("NFKC")
-  .replace(/^マルチ/, "")
+  .replace(/^(?:マルチ|マルガイ)/, "")
   .replace(/[（(【\[].*?[）)】\]]/g, "")
   .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g, "")
   .replace(/[\s　]+/g, "").replace(/[・･]/g, "").trim();
@@ -630,8 +630,9 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
    kokura7HistoryDiagnostics.push({horse:p.name,priorStarts:prior.length,validFirstCornerRuns:valid.length});
    if(valid.length>=3)kokura7Predictions.push({horse:p.name,predictedStyle:styleFromRate(median(valid.map(run=>positionRate(run,"first")))),validPriorRuns:valid.length});
  }
- const kokura7ActualRows=resultByRace.get(kokura7RaceCname)||{},kokura7ActualStyles=[];
- for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),i=Array.isArray(v.cornerNumbers)?v.cornerNumbers.indexOf(1):-1,pos=i>=0?Number(v.cornerPositions?.[i]):NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualStyles.push({horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
+ const kokura7ActualRows=resultByRace.get(kokura7RaceCname)||{},kokura7ActualByHorseNo=new Map();
+ for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),i=Array.isArray(v.cornerNumbers)?v.cornerNumbers.indexOf(1):-1,pos=i>=0?Number(v.cornerPositions?.[i]):NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualByHorseNo.set(n,{horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
+ const kokura7ActualStyles=[...kokura7ActualByHorseNo.values()];
  const kokura7ActualByName=new Map(kokura7ActualStyles.map(x=>[normalizeName(x.horse),x.actualStyle]));
  const kokura7Comparisons=kokura7Predictions.map(x=>{const a=kokura7ActualByName.get(normalizeName(x.horse))||null;return {horse:x.horse,predictedStyle:x.predictedStyle,actualStyle:a,correct:a===null?null:x.predictedStyle===a};});
  const kokura7Matched=kokura7Comparisons.filter(x=>x.correct!==null);
