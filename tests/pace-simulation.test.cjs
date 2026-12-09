@@ -24,6 +24,7 @@ vm.runInContext(
 const history = positions => positions.map(position => ({
   paceFetched: true,
   cornerPositions: [position, position],
+  cornerNumbers: [1, 2],
   fieldSize: 16
 }));
 const inferred = positions => context.inferredRunningStyle({
@@ -35,16 +36,21 @@ assert.equal(inferred([1, 2, 1]), "escape");
 assert.equal(inferred([4, 5, 6]), "front");
 assert.equal(inferred([9, 10, 11]), "stalker");
 assert.equal(inferred([13, 14, 15]), "closer");
+const laterCornerOnly = context.inferredRunningStyle({
+  runningStyle: "unknown",
+  jraPastRuns: history([1, 1, 1]).map(run => ({...run, cornerNumbers:[3,4]}))
+});
+assert.equal(laterCornerOnly, null, "3rd/4th-corner-only records must not be mistaken for first-corner style");
 assert.equal(inferred([1, 2]), null, "fewer than three usable runs must remain unknown");
 
 const manual = { runningStyle: "closer", jraPastRuns: history([1, 1, 1]) };
 assert.equal(context.effectiveRunningStyle(manual), "closer", "manual style must take priority");
 
 const paceRuns = [
-  { paceFetched:true, cornerPositions:[2,3,5,6], fieldSize:16, last3F:35.5, lapTimes:[11,12,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
-  { paceFetched:true, cornerPositions:[3,4,6,8], fieldSize:16, last3F:36.0, lapTimes:[12,11,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
-  { paceFetched:true, cornerPositions:[1,2,2,3], fieldSize:16, last3F:35.0, lapTimes:[11,12,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
-  { paceFetched:true, cornerPositions:[1,1,1,1], fieldSize:16, last3F:30.0, lapTimes:[10,10,10,10,10,10], surface:"芝", distance:1800 }
+  { paceFetched:true, cornerPositions:[2,3,5,6], cornerNumbers:[1,2,3,4], fieldSize:16, last3F:35.5, lapTimes:[11,12,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
+  { paceFetched:true, cornerPositions:[3,4,6,8], cornerNumbers:[1,2,3,4], fieldSize:16, last3F:36.0, lapTimes:[12,11,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
+  { paceFetched:true, cornerPositions:[1,2,2,3], cornerNumbers:[1,2,3,4], fieldSize:16, last3F:35.0, lapTimes:[11,12,12,12,12,12,12,12,12], surface:"ダート", distance:1800 },
+  { paceFetched:true, cornerPositions:[1,1,1,1], cornerNumbers:[1,2,3,4], fieldSize:16, last3F:30.0, lapTimes:[10,10,10,10,10,10], surface:"芝", distance:1800 }
 ];
 const paceProfile = context.jraPaceHistory({ jraPastRuns: paceRuns });
 assert.equal(paceProfile.count, 3, "same-surface, similar-distance runs are selected");
