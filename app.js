@@ -154,21 +154,48 @@ function effectiveHistoryField(h,key){
  return auto&&Number.isFinite(auto[key])?auto[key]:0;
 }
 function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
+function inferredRunningStyle(h){
+ const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
+  .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&Number(run.fieldSize)>1&&Number(run.cornerPositions[0])>0)
+  .slice(0,5);
+ if(runs.length<3)return null;
+ const rates=runs.map(run=>Math.min(1,Number(run.cornerPositions[0])/Number(run.fieldSize))).sort((a,b)=>a-b);
+ const middle=Math.floor(rates.length/2);
+ const median=rates.length%2?rates[middle]:(rates[middle-1]+rates[middle])/2;
+ if(median<=0.15)return 'escape';
+ if(median<=0.35)return 'front';
+ if(median<=0.65)return 'stalker';
+ return 'closer';
+}
+function effectiveRunningStyle(h){
+ const manual=h.runningStyle;
+ return manual&&manual!=='unknown'?manual:inferredRunningStyle(h);
+}
+function paceCoverage(){
+ const known=horses.filter(h=>effectiveRunningStyle(h)).length;
+ return {known,total:horses.length,ratio:horses.length?known/horses.length:0};
+}
 function currentScenario(){
- const known=horses.filter(h=>h.runningStyle&&h.runningStyle!=='unknown');
- const escapes=known.filter(h=>h.runningStyle==='escape').length;
- const fronts=known.filter(h=>h.runningStyle==='front').length;
+ const styles=horses.map(h=>effectiveRunningStyle(h)).filter(Boolean);
+ const coverage=paceCoverage();
+ if(!styles.length||coverage.ratio<0.5)return 'average';
+ const escapes=styles.filter(style=>style==='escape').length;
+ const fronts=styles.filter(style=>style==='front').length;
  const frontCount=escapes+fronts;
  if(escapes>=3||(escapes>=2&&frontCount>=5))return 'high';
  if(escapes===0&&frontCount<=2)return 'slow';
  return 'average';
 }
 function paceAdjustment(h){
- if(!h.runningStyle||h.runningStyle==='unknown')return 0;
- return paceImpact(h.runningStyle,currentScenario())*0.5;
+ const style=effectiveRunningStyle(h);
+ if(!style)return 0;
+ const coverage=paceCoverage();
+ if(coverage.ratio<0.5)return 0;
+ return paceImpact(style,currentScenario())*0.5*Math.min(1,coverage.ratio/0.75);
 }
 function effectivePace(h){
- return Math.max(0,Math.min(10,(Number(h.pace)||0)+paceAdjustment(h)));
+ const base=Number.isFinite(Number(h.pace))?Number(h.pace):5;
+ return Math.max(0,Math.min(10,base+paceAdjustment(h)));
 }
 function currentTrackData(){
  const key=currentTrackKey();
@@ -204,7 +231,11 @@ function rawScore(h){
 }
 function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 function score(h){const raw=rawScore(h),rp=ratingPoints(h);return rp===null?raw/85*100:raw+rp;}
-function styleLabel(h){return ({escape:'逃げ',front:'先行',stalker:'差し',closer:'追込',自在:'自在',unknown:'未確認'})[h.runningStyle||'unknown']||'未確認';}
+function styleLabel(h){
+ const style=effectiveRunningStyle(h);
+ const label=({escape:'逃げ',front:'先行',stalker:'差し',closer:'追込',自在:'自在'})[style]||'未確認';
+ return style&&(!h.runningStyle||h.runningStyle==='unknown')?label+'（JRA過去走から推定）':label;
+}
 function markFor(i){return ['◎','○','▲','☆','△'][i]||'・';}
 function persist(){localStorage.setItem('uma_horses',JSON.stringify(horses));render();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -310,7 +341,7 @@ $('importEntries').onclick=()=>{
   const old=horses.find(x=>String(x.no)===item.no&&x.name===item.name);
   if(old){old.jockey=item.jockey;updated++;}
   else{
-   horses.push({id:String(Date.now())+'-'+item.no+'-'+added,no:item.no,name:item.name,jockey:item.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+   horses.push({id:String(Date.now())+'-'+item.no+'-'+added,no:item.no,name:item.name,jockey:item.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
    added++;
   }
  }
@@ -335,26 +366,29 @@ function paceImpact(style,scenario){
 }
 function impactText(n){return n>=2?'有利':n===1?'やや有利':n===0?'中立':n===-1?'やや不利':'不利';}
 $('runSimulation').onclick=()=>{
- if(!horses.length){$('paceResult').innerHTML='先に馬を登録してください。';return;}
- const known=horses.filter(h=>h.runningStyle&&h.runningStyle!=='unknown');
- if(!known.length){$('paceResult').innerHTML='脚質が未入力です。②出馬表の登録で各馬の脚質を選んでください。';return;}
- const count=k=>known.filter(h=>h.runningStyle===k).length;
- const escapes=count('escape'),fronts=count('front'),frontCount=escapes+fronts;
- const likely=currentScenario();
- let reason='';
- if(likely==='high')reason='逃げ馬が複数おり、先行争いも激しくなる可能性があります。';
- else if(likely==='slow')reason='逃げ馬が見当たらず、前に行く馬も少ないため落ち着く可能性があります。';
- else reason='逃げ・先行の構成から、極端なペースにはなりにくい想定です。';
- const names={slow:'スローペース',average:'平均ペース',high:'ハイペース'};
- const scenarios=['slow','average','high'];
- let out='<div class="info"><b>想定ペース：'+names[likely]+'</b><br>逃げ '+escapes+'頭／先行 '+fronts+'頭／脚質入力済み '+known.length+'頭<br>'+reason+'</div>';
- out+=scenarios.map(sc=>{
-  const sorted=[...known].sort((a,b)=>paceImpact(b.runningStyle,sc)-paceImpact(a.runningStyle,sc));
-  const isLikely=sc===likely?'（今回の中心想定）':'';
-  return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(paceImpact(h.runningStyle,sc))+'</div>').join('')+'</div>';
- }).join('');
- out+='<p class="muted" style="margin-top:10px">※脚質入力に基づく簡易シミュレーションです。枠順・騎手の出方・馬場・当日の気配は未反映です。展開評価は既存の「展開・脚質」10点枠内だけに±最大1.0点で反映し、別項目として二重加算しません。</p>';
- $('paceResult').innerHTML=out;
+  if(!horses.length){$('paceResult').innerHTML='先に馬を登録してください。';return;}
+  const styleOf=h=>effectiveRunningStyle(h);
+  const known=horses.filter(h=>styleOf(h));
+  if(!known.length){$('paceResult').innerHTML='脚質が未入力です。JRA公式の過去成績を取得するか、各馬の脚質を選んでください。';return;}
+  const count=k=>known.filter(h=>styleOf(h)===k).length;
+  const escapes=count('escape'),fronts=count('front');
+  const likely=currentScenario(),coverage=paceCoverage();
+  const inferredCount=known.filter(h=>!h.runningStyle||h.runningStyle==='unknown').length;
+  let reason='';
+  if(coverage.ratio<0.5)reason='脚質情報が半数未満のため、中心ペースの判定と採点補正は停止しています。未確認馬の脚質を補ってください。';
+  else if(likely==='high')reason='逃げ馬が複数おり、先行争いも激しくなる可能性があります。';
+  else if(likely==='slow')reason='逃げ馬が見当たらず、前に行く馬も少ないため落ち着く可能性があります。';
+  else reason='逃げ・先行の構成から、極端なペースにはなりにくい想定です。';
+  const names={slow:'スローペース',average:'平均ペース',high:'ハイペース'};
+  const scenarios=['slow','average','high'];
+  let out='<div class="info"><b>想定ペース：'+names[likely]+'</b><br>逃げ '+escapes+'頭／先行 '+fronts+'頭／脚質確認 '+coverage.known+'/'+coverage.total+'頭（過去走からの推定 '+inferredCount+'頭）<br>'+reason+'</div>';
+  out+=scenarios.map(sc=>{
+   const sorted=[...known].sort((a,b)=>paceImpact(styleOf(b),sc)-paceImpact(styleOf(a),sc));
+   const isLikely=sc===likely?'（今回の中心想定）':'';
+   return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(paceImpact(styleOf(h),sc))+'</div>').join('')+'</div>';
+  }).join('');
+  out+='<p class="muted" style="margin-top:10px">※手動脚質を優先し、未入力馬はJRA公式過去成績のコーナー通過順位が3走以上ある場合のみ推定します。脚質確認率が50%未満の場合は中心ペース判定と採点補正を停止します。展開評価は既存の「展開・脚質」10点枠内だけに最大±1.0点で反映し、二重加算しません。ラップタイムは取得・保存しますが、現段階では展開採点に未使用です。</p>';
+  $('paceResult').innerHTML=out;
 };
 
 function combos(arr){const out=[];for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++)out.push([arr[i],arr[j]]);return out;}
@@ -800,7 +834,7 @@ umaOcrButton.onclick = async () => {
             const old=horses.find(h=>String(h.no)===entry.no && h.name===entry.name);
             if (old) { old.jockey=entry.jockey; updated++; }
             else {
-              horses.push({id:String(Date.now())+'-ocr-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+              horses.push({id:String(Date.now())+'-ocr-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
               added++;
             }
           });
@@ -1037,7 +1071,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
       if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:0,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
@@ -1421,6 +1455,8 @@ async function fetchJraHorseProfiles() {
   profiles.filter(p=>p.ok).forEach(profile=>{
    const key=normalizeHorseName(profile.name);
    profile.marginCnameCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname).length;
+   profile.paceTargetCount=profile.marginCnameCount;
+   profile.paceMatchedCount=0;
    profile.marginPageCount=pageCount;
    profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)).map(normalizeHorseName)).size,0);
    profile.marginProfileName=profile.name||'';
@@ -1445,6 +1481,10 @@ async function fetchJraHorseProfiles() {
     let margin=rows[key];
     if(!margin){
      for(const [name,value] of Object.entries(rows)){if(normalizeHorseName(name)===key){margin=value;break;}}
+    }
+    if(margin?.paceFetched===true){
+     Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
+     profile.paceMatchedCount++;
     }
     if(margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin.status||'着差対象外';}
     else if(margin?.marginFetched){Object.assign(run,margin);profile.marginMatchedCount++;}
@@ -1484,6 +1524,8 @@ async function fetchJraHorseProfiles() {
   persist();
   const marginMatches=profiles.reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
   const marginTargets=profiles.reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
+  const paceMatches=profiles.reduce((sum,p)=>sum+(Number(p.paceMatchedCount)||0),0);
+  const paceTargets=profiles.reduce((sum,p)=>sum+(Number(p.paceTargetCount)||0),0);
   const marginUnmatched=profiles.reduce((sum,p)=>sum+(Array.isArray(p.marginUnmatchedRuns)?p.marginUnmatchedRuns.length:0),0);
   const marginNotApplicable=profiles.reduce((sum,p)=>sum+(Number(p.marginNotApplicableCount)||0),0);
   const marginCnames=profiles.reduce((sum,p)=>sum+(Number(p.marginCnameCount)||0),0);
@@ -1493,7 +1535,7 @@ async function fetchJraHorseProfiles() {
   const resultNames=(profiles.find(p=>Array.isArray(p.marginResultNameSample)&&p.marginResultNameSample.length)?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
   const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
   const unmatchedText=unmatched.length?' 未照合例：'+unmatched.slice(0,3).join('／')+'。':'';
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。'+unmatchedText+'着差を照合できなかった過去走は、着差補正に使用していません。';
+  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。';
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は変更していません。';
  }finally{button.disabled=false;}
