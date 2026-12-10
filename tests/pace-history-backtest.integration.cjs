@@ -114,9 +114,11 @@ const positionRate = (run, mode) => {
   const cornerNumbers = (run.cornerNumbers || []).map(Number);
   if (!positions.length || positions.some(value => !Number.isFinite(value) || value<1 || value>field) ||
       cornerNumbers.length !== positions.length) return null;
-  if (mode==="first") {
+  if (mode==="first" || mode==="fallback") {
     const firstCornerIndex=cornerNumbers.indexOf(1);
-    return firstCornerIndex<0?null:positions[firstCornerIndex]/field;
+    if(firstCornerIndex>=0)return positions[firstCornerIndex]/field;
+    if(mode==="first")return null;
+    return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
   }
   if (mode==="last") return positions.at(-1)/field;
   return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
@@ -254,6 +256,7 @@ for (const profile of expandedProfiles) {
   paceRunCount += profile.runs.filter(validPositionRun).length;
 }
 const observations = [];
+const fallbackObservations = [];
 for (const profile of expandedProfiles) {
   const runs = profile.runs;
   for (let index=0; index<runs.length; index++) {
@@ -300,7 +303,7 @@ for (const profile of expandedProfiles) {
       };
     }
     const signals = {};
-    for (const mode of ["first","last","mean"]) {
+    for (const mode of ["first","last","mean","fallback"]) {
       const sourceRuns=mode==="first"?priorFirstCornerRuns:prior;
       const priorRates = sourceRuns.map(run=>positionRate(run,mode)).filter(value=>value!==null);
       const actualRate = positionRate(target,mode);
@@ -316,6 +319,19 @@ for (const profile of expandedProfiles) {
       };
     }
     const first=signals.first;
+    if(signals.fallback){
+      fallbackObservations.push({
+        horse:profile.name,
+        raceCname:target.raceCname,
+        targetHasFirstCorner:positionRate(target,"first")!==null,
+        predicted:signals.fallback.predicted,
+        persistence:signals.fallback.persistence,
+        actual:signals.fallback.actual,
+        predictedRate:signals.fallback.predictedRate,
+        persistenceRate:signals.fallback.persistenceRate,
+        actualRate:signals.fallback.actualRate
+      });
+    }
     if(!first)continue;
     const priorFirstCornerRates=priorFirstCornerRuns.map(run=>positionRate(run,"first")).filter(rate=>rate!==null);
     const priorEscapeCount=priorFirstCornerRates.filter(rate=>rate<=0.15).length;
@@ -870,6 +886,14 @@ for (const heldOutHorse of horseNames) {
     cvPredictions.push({...row,cvPredicted:classifyWith(row.predictedRate,best.thresholds)});
   }
 }
+const fallbackNoFirst=fallbackObservations.filter(row=>!row.targetHasFirstCorner);
+const fallbackNoFirstMetrics={
+  observations:fallbackNoFirst.length,
+  modelAccuracyPercent:fallbackNoFirst.length?Number((fallbackNoFirst.filter(row=>row.predicted===row.actual).length/fallbackNoFirst.length*100).toFixed(1)):null,
+  latestRunBaselineAccuracyPercent:fallbackNoFirst.length?Number((fallbackNoFirst.filter(row=>row.persistence===row.actual).length/fallbackNoFirst.length*100).toFixed(1)):null,
+  positionMae:fallbackNoFirst.length?Number((fallbackNoFirst.reduce((sum,row)=>sum+Math.abs(row.predictedRate-row.actualRate),0)/fallbackNoFirst.length).toFixed(4)):null,
+  latestRunPositionMae:fallbackNoFirst.length?Number((fallbackNoFirst.reduce((sum,row)=>sum+Math.abs(row.persistenceRate-row.actualRate),0)/fallbackNoFirst.length).toFixed(4)):null
+};
 const cvCorrect=cvPredictions.filter(row=>row.cvPredicted===row.actual).length;
 const cvAccuracy=count?cvCorrect/count*100:0;
 const cvByClass=Object.fromEntries(styles.map(style=>{
@@ -899,7 +923,7 @@ const scopeMetrics=Object.fromEntries(["all","sameSurface","sameSurfaceDistance"
     actualDataScopeUsed:usage
   }];
 }));
-const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
+const signalMetrics=Object.fromEntries(["first","last","mean","fallback"].map(mode=>{
   const rows=observations.filter(row=>row.signals?.[mode]);
   const total=rows.length;
   const correct=rows.filter(row=>row.signals[mode].predicted===row.signals[mode].actual).length;
@@ -944,6 +968,7 @@ console.log(JSON.stringify({
   byActualStyle: byClass,
   confusionMatrixActualRowsPredictedColumns: confusion,
   positionSignalComparison: signalMetrics,
+  fallbackWithoutFirstCornerBacktest: fallbackNoFirstMetrics,
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   historyScopeComparison: scopeMetrics,
   leaveOneHorseOutThresholdCalibration: {
