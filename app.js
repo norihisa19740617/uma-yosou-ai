@@ -155,12 +155,13 @@ function effectiveHistoryField(h,key){
 }
 function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
 function inferredRunningStyle(h){
- const firstCornerPosition=run=>{
+ const firstRecordedCornerPosition=run=>{
   const cornerNumbers=Array.isArray(run.cornerNumbers)?run.cornerNumbers:[];
   const positions=Array.isArray(run.cornerPositions)?run.cornerPositions:[];
-  const index=cornerNumbers.indexOf(1);
-  if(index<0||index>=positions.length)return null;
-  const position=Number(positions[index]),field=Number(run.fieldSize);
+  // JRA records different first available corners by race distance (e.g. 1200m: 3C, 1600m: 2C).
+  // Use the earliest corner actually recorded, rather than requiring 1C.
+  if(!cornerNumbers.length||cornerNumbers.length!==positions.length)return null;
+  const position=Number(positions[0]),field=Number(run.fieldSize);
   return Number.isFinite(position)&&Number.isFinite(field)&&field>1&&position>0&&position<=field?position:null;
  };
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
