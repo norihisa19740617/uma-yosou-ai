@@ -114,12 +114,8 @@ const positionRate = (run, mode) => {
   const cornerNumbers = (run.cornerNumbers || []).map(Number);
   if (!positions.length || positions.some(value => !Number.isFinite(value) || value<1 || value>field) ||
       cornerNumbers.length !== positions.length) return null;
-  if (mode==="first" || mode==="fallback") {
-    const firstCornerIndex=cornerNumbers.indexOf(1);
-    if(firstCornerIndex>=0)return positions[firstCornerIndex]/field;
-    if(mode==="first")return null;
-    return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
-  }
+  if (mode==="first") return positions[0]/field; // earliest corner recorded by JRA for that race distance
+  if (mode==="fallback") return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
   if (mode==="last") return positions.at(-1)/field;
   return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
 };
@@ -323,7 +319,7 @@ for (const profile of expandedProfiles) {
       fallbackObservations.push({
         horse:profile.name,
         raceCname:target.raceCname,
-        targetHasFirstCorner:positionRate(target,"first")!==null,
+        targetHasFirstCorner:(target.cornerNumbers||[]).includes(1),
         predicted:signals.fallback.predicted,
         persistence:signals.fallback.persistence,
         actual:signals.fallback.actual,
