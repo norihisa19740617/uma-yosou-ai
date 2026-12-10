@@ -165,10 +165,10 @@ function inferredRunningStyle(h){
  };
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
   .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
-   Array.isArray(run.cornerNumbers)&&run.cornerNumbers.length===run.cornerPositions.length&&firstCornerPosition(run)!==null)
+   Array.isArray(run.cornerNumbers)&&run.cornerNumbers.length===run.cornerPositions.length&&firstRecordedCornerPosition(run)!==null)
   .slice(0,5);
  if(runs.length<3)return null;
- const rates=runs.map(run=>Math.min(1,firstCornerPosition(run)/Number(run.fieldSize))).sort((a,b)=>a-b);
+ const rates=runs.map(run=>Math.min(1,firstRecordedCornerPosition(run)/Number(run.fieldSize))).sort((a,b)=>a-b);
  const middle=Math.floor(rates.length/2);
  const median=rates.length%2?rates[middle]:(rates[middle-1]+rates[middle])/2;
  if(median<=0.15)return 'escape';
@@ -435,7 +435,7 @@ $('runSimulation').onclick=()=>{
    const isLikely=sc===likely?'（今回の中心想定）':'';
    return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(paceImpact(styleOf(h),sc))+'</div>').join('')+'</div>';
   }).join('');
-  out+='<p class="muted" style="margin-top:10px">※手動脚質を優先し、未入力馬はJRA公式過去成績に1コーナー通過順位が3走以上ある場合のみ推定します。脚質確認率が50%未満の場合は中心ペース判定と採点補正を停止します。展開評価は既存の「展開・脚質」10点枠内だけに最大±1.0点で反映し、二重加算しません。ラップタイムは取得・保存しますが、現段階では展開採点に未使用です。</p>';
+  out+='<p class="muted" style="margin-top:10px">※手動脚質を優先し、未入力馬はJRA公式過去成績に距離に応じてJRA公式に記録された最初のコーナー通過順位が3走以上ある場合のみ推定します。脚質確認率が50%未満の場合は中心ペース判定と採点補正を停止します。展開評価は既存の「展開・脚質」10点枠内だけに最大±1.0点で反映し、二重加算しません。ラップタイムは取得・保存しますが、現段階では展開採点に未使用です。</p>';
   $('paceResult').innerHTML=out;
 };
 
