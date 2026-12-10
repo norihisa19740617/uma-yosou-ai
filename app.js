@@ -1366,6 +1366,7 @@ function runGoingBacktest(){
    if(!races.has(raceKey))races.set(raceKey,[]);
    races.get(raceKey).push({
     id:h.id||h.profileCname||h.name||String(h.no),name:h.name,
+    fieldSize:Number(run.fieldSize)||null,
     finish:Number(run.finish),without,withGoing,
     priorRunCount:prior.length,conditionRunCount:matching.length,
     conditionKey:run.surface+'|'+targetGoing
@@ -1375,12 +1376,23 @@ function runGoingBacktest(){
  let racesUsed=0,pairs=0,correctWithout=0,correctWith=0;
  let changed=0,tieChange=0,improved=0,worsened=0,same=0;
  const raceStats=new Map();
+ const makeCoverageStats=()=>({races:0,entries:0,fieldSlots:0,pairs:0,correctWithout:0,correctWith:0,raceCount:0,raceAccuracyWithout:0,raceAccuracyWith:0});
+ const coverageStats={full:makeCoverageStats(),partial:makeCoverageStats(),unknown:makeCoverageStats()};
+ let eligibleEntries=0,eligibleFieldSlots=0,unknownFieldRaces=0;
  const conditionStats=new Map();
  let unclassifiedConditionPairs=0;
  races.forEach((entries,raceKey)=>{
   const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()].filter(entry=>Number.isFinite(entry.finish));
   if(unique.length<3)return;
   racesUsed++;
+  const fieldSizes=[...new Set(unique.map(entry=>Number(entry.fieldSize)).filter(value=>Number.isFinite(value)&&value>0))];
+  const expectedFieldSize=fieldSizes.length===1?fieldSizes[0]:null;
+  const coverageType=expectedFieldSize===null||unique.length>expectedFieldSize?'unknown':unique.length===expectedFieldSize?'full':'partial';
+  const coverage=coverageStats[coverageType];
+  coverage.races++;
+  coverage.entries+=unique.length;
+  if(expectedFieldSize!==null){coverage.fieldSlots+=expectedFieldSize;eligibleEntries+=unique.length;eligibleFieldSlots+=expectedFieldSize;}
+  else unknownFieldRaces++;
   const raceStat={pairs:0,correctWithout:0,correctWith:0};
   raceStats.set(raceKey,raceStat);
   for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
@@ -1418,6 +1430,14 @@ function runGoingBacktest(){
    raceStat.pairs++;
    raceStat.correctWithout+=oldResult;
    raceStat.correctWith+=newResult;
+   coverage.pairs++;
+   coverage.correctWithout+=oldResult;
+   coverage.correctWith+=newResult;
+  }
+  if(raceStat.pairs){
+   coverage.raceCount++;
+   coverage.raceAccuracyWithout+=raceStat.correctWithout/raceStat.pairs;
+   coverage.raceAccuracyWith+=raceStat.correctWith/raceStat.pairs;
   }
  });
  const el=$('goingBacktestResult');
@@ -1434,6 +1454,19 @@ function runGoingBacktest(){
  const conditionOrder=['芝','ダート'];
  const goingOrder=['良','稍重','重','不良'];
  const conditionBreakdown=[...conditionStats.values()].sort((a,b)=>conditionOrder.indexOf(a.surface)-conditionOrder.indexOf(b.surface)||goingOrder.indexOf(a.going)-goingOrder.indexOf(b.going));
+ const coverageRate=eligibleFieldSlots?eligibleEntries/eligibleFieldSlots*100:null;
+ const coverageLine=(label,item)=>{
+  if(!item.pairs)return '<p><b>'+label+'：</b>'+item.races+'レース・比較データなし</p>';
+  const before=item.correctWithout/item.pairs*100,after=item.correctWith/item.pairs*100;
+  const diff=after-before;
+  const raceBefore=item.raceCount?item.raceAccuracyWithout/item.raceCount*100:null;
+  const raceAfter=item.raceCount?item.raceAccuracyWith/item.raceCount*100:null;
+  return '<p><b>'+label+'：</b>'+item.races+'レース・'+item.pairs+'組／補正なし '+before.toFixed(1)+'% → 補正あり '+after.toFixed(1)+'%（'+(diff>0?'+':'')+diff.toFixed(1)+'pt）'+(raceBefore===null?'':'／レース均等 '+raceBefore.toFixed(1)+'% → '+raceAfter.toFixed(1)+'%')+'</p>';
+ };
+ const coverageHtml='<p><b>出走頭数カバー率：</b>'+(eligibleFieldSlots?eligibleEntries+'/'+eligibleFieldSlots+'頭（'+coverageRate.toFixed(1)+'%）':'確認できる頭数なし')+'／全頭一致 '+coverageStats.full.races+'レース・'+coverageStats.full.pairs+'組</p>'+
+  coverageLine('全頭一致レースのみ',coverageStats.full)+
+  coverageLine('一部のみ一致',coverageStats.partial)+
+  '<p class="muted">同一レース候補 '+races.size+'組のうち、3頭以上を照合できた '+racesUsed+'レースを集計。3頭未満 '+(races.size-racesUsed)+'組は除外。'+(unknownFieldRaces?'出走頭数を照合できないレース '+unknownFieldRaces+'件。':'')+'全体値はアーカイブ内の馬だけを比較した参考値です。全頭一致サンプルを増やすまで採点への反映は保留します。</p>';
  const conditionHtml='<p><b>条件別内訳（比較ペア単位）</b></p>'+conditionBreakdown.map(stat=>{
   const beforeRate=stat.correctWithout/stat.pairs*100,afterRate=stat.correctWith/stat.pairs*100;
   const change=afterRate-beforeRate;
@@ -1451,7 +1484,7 @@ function runGoingBacktest(){
  '<p class="muted">レース均等平均は各レースの正解率を計算してから平均し、1レースを1票として扱います。</p>'+
  '<p><b>予測順位が入れ替わった比較：</b>'+changed+'/'+pairs+'組　<b>同点との変化：</b>'+tieChange+'組</p>'+
  '<p><b>補正で正解に改善：</b>'+improved+'組　<b>不正解に悪化：</b>'+worsened+'組　<b>正誤変化なし：</b>'+same+'組</p>'+
- '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+conditionHtml+
+ '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+coverageHtml+conditionHtml+
  '<p class="muted">この検証は芝・ダートと良・稍重・重・不良の組み合わせだけを対象にしています。含水率・クッション値・内外の有利不利は含みません。小規模検証のため、結果が良くても採点への反映はサンプルを増やしてから判断します。</p>';
 }
 $('runGoingBacktest')?.addEventListener('click',runGoingBacktest);
