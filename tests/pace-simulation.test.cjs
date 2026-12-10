@@ -21,10 +21,10 @@ vm.runInContext(
   context
 );
 
-const history = positions => positions.map(position => ({
+const history = (positions, cornerNumbers = [1, 2]) => positions.map(position => ({
   paceFetched: true,
-  cornerPositions: [position, position],
-  cornerNumbers: [1, 2],
+  cornerPositions: cornerNumbers.map((_, index) => position + index),
+  cornerNumbers,
   fieldSize: 16
 }));
 const inferred = positions => context.inferredRunningStyle({
@@ -36,11 +36,21 @@ assert.equal(inferred([1, 2, 1]), "escape");
 assert.equal(inferred([4, 5, 6]), "front");
 assert.equal(inferred([9, 10, 11]), "stalker");
 assert.equal(inferred([13, 14, 15]), "closer");
-const laterCornerOnly = context.inferredRunningStyle({
+const sprint1200 = context.inferredRunningStyle({
   runningStyle: "unknown",
-  jraPastRuns: history([1, 1, 1]).map(run => ({...run, cornerNumbers:[3,4]}))
+  jraPastRuns: history([1, 2, 1], [3,4])
 });
-assert.equal(laterCornerOnly, null, "3rd/4th-corner-only records must not be mistaken for first-corner style");
+assert.equal(sprint1200, "escape", "1200m records beginning at 3C/4C must use 3C as the first recorded corner");
+const mile1600 = context.inferredRunningStyle({
+  runningStyle: "unknown",
+  jraPastRuns: history([4, 5, 6], [2,3,4])
+});
+assert.equal(mile1600, "front", "1600m records beginning at 2C must use 2C as the first recorded corner");
+const middle1800 = context.inferredRunningStyle({
+  runningStyle: "unknown",
+  jraPastRuns: history([9, 10, 11], [1,2,3,4])
+});
+assert.equal(middle1800, "stalker", "1800m+ records use 1C when present");
 assert.equal(inferred([1, 2]), null, "fewer than three usable runs must remain unknown");
 
 const manual = { runningStyle: "closer", jraPastRuns: history([1, 1, 1]) };
