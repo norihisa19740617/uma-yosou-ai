@@ -155,3 +155,22 @@ jobs:
             " horses, corner positions " + totalCornerRows + "/" + totalHorses +
             ", exact horse-number and lap checks passed.");
           NODE
+      - name: Verify JRA cushion values from the dedicated value fragment
+        run: |
+          node --input-type=module <<'NODE'
+          const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/tracks");
+          if (!response.ok) throw new Error("Track API HTTP " + response.status);
+          const payload = await response.json();
+          const available = (payload.results || []).filter(item => item.ok);
+          if (available.length < 1) throw new Error("No active JRA venues returned: " + JSON.stringify(payload));
+          const missing = available.filter(item =>
+            typeof item.data?.cushionValue !== "number" ||
+            !Number.isFinite(item.data.cushionValue)
+          );
+          if (missing.length) {
+            throw new Error("JRA cushion value missing or invalid: " + JSON.stringify(missing));
+          }
+          console.log("PASS: JRA cushion value extracted for " +
+            available.map(item => item.data.venue + "=" + item.data.cushionValue).join(", "));
+          NODE
+
