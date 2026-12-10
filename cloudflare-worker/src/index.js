@@ -159,6 +159,47 @@ async function getPublishedVenuePaths() {
   }
   return paths;
 }
+async function getJraCushionValue(venue, expectedDate) {
+  try {
+    const response = await fetch(JRA_BASE + "/keiba/baba/_data_cushion.html", {
+      headers: { "User-Agent": "UMA-Yosou-AI/1.0 (JRA cushion reader)" }
+    });
+    if (!response.ok) return null;
+    const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+
+    // 値専用データを競馬場ブロック単位に分割し、クッション値欄だけを読む。
+    const starts = [];
+    for (const match of html.matchAll(/<div\b[^>]*>/gi)) {
+      const tag = match[0];
+      const id = tag.match(/\bid=["'](rc[A-Z])["']/i)?.[1];
+      const title = tag.match(/\btitle=["']([^"']+)["']/i)?.[1];
+      if (id && title) starts.push({ title: title.trim(), index: match.index });
+    }
+    const venueBlock = starts.find(item => item.title === venue);
+    if (!venueBlock) return null;
+    const nextBlock = starts.find(item => item.index > venueBlock.index);
+    const block = html.slice(venueBlock.index, nextBlock ? nextBlock.index : undefined);
+
+    const wanted = expectedDate ? String(expectedDate).match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+    if (expectedDate && !wanted) return null;
+    const wantedMonth = wanted ? Number(wanted[2]) : null;
+    const wantedDay = wanted ? Number(wanted[3]) : null;
+    const measurements = [];
+    const pattern = /<div\b[^>]*class=["'][^"']*\btime\b[^"']*["'][^>]*>([\s\S]*?)<\/div>\s*<div\b[^>]*class=["'][^"']*\bcushion\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi;
+    for (const match of block.matchAll(pattern)) {
+      const date = clean(match[1]).match(/(\d{1,2})月(\d{1,2})日/);
+      const valueText = clean(match[2]).trim();
+      const value = /^\d{1,2}(?:\.\d+)?$/.test(valueText) ? Number(valueText) : null;
+      if (date && value !== null) measurements.push({ month:Number(date[1]), day:Number(date[2]), value });
+    }
+    if (wantedMonth === null) return measurements[0]?.value ?? null;
+    const exact = measurements.find(item => item.month === wantedMonth && item.day === wantedDay);
+    return exact ? exact.value : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function getTrack(venue, publishedPaths, expectedDate) {
   if (!VENUES.includes(venue)) throw new Error("未対応の競馬場です");
   const paths = publishedPaths || await getPublishedVenuePaths();
@@ -197,7 +238,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
   const dirt = statusText.match(/ダート[\s\S]{0,40}?(稍重|不良|重|良)/)?.[1] || null;
 
   const moisture = text.match(/芝\s*([0-9]+(?:\.[0-9]+)?)\s*([0-9]+(?:\.[0-9]+)?)\s*ダート\s*([0-9]+(?:\.[0-9]+)?)\s*([0-9]+(?:\.[0-9]+)?)/);
-  const cushion = text.match(/クッション値\s*([0-9]+(?:\.[0-9]+)?)/);
+  const cushionValue = await getJraCushionValue(venue, expectedDate);
   if (!turf && !dirt) throw new Error("JRAページから馬場状態を特定できませんでした。自動登録は行いません。");
   return {
     venue, turf, dirt, weather,
@@ -205,7 +246,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
       turfGoal: Number(moisture[1]), turf4c: Number(moisture[2]),
       dirtGoal: Number(moisture[3]), dirt4c: Number(moisture[4])
     } : null,
-    cushionValue: cushion ? Number(cushion[1]) : null,
+    cushionValue,
     meeting: dateMatch?.[1] || null,
     fetchedAt: new Date().toISOString(),
     source: JRA_BASE + path
