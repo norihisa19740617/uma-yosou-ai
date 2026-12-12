@@ -36,6 +36,23 @@ assert.equal(inferred([1, 2, 1]), "escape");
 assert.equal(inferred([4, 5, 6]), "front");
 assert.equal(inferred([9, 10, 11]), "stalker");
 assert.equal(inferred([13, 14, 15]), "closer");
+const mixedProfile = context.historicalStyleProfile({
+  runningStyle: "unknown",
+  jraPastRuns: history([1, 4, 9, 13, 4])
+});
+assert.equal(mixedProfile.count, 5);
+assert.equal(mixedProfile.rates.escape, 0.2);
+assert.equal(mixedProfile.rates.front, 0.4);
+assert.equal(mixedProfile.rates.stalker, 0.2);
+assert.equal(mixedProfile.rates.closer, 0.2);
+assert.match(context.styleLabel({
+  runningStyle: "unknown",
+  jraPastRuns: history([1, 4, 9, 13, 4])
+}), /過去の脚質傾向/);
+assert.match(context.styleLabel({
+  runningStyle: "unknown",
+  jraPastRuns: history([1, 4])
+}), /データ不足/);
 const sprint1200 = context.inferredRunningStyle({
   runningStyle: "unknown",
   jraPastRuns: history([1, 2, 1], [3,4])
