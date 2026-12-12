@@ -154,33 +154,46 @@ function effectiveHistoryField(h,key){
  return auto&&Number.isFinite(auto[key])?auto[key]:0;
 }
 function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
-function inferredRunningStyle(h){
- const firstRecordedCornerPosition=run=>{
-  const cornerNumbers=Array.isArray(run.cornerNumbers)?run.cornerNumbers:[];
-  const positions=Array.isArray(run.cornerPositions)?run.cornerPositions:[];
-  // JRA omits early corners at some distances (e.g. 1200m starts at 3C, 1600m at 2C).
-  // Select the lowest-numbered corner actually recorded, not array index zero.
-  if(!cornerNumbers.length||cornerNumbers.length!==positions.length)return null;
-  const field=Number(run.fieldSize);
-  if(!Number.isFinite(field)||field<=1)return null;
-  const entries=cornerNumbers.map((number,index)=>({number:Number(number),position:Number(positions[index])}))
-   .filter(entry=>Number.isInteger(entry.number)&&entry.number>=1&&entry.number<=4&&
-    Number.isFinite(entry.position)&&entry.position>0&&entry.position<=field)
-   .sort((a,b)=>a.number-b.number);
-  return entries.length?entries[0].position:null;
- };
- const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
-  .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
-   Array.isArray(run.cornerNumbers)&&run.cornerNumbers.length===run.cornerPositions.length&&firstRecordedCornerPosition(run)!==null)
-  .slice(0,5);
- if(runs.length<3)return null;
- const rates=runs.map(run=>Math.min(1,firstRecordedCornerPosition(run)/Number(run.fieldSize))).sort((a,b)=>a-b);
- const middle=Math.floor(rates.length/2);
- const median=rates.length%2?rates[middle]:(rates[middle-1]+rates[middle])/2;
- if(median<=0.15)return 'escape';
- if(median<=0.35)return 'front';
- if(median<=0.65)return 'stalker';
+function firstRecordedCornerRate(run){
+ const cornerNumbers=Array.isArray(run?.cornerNumbers)?run.cornerNumbers:[];
+ const positions=Array.isArray(run?.cornerPositions)?run.cornerPositions:[];
+ const field=Number(run?.fieldSize);
+ if(!cornerNumbers.length||cornerNumbers.length!==positions.length||!Number.isFinite(field)||field<=1)return null;
+ const entries=cornerNumbers.map((number,index)=>({number:Number(number),position:Number(positions[index])}))
+  .filter(entry=>Number.isInteger(entry.number)&&entry.number>=1&&entry.number<=4&&Number.isFinite(entry.position)&&entry.position>0&&entry.position<=field)
+  .sort((a,b)=>a.number-b.number);
+ return entries.length?entries[0].position/field:null;
+}
+function styleFromPositionRate(rate){
+ if(rate<=0.15)return 'escape';
+ if(rate<=0.35)return 'front';
+ if(rate<=0.65)return 'stalker';
  return 'closer';
+}
+// 過去のコーナー通過順位を割合で集計。単一脚質に断定せず、過去傾向の分布として保持する。
+function historicalStyleProfile(h){
+ const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
+  .filter(run=>run.paceFetched===true&&firstRecordedCornerRate(run)!==null)
+  .slice(0,5);
+ if(runs.length>=3){
+  const counts={escape:0,front:0,stalker:0,closer:0};
+  runs.forEach(run=>counts[styleFromPositionRate(firstRecordedCornerRate(run))]++);
+  const rates=Object.fromEntries(Object.entries(counts).map(([key,count])=>[key,count/runs.length]));
+  return {rates,count:runs.length,source:'JRA過去走'};
+ }
+ const manual=h.runningStyle;
+ if(manual&&manual!=='unknown'&&Object.hasOwn({escape:1,front:1,stalker:1,closer:1,自在:1},manual)){
+  const rates={escape:0,front:0,stalker:0,closer:0};
+  if(manual!=='自在')rates[manual]=1;
+  return {rates,count:0,source:'手動入力',manual};
+ }
+ return null;
+}
+function inferredRunningStyle(h){
+ const profile=historicalStyleProfile(h);
+ if(!profile)return null;
+ if(profile.manual==='自在')return '自在';
+ return Object.entries(profile.rates).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
 }
 function jraPaceHistory(h){
  const surface=$('raceSurface')?.value||'';
@@ -232,26 +245,31 @@ function effectiveRunningStyle(h){
  return manual&&manual!=='unknown'?manual:inferredRunningStyle(h);
 }
 function paceCoverage(){
- const known=horses.filter(h=>effectiveRunningStyle(h)).length;
+ const known=horses.filter(h=>historicalStyleProfile(h)).length;
  return {known,total:horses.length,ratio:horses.length?known/horses.length:0};
 }
+function expectedStyleCounts(){
+ const counts={escape:0,front:0,stalker:0,closer:0};
+ horses.forEach(h=>{
+  const profile=historicalStyleProfile(h);
+  if(!profile)return;
+  Object.keys(counts).forEach(style=>counts[style]+=profile.rates[style]||0);
+ });
+ return counts;
+}
 function currentScenario(){
- const styles=horses.map(h=>effectiveRunningStyle(h)).filter(Boolean);
  const coverage=paceCoverage();
- if(!styles.length||coverage.ratio<0.5)return 'average';
- const escapes=styles.filter(style=>style==='escape').length;
- const fronts=styles.filter(style=>style==='front').length;
- const frontCount=escapes+fronts;
- if(escapes>=3||(escapes>=2&&frontCount>=5))return 'high';
- if(escapes===0&&frontCount<=2)return 'slow';
+ if(!coverage.known||coverage.ratio<0.5)return 'average';
+ const counts=expectedStyleCounts(),escapes=counts.escape||0,fronts=counts.front||0;
+ if(escapes>=3||(escapes>=2&&escapes+fronts>=5))return 'high';
+ if(escapes<0.5&&escapes+fronts<=2)return 'slow';
  return 'average';
 }
 function paceAdjustment(h){
- const style=effectiveRunningStyle(h);
- if(!style)return 0;
- const coverage=paceCoverage();
- if(coverage.ratio<0.5)return 0;
- return paceImpact(style,currentScenario())*0.5*Math.min(1,coverage.ratio/0.75);
+ const profile=historicalStyleProfile(h),coverage=paceCoverage();
+ if(!profile||coverage.ratio<0.5)return 0;
+ const expectedImpact=Object.entries(profile.rates).reduce((sum,[style,rate])=>sum+rate*paceImpact(style,currentScenario()),0);
+ return expectedImpact*0.5*Math.min(1,coverage.ratio/0.75);
 }
 function effectivePace(h){
  const base=Number.isFinite(Number(h.pace))?Number(h.pace):5;
@@ -292,9 +310,14 @@ function rawScore(h){
 function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 function score(h){const raw=rawScore(h),rp=ratingPoints(h);return rp===null?raw/85*100:raw+rp;}
 function styleLabel(h){
- const style=effectiveRunningStyle(h);
- const label=({escape:'逃げ',front:'先行',stalker:'差し',closer:'追込',自在:'自在'})[style]||'未確認';
- return style&&(!h.runningStyle||h.runningStyle==='unknown')?label+'（JRA過去走から推定）':label;
+ const profile=historicalStyleProfile(h);
+ if(!profile)return '過去の脚質傾向：未確認（データ不足）';
+ if(profile.source==='手動入力')return '脚質メモ：'+(profile.manual==='自在'?'自在':({escape:'逃げ',front:'先行',stalker:'差し',closer:'追込'})[profile.manual]||'未確認')+'（手動入力・過去傾向データ未取得）';
+ const labels={escape:'逃げ',front:'先行',stalker:'差し',closer:'追込'};
+ const dominant=Object.entries(profile.rates).sort((a,b)=>b[1]-a[1])[0];
+ const tendency=dominant&&dominant[1]>=0.6?labels[dominant[0]]+'傾向':dominant?labels[dominant[0]]+'が比較的多い':'脚質に幅あり';
+ const distribution=Object.entries(profile.rates).map(([key,rate])=>labels[key]+Math.round(rate*100)+'%').join('・');
+ return '過去の脚質傾向：'+tendency+'（'+distribution+'／'+profile.count+'走・判断材料）';
 }
 function markFor(i){return ['◎','○','▲','☆','△'][i]||'・';}
 function persist(){localStorage.setItem('uma_horses',JSON.stringify(horses));render();}
@@ -427,13 +450,12 @@ function paceImpact(style,scenario){
 function impactText(n){return n>=2?'有利':n===1?'やや有利':n===0?'中立':n===-1?'やや不利':'不利';}
 $('runSimulation').onclick=()=>{
   if(!horses.length){$('paceResult').innerHTML='先に馬を登録してください。';return;}
-  const styleOf=h=>effectiveRunningStyle(h);
-  const known=horses.filter(h=>styleOf(h));
-  if(!known.length){$('paceResult').innerHTML='脚質が未入力です。JRA公式の過去成績を取得するか、各馬の脚質を選んでください。';return;}
-  const count=k=>known.filter(h=>styleOf(h)===k).length;
-  const escapes=count('escape'),fronts=count('front');
+  const profileOf=h=>historicalStyleProfile(h);
+  const known=horses.filter(h=>profileOf(h));
+  if(!known.length){$('paceResult').innerHTML='過去のコーナー通過順位データが不足しています。JRA公式の過去成績を取得してください。';return;}
+  const counts=expectedStyleCounts(),escapes=counts.escape,fronts=counts.front;
   const likely=currentScenario(),coverage=paceCoverage();
-  const inferredCount=known.filter(h=>!h.runningStyle||h.runningStyle==='unknown').length;
+  const inferredCount=known.filter(h=>profileOf(h).source==='JRA過去走').length;
   let reason='';
   if(coverage.ratio<0.5)reason='脚質情報が半数未満のため、中心ペースの判定と採点補正は停止しています。未確認馬の脚質を補ってください。';
   else if(likely==='high')reason='逃げ馬が複数おり、先行争いも激しくなる可能性があります。';
@@ -443,11 +465,12 @@ $('runSimulation').onclick=()=>{
   const scenarios=['slow','average','high'];
   let out='<div class="info"><b>想定ペース：'+names[likely]+'</b><br>逃げ '+escapes+'頭／先行 '+fronts+'頭／脚質確認 '+coverage.known+'/'+coverage.total+'頭（過去走からの推定 '+inferredCount+'頭）<br>'+reason+'</div>';
   out+=scenarios.map(sc=>{
-   const sorted=[...known].sort((a,b)=>paceImpact(styleOf(b),sc)-paceImpact(styleOf(a),sc));
+   const impactFor=h=>Object.entries(profileOf(h).rates).reduce((sum,[style,rate])=>sum+rate*paceImpact(style,sc),0);
+   const sorted=[...known].sort((a,b)=>impactFor(b)-impactFor(a));
    const isLikely=sc===likely?'（今回の中心想定）':'';
-   return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(paceImpact(styleOf(h),sc))+'</div>').join('')+'</div>';
+   return '<div style="margin-top:12px"><b>'+names[sc]+isLikely+'</b>'+sorted.map(h=>'<div class="muted" style="padding:4px 0;border-bottom:1px solid var(--line)">'+esc(h.no)+'番 '+esc(h.name)+'（'+esc(styleLabel(h))+'）：'+impactText(Math.round(impactFor(h)))+'／傾向分布からの参考評価</div>').join('')+'</div>';
   }).join('');
-  out+='<p class="muted" style="margin-top:10px">※手動脚質を優先し、未入力馬はJRA公式過去成績に距離に応じてJRA公式に記録された最初のコーナー通過順位が3走以上ある場合のみ推定します。脚質確認率が50%未満の場合は中心ペース判定と採点補正を停止します。展開評価は既存の「展開・脚質」10点枠内だけに最大±1.0点で反映し、二重加算しません。ラップタイムは取得・保存しますが、現段階では展開採点に未使用です。</p>';
+  out+='<p class="muted" style="margin-top:10px">※過去のJRA公式コーナー通過順位から直近5走（3走以上）の逃げ・先行・差し・追込の割合を集計し、脚質を一つに断定しません。割合は今回の脚質を保証するものではなく判断材料です。脚質確認率が50%未満の場合はペース判定と採点補正を停止します。展開評価は既存の「展開・脚質」10点枠内だけに最大±1.0点で反映し、二重加算しません。</p>';
   $('paceResult').innerHTML=out;
 };
 
