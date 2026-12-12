@@ -91,7 +91,7 @@ const kokura7ProfileCnames = [
 ];
 // Add a JRA-official turf full-field cohort dynamically. The Japan Cup is a completed
 // 2026-11-29 turf race; only runners with official JRA horse-profile links are included.
-const turfRaceTargets = [{ date: "2026-11-29", venue: "東京", no: "12" }];
+const turfRaceTargets = [{ date: "2026-11-29", venue: "東京", no: "12R" }];
 const turfProfileCnames = [];
 for (const target of turfRaceTargets) {
   const query = new URLSearchParams(target);
