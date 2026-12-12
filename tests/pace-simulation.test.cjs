@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const source = fs.readFileSync("app.js", "utf8");
-const helperStart = source.indexOf("function inferredRunningStyle(h){");
+const helperStart = source.indexOf("function firstRecordedCornerRate(run){");
 const helperEnd = source.indexOf("function currentTrackData()", helperStart);
 const impactStart = source.indexOf("function paceImpact(style,scenario){");
 const impactEnd = source.indexOf("function impactText", impactStart);
