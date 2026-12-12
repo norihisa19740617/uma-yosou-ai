@@ -938,6 +938,44 @@ const scenarioBacktest={
   coverageSamples:scenarioCoverage.sort((a,b)=>b.coverage-a.coverage).slice(0,20)
 };
 
+// Compare each horse's historical baseline with its actual position in the target race,
+// grouped by the independently predicted whole-field pace scenario and historical stability.
+// This is diagnostic only: no same-race outcomes are used to alter another runner's prediction.
+const contextResidualDiagnostics = (() => {
+  const stabilityByRaceHorse = new Map(stabilityDiagnostics.rows.map(row => [row, row.stability]));
+  const grouped = new Map();
+  for (const [raceCname, item] of raceCoverageMap.entries()) {
+    const raceRows = observations.filter(row => row.raceCname === raceCname);
+    const scenario = scenarioFor(item.predictedStyles);
+    for (const row of raceRows) {
+      const stability = stabilityByRaceHorse.get(row);
+      const key = scenario + "|" + (stability || "unknown");
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push({
+        correct: row.predicted === row.actual,
+        signedPositionError: row.actualRate - row.predictedRate,
+        absolutePositionError: Math.abs(row.actualRate - row.predictedRate)
+      });
+    }
+  }
+  const summarize = rows => ({
+    observations: rows.length,
+    styleAccuracyPercent: rows.length
+      ? Number((rows.filter(row => row.correct).length / rows.length * 100).toFixed(1)) : null,
+    meanSignedPositionError: rows.length
+      ? Number((rows.reduce((sum,row)=>sum+row.signedPositionError,0) / rows.length).toFixed(4)) : null,
+    meanAbsolutePositionError: rows.length
+      ? Number((rows.reduce((sum,row)=>sum+row.absolutePositionError,0) / rows.length).toFixed(4)) : null,
+    reportable: rows.length >= 20
+  });
+  return {
+    grouping: "whole-race baseline scenario (high/average/slow) × historical stability (stable/mixed/variable)",
+    minimumRowsForInterpretation: 20,
+    groups: Object.fromEntries([...grouped.entries()].sort(([a],[b])=>a.localeCompare(b))
+      .map(([key,rows])=>[key,summarize(rows)])),
+    caution: "descriptive only; no contextual position adjustment is applied to production predictions"
+  };
+})();
 const classifyWith = (rate, thresholds) => rate <= thresholds.escape ? "escape" :
   rate <= thresholds.front ? "front" : rate <= thresholds.stalker ? "stalker" : "closer";
 const thresholdCandidates = [];
@@ -1161,6 +1199,7 @@ console.log(JSON.stringify({
   fallbackWithoutFirstCornerBacktest: fallbackNoFirstMetrics,
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   stabilityDiagnostics,
+  contextResidualDiagnostics,
   historyScopeComparison: scopeMetrics,
   chronologicalMethodSelection: chronologicalMethodSelectionMetrics,
   fixedClassificationMetrics,
