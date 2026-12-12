@@ -908,20 +908,6 @@ const fallbackNoFirstMetrics={
   positionMae:fallbackNoFirst.length?Number((fallbackNoFirst.reduce((sum,row)=>sum+Math.abs(row.predictedRate-row.actualRate),0)/fallbackNoFirst.length).toFixed(4)):null,
   latestRunPositionMae:fallbackNoFirst.length?Number((fallbackNoFirst.reduce((sum,row)=>sum+Math.abs(row.persistenceRate-row.actualRate),0)/fallbackNoFirst.length).toFixed(4)):null
 };
-const cvCorrect=cvPredictions.filter(row=>row.cvPredicted===row.actual).length;
-const cvAccuracy=count?cvCorrect/count*100:0;
-const cvByClass=Object.fromEntries(styles.map(style=>{
-  const subset=cvPredictions.filter(row=>row.actual===style);
-  return [style,{actual:subset.length,correct:subset.filter(row=>row.cvPredicted===style).length}];
-}));
-const medianValue=key=>median(foldThresholds.map(value=>value[key]));
-const cvThresholdSummary={
-  escape:Number(medianValue("escape").toFixed(3)),
-  front:Number(medianValue("front").toFixed(3)),
-  stalker:Number(medianValue("stalker").toFixed(3)),
-  foldCount:foldThresholds.length,
-  thresholdsVaried:styles.slice(0,3).some(key=>new Set(foldThresholds.map(value=>value[key])).size>1)
-};
 const scopeMetrics=Object.fromEntries(["all","sameSurface","sameSurfaceDistance"].map(scope=>{
   const rows=observations.filter(row=>row.scopePredictions?.[scope]);
   const total=rows.length;
