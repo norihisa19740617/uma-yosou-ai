@@ -323,8 +323,29 @@ function markFor(i){return ['◎','○','▲','☆','△'][i]||'・';}
 function persist(){localStorage.setItem('uma_horses',JSON.stringify(horses));render();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function recordLabel(h){const all=[...(recordOptions['重賞']||[]),...(recordOptions['平場']||[])];return (all.find(x=>x[0]===h.classRecord)||[])[1]||'未確認（補正なし）';}
+function renderFactorOverview(){
+ const el=$('factorOverview');if(!el)return;
+ const profiles=horses.filter(h=>Array.isArray(h.jraPastRuns)&&h.jraPastRuns.length);
+ const rated=horses.filter(h=>ratingPoints(h)!==null).length;
+ const marginRuns=horses.reduce((sum,h)=>sum+(Array.isArray(h.jraPastRuns)?h.jraPastRuns.filter(r=>r.marginFetched===true).length:0),0);
+ const paceRuns=horses.reduce((sum,h)=>sum+(Array.isArray(h.jraPastRuns)?h.jraPastRuns.filter(r=>r.paceFetched===true).length:0),0);
+ const styleHorses=horses.filter(h=>historicalStyleProfile(h)?.source==='JRA過去走').length;
+ const track=currentTrackData(),surface=$('raceSurface')?.value||'';
+ const going=track?(surface==='芝'?track.turf:surface==='ダート'?track.dirt:''):'';
+ const trackLine=track
+  ? '当日馬場：'+(surface||'芝/ダート未設定')+' '+(going||'未確認')+'／天候 '+(track.weather||'未確認')+'／含水率 '+(track.moisture?'取得済み':'未取得')+'／クッション値 '+(track.cushionValue??'未取得')+'（含水率・クッション値は馬ごとの加点には未使用）'
+  : '当日馬場：この開催日のJRA公式データ未登録';
+ el.innerHTML='<b>現在、予想評価に反映しているファクター</b>'+
+  '<p>JRA過去成績：'+profiles.length+'/'+horses.length+'頭（能力・近走・コース適性を自動評価。確認できた着差データを過去成績指数に含む）</p>'+
+  '<p>着差データ：'+marginRuns+'走／コーナー・ラップ等：'+paceRuns+'走／過去脚質傾向：'+styleHorses+'/'+horses.length+'頭</p>'+
+  '<p>JRAレーティング：'+rated+'/'+horses.length+'頭（換算0〜15点）</p>'+
+  '<p>'+trackLine+'</p>'+
+  '<p>馬場適性・馬場タイプ：各馬の確認済み入力がある場合のみ、当日の芝/ダート状態と照合して既存点数枠内で補正。</p>'+
+  '<p class="muted">未反映・参考表示：馬場別過去成績の自動加点、含水率/クッション値による馬別加点、内外/前後バイアス自動判定、調教時計、当日馬体重、騎手相性、輸送/ローテ、厩舎コメント、不利/ロスの自動補正、オッズ期待値。未確認データは推測で補いません。</p>';
+}
 function render(){
  $('horseCount').textContent=horses.length+'頭';
+ renderFactorOverview();
  if(!horses.length){$('horseList').innerHTML='<p class="muted">まだ馬が登録されていません。</p>';$('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>';return;}
  const sorted=[...horses].sort((a,b)=>score(b)-score(a));
  $('horseList').innerHTML=sorted.map((h,i)=>{
