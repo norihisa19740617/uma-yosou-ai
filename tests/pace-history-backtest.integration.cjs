@@ -982,6 +982,85 @@ const contextResidualDiagnostics = (() => {
     caution: "descriptive only; no contextual position adjustment is applied to production predictions"
   };
 })();
+// Strict chronological test of whether whole-race pace context can improve each
+// runner's expected position. Train residuals only on earlier race dates; hold out
+// every runner from the same date together. Never use target-race outcomes as inputs.
+const chronologicalContextAdjustment = (() => {
+  const styleKeys = ["escape","front","stalker","closer"];
+  const stabilityOf = row => {
+    const counts = Object.fromEntries(styleKeys.map(style => [style, 0]));
+    row.priorStyleRates.forEach(rate => { counts[styleFromRate(rate)] += 1; });
+    const total = row.priorStyleRates.length;
+    const share = total ? Math.max(...Object.values(counts)) / total : 0;
+    return share >= 0.6 ? "stable" : share >= 0.4 ? "mixed" : "variable";
+  };
+  const contextRows = observations.map(row => {
+    const race = raceCoverageMap.get(row.raceCname);
+    return race ? {
+      row,
+      date: dateKey(row.date),
+      scenario: scenarioFor(race.predictedStyles),
+      stability: stabilityOf(row)
+    } : null;
+  }).filter(item => item && item.date);
+  const dates = [...new Set(contextRows.map(item => item.date))].sort((a,b)=>a-b);
+  const minimumGroupRows = 20;
+  const minimumScenarioRows = 30;
+  const evaluated = [];
+  const adjustmentSources = { stabilityAndScenario: 0, scenarioFallback: 0, noAdjustment: 0 };
+  for (const targetDate of dates) {
+    const training = contextRows.filter(item => item.date < targetDate);
+    const heldOut = contextRows.filter(item => item.date === targetDate);
+    const residuals = values => values.map(item => item.row.actualRate - item.row.predictedRate);
+    const medianOrNull = values => values.length ? median(values) : null;
+    for (const item of heldOut) {
+      const matching = training.filter(candidate =>
+        candidate.scenario === item.scenario && candidate.stability === item.stability);
+      const scenarioOnly = training.filter(candidate => candidate.scenario === item.scenario);
+      let correction = null;
+      let source = "noAdjustment";
+      if (matching.length >= minimumGroupRows) {
+        correction = medianOrNull(residuals(matching));
+        source = "stabilityAndScenario";
+      } else if (scenarioOnly.length >= minimumScenarioRows) {
+        correction = medianOrNull(residuals(scenarioOnly));
+        source = "scenarioFallback";
+      }
+      adjustmentSources[source]++;
+      const baseRate = item.row.predictedRate;
+      const adjustedRate = correction === null ? baseRate : Math.max(0,Math.min(1,baseRate+correction));
+      evaluated.push({
+        date: targetDate,
+        actual: item.row.actual,
+        basePredicted: item.row.predicted,
+        adjustedPredicted: styleFromRate(adjustedRate),
+        baseRate,
+        adjustedRate,
+        actualRate: item.row.actualRate,
+        correction: correction || 0,
+        source
+      });
+    }
+  }
+  const summarize = (rows,key) => ({
+    observations: rows.length,
+    styleAccuracyPercent: rows.length
+      ? Number((rows.filter(row=>row[key]===row.actual).length/rows.length*100).toFixed(1)) : null,
+    positionMae: rows.length
+      ? Number((rows.reduce((sum,row)=>sum+Math.abs(row[key==="basePredicted"?"baseRate":"adjustedRate"]-row.actualRate),0)/rows.length).toFixed(4)) : null
+  });
+  return {
+    observations: evaluated.length,
+    baseline: summarize(evaluated,"basePredicted"),
+    contextAdjusted: summarize(evaluated,"adjustedPredicted"),
+    correctionSources: adjustmentSources,
+    minimumGroupRows,
+    minimumScenarioRows,
+    heldOutByWholeDate: true,
+    noFutureData: true,
+    caution: "experimental only; use in production only if chronological accuracy and position MAE both improve"
+  };
+})();
 const classifyWith = (rate, thresholds) => rate <= thresholds.escape ? "escape" :
   rate <= thresholds.front ? "front" : rate <= thresholds.stalker ? "stalker" : "closer";
 const thresholdCandidates = [];
@@ -1206,6 +1285,7 @@ console.log(JSON.stringify({
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   stabilityDiagnostics,
   contextResidualDiagnostics,
+  chronologicalContextAdjustment,
   historyScopeComparison: scopeMetrics,
   chronologicalMethodSelection: chronologicalMethodSelectionMetrics,
   fixedClassificationMetrics,
