@@ -446,7 +446,7 @@ const scenarioFor = stylesInRace => {
 };
 
 // Independently validate a complete historical field. Use only each runner's starts before
-// the target date; the target race itself is used solely for the actual first-corner outcome.
+// the target date; the target race itself is used solely for the actual earliest-recorded-corner outcome.
 const miyakoRaceCname = "pw01sde1008202605021120261108/DE";
 const miyakoTargetDate = 20261108;
 const miyakoHorseNames = [
@@ -487,8 +487,7 @@ const miyakoActualRows=resultByRace.get(miyakoRaceCname)||{};
 const miyakoActualByHorseNo=new Map();
 for(const [horseName,value] of Object.entries(miyakoActualRows)){
   const horseNo=Number(value.horseNo);
-  const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
-  const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
+  const firstCornerPosition=Array.isArray(value.cornerPositions)?Number(value.cornerPositions[0]):NaN;
   if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16){
     miyakoActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
   }
@@ -561,8 +560,7 @@ const heianActualRows=resultByRace.get(heianRaceCname)||{};
 const heianActualByHorseNo=new Map();
 for(const [horseName,value] of Object.entries(heianActualRows)){
   const horseNo=Number(value.horseNo);
-  const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
-  const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
+  const firstCornerPosition=Array.isArray(value.cornerPositions)?Number(value.cornerPositions[0]):NaN;
   if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16){
     heianActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
   }
@@ -647,8 +645,7 @@ const asoActualRows = resultByRace.get(asoRaceCname) || {};
 const asoActualByHorseNo = new Map();
 for (const [horseName,value] of Object.entries(asoActualRows)) {
   const horseNo = Number(value.horseNo);
-  const firstCornerIndex = Array.isArray(value.cornerNumbers) ? value.cornerNumbers.indexOf(1) : -1;
-  const firstCornerPosition = firstCornerIndex>=0 ? Number(value.cornerPositions?.[firstCornerIndex]) : NaN;
+  const firstCornerPosition = Array.isArray(value.cornerPositions) ? Number(value.cornerPositions[0]) : NaN;
   if (horseNo>0 && horseNo<=11 && firstCornerPosition>0 && firstCornerPosition<=11) {
     asoActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/11)});
   }
@@ -711,7 +708,7 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
    if(valid.length>=3)kokura7Predictions.push({horse:p.name,predictedStyle:styleFromRate(median(valid.map(run=>positionRate(run,"first")))),styleProbabilities:styleProbabilitiesFromRates(valid.map(run=>positionRate(run,"first"))),validPriorRuns:valid.length});
  }
  const kokura7ActualRows=resultByRace.get(kokura7RaceCname)||{},kokura7ActualByHorseNo=new Map();
- for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),i=Array.isArray(v.cornerNumbers)?v.cornerNumbers.indexOf(1):-1,pos=i>=0?Number(v.cornerPositions?.[i]):NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualByHorseNo.set(n,{horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
+ for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),pos=Array.isArray(v.cornerPositions)?Number(v.cornerPositions[0]):NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualByHorseNo.set(n,{horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
  const kokura7ActualStyles=[...kokura7ActualByHorseNo.values()];
  const kokura7ActualByName=new Map(kokura7ActualStyles.map(x=>[normalizeName(x.horse),x.actualStyle]));
  const kokura7Comparisons=kokura7Predictions.map(x=>{const a=kokura7ActualByName.get(normalizeName(x.horse))||null;return {horse:x.horse,predictedStyle:x.predictedStyle,actualStyle:a,correct:a===null?null:x.predictedStyle===a};});
