@@ -332,7 +332,7 @@ for (const profile of expandedProfiles) {
       };
     }
     const signals = {};
-    for (const mode of ["first","last","mean","fallback"]) {
+    for (const mode of ["first","last","mean"]) {
       const sourceRuns=mode==="first"?priorFirstCornerRuns:prior;
       const priorRates = sourceRuns.map(run=>positionRate(run,mode)).filter(value=>value!==null);
       const actualRate = positionRate(target,mode);
@@ -958,7 +958,7 @@ const scopeMetrics=Object.fromEntries(["all","sameSurface","sameSurfaceDistance"
     actualDataScopeUsed:usage
   }];
 }));
-const signalMetrics=Object.fromEntries(["first","last","mean","fallback"].map(mode=>{
+const signalMetrics=Object.fromEntries(["first","last","mean"].map(mode=>{
   const rows=observations.filter(row=>row.signals?.[mode]);
   const total=rows.length;
   const correct=rows.filter(row=>row.signals[mode].predicted===row.signals[mode].actual).length;
@@ -985,7 +985,7 @@ const distanceBand = distance => {
 };
 const stratifiedGroups=new Map();
 for(const row of observations){
-  for(const [dimension,key] of [["surface",row.surface||"unknown"],["distance",distanceBand(row.distance)]]){
+  for(const [dimension,key] of [["surface",row.surface||"unknown"],["distance",distanceBand(row.distance)],["surfaceDistance",(row.surface||"unknown")+" "+distanceBand(row.distance)]]){
     const groupKey=dimension+"|"+key;
     if(!stratifiedGroups.has(groupKey))stratifiedGroups.set(groupKey,{dimension,group:key,rows:[]});
     stratifiedGroups.get(groupKey).rows.push(row);
@@ -1001,7 +1001,7 @@ const stratifiedPositionMetrics=[...stratifiedGroups.values()].map(group=>{
     return {observations:total,accuracyPercent:total?Number((correct/total*100).toFixed(1)):null,positionMae:total?Number(mae.toFixed(4)):null};
   };
   return {dimension:group.dimension,group:group.group,observations:rows.length,medianFirstCorner:metric("first"),meanFirstCorner:metric("mean")};
-}).filter(group=>group.observations>=20).sort((a,b)=>a.dimension.localeCompare(b.dimension)||a.group.localeCompare(b.group));
+}).filter(group=>group.observations>=12).sort((a,b)=>a.dimension.localeCompare(b.dimension)||a.group.localeCompare(b.group));
 
 const finalUnresolvedRacePages=expandedRaceCnames.filter(cname=>!resultByRace.has(cname));
 console.log(JSON.stringify({
