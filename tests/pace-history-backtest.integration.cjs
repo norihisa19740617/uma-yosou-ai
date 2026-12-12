@@ -1003,6 +1003,39 @@ const stratifiedPositionMetrics=[...stratifiedGroups.values()].map(group=>{
   return {dimension:group.dimension,group:group.group,observations:rows.length,medianFirstCorner:metric("first"),meanFirstCorner:metric("mean")};
 }).filter(group=>group.observations>=12).sort((a,b)=>a.dimension.localeCompare(b.dimension)||a.group.localeCompare(b.group));
 
+const chronologicalMethodPredictions=[];
+const chronologicalMethodSelections=[];
+const chronologicalMethodDates=[...new Set(observations.map(row=>dateKey(row.date)).filter(Boolean))].sort((a,b)=>a-b);
+const minimumMethodGroupRows=40;
+const minimumMethodGlobalRows=60;
+for(const targetDate of chronologicalMethodDates){
+  const training=observations.filter(row=>dateKey(row.date)>0&&dateKey(row.date)<targetDate&&row.signals?.first&&row.signals?.mean);
+  const heldOut=observations.filter(row=>dateKey(row.date)===targetDate&&row.signals?.first&&row.signals?.mean);
+  if(training.length<minimumMethodGlobalRows)continue;
+  for(const row of heldOut){
+    const groupKey=(row.surface||"unknown")+"|"+distanceBand(row.distance);
+    const groupTraining=training.filter(item=>(item.surface||"unknown")+"|"+distanceBand(item.distance)===groupKey);
+    const pool=groupTraining.length>=minimumMethodGroupRows?groupTraining:training;
+    const firstAccuracy=pool.filter(item=>item.signals.first.predicted===item.actual).length/pool.length;
+    const meanAccuracy=pool.filter(item=>item.signals.mean.predicted===item.actual).length/pool.length;
+    const selected=meanAccuracy>firstAccuracy?"mean":"first";
+    chronologicalMethodPredictions.push({...row,selectedMethod:selected,selectedPrediction:row.signals[selected].predicted});
+    chronologicalMethodSelections.push({method:selected,usedGroupTraining:pool===groupTraining,groupKey});
+  }
+}
+const chronologicalMethodSelectionMetrics={
+  observations:chronologicalMethodPredictions.length,
+  correct:chronologicalMethodPredictions.filter(row=>row.selectedPrediction===row.actual).length,
+  accuracyPercent:chronologicalMethodPredictions.length?Number((chronologicalMethodPredictions.filter(row=>row.selectedPrediction===row.actual).length/chronologicalMethodPredictions.length*100).toFixed(1)):null,
+  fixedFirstAccuracyPercent:chronologicalMethodPredictions.length?Number((chronologicalMethodPredictions.filter(row=>row.signals.first.predicted===row.actual).length/chronologicalMethodPredictions.length*100).toFixed(1)):null,
+  fixedMeanAccuracyPercent:chronologicalMethodPredictions.length?Number((chronologicalMethodPredictions.filter(row=>row.signals.mean.predicted===row.actual).length/chronologicalMethodPredictions.length*100).toFixed(1)):null,
+  selectedMethodCounts:Object.fromEntries(["first","mean"].map(method=>[method,chronologicalMethodPredictions.filter(row=>row.selectedMethod===method).length])),
+  groupTrainingRowsUsed:chronologicalMethodSelections.filter(item=>item.usedGroupTraining).length,
+  globalFallbackRowsUsed:chronologicalMethodSelections.filter(item=>!item.usedGroupTraining).length,
+  minimumGroupTrainingRows:minimumMethodGroupRows,
+  minimumGlobalTrainingRows:minimumMethodGlobalRows,
+  noFutureData:true
+};
 const finalUnresolvedRacePages=expandedRaceCnames.filter(cname=>!resultByRace.has(cname));
 console.log(JSON.stringify({
   profileCount: expandedProfiles.length,
@@ -1037,7 +1070,7 @@ console.log(JSON.stringify({
   fallbackWithoutFirstCornerBacktest: fallbackNoFirstMetrics,
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   historyScopeComparison: scopeMetrics,
-  chronologicalThresholdCalibration: {
+  chronologicalMethodSelection: chronologicalMethodSelectionMetrics,\n  chronologicalThresholdCalibration: {
     observations: chronologicalPredictions.length,
     correct: chronologicalCorrect,
     accuracyPercent: chronologicalPredictions.length?Number((chronologicalCorrect/chronologicalPredictions.length*100).toFixed(1)):null,
