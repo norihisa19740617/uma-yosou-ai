@@ -92,8 +92,8 @@ const kokura7ProfileCnames = [
 // Add JRA-official turf specialists from recent major turf races.
 // Each CNAME was resolved from an official JRA horse profile page.
 const turfProfileCnames = [
-  "pw01dud002022105102/98", // クロワデュノール
-  "pw01dud002022105519/91", // マスカレードボール
+  "pw01dud102022105102/7F", // クロワデュノール
+  "pw01dud102022105519/78", // マスカレードボール
   "pw01dud102021105143/A6", // ダノンデサイル
   "pw01dud002021103272/CF", // メイショウタバル
   "pw01dud102020103101/16", // シェイクユアハート
