@@ -763,8 +763,7 @@ const scenarioCoverage = [...raceCoverageMap.entries()].map(([raceCname,item])=>
   const actualRowsByHorseNo=new Map();
   for(const [horseName,value] of Object.entries(rows)){
     const horseNo=Number(value?.horseNo);
-    const firstCornerIndex=Array.isArray(value.cornerNumbers)?value.cornerNumbers.indexOf(1):-1;
-    const firstCornerPosition=firstCornerIndex>=0?Number(value.cornerPositions?.[firstCornerIndex]):NaN;
+    const firstCornerPosition=Array.isArray(value.cornerPositions)?Number(value.cornerPositions[0]):NaN;
     if(horseNo>0&&Array.isArray(value.cornerPositions)&&value.cornerPositions.length>=2&&
       Array.isArray(value.cornerNumbers)&&value.cornerNumbers.length===value.cornerPositions.length&&
       firstCornerPosition>0&&firstCornerPosition<=item.fieldSize){
