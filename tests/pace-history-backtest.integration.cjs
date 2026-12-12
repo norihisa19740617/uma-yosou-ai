@@ -315,17 +315,19 @@ for (const profile of expandedProfiles) {
       };
     }
     const first=signals.first;
-    if(signals.fallback){
+    // For races without a recorded 1C, evaluate the same earliest-recorded-corner
+    // signal used by the app (3C for 1200m, 2C for 1600m, etc.), not the mean of all corners.
+    if(first){
       fallbackObservations.push({
         horse:profile.name,
         raceCname:target.raceCname,
         targetHasFirstCorner:(target.cornerNumbers||[]).includes(1),
-        predicted:signals.fallback.predicted,
-        persistence:signals.fallback.persistence,
-        actual:signals.fallback.actual,
-        predictedRate:signals.fallback.predictedRate,
-        persistenceRate:signals.fallback.persistenceRate,
-        actualRate:signals.fallback.actualRate
+        predicted:first.predicted,
+        persistence:first.persistence,
+        actual:first.actual,
+        predictedRate:first.predictedRate,
+        persistenceRate:first.persistenceRate,
+        actualRate:first.actualRate
       });
     }
     if(!first)continue;
