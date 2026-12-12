@@ -99,7 +99,7 @@ const turfProfileCnames = [
   "pw01dud102020103101/16", // シェイクユアハート
   "pw01dud102021105521/64"  // ヘデントール
 ];
-const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...uniqueTurfProfileCnames])];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames])];
 
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
