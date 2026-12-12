@@ -158,11 +158,16 @@ function inferredRunningStyle(h){
  const firstRecordedCornerPosition=run=>{
   const cornerNumbers=Array.isArray(run.cornerNumbers)?run.cornerNumbers:[];
   const positions=Array.isArray(run.cornerPositions)?run.cornerPositions:[];
-  // JRA records different first available corners by race distance (e.g. 1200m: 3C, 1600m: 2C).
-  // Use the earliest corner actually recorded, rather than requiring 1C.
+  // JRA omits early corners at some distances (e.g. 1200m starts at 3C, 1600m at 2C).
+  // Select the lowest-numbered corner actually recorded, not array index zero.
   if(!cornerNumbers.length||cornerNumbers.length!==positions.length)return null;
-  const position=Number(positions[0]),field=Number(run.fieldSize);
-  return Number.isFinite(position)&&Number.isFinite(field)&&field>1&&position>0&&position<=field?position:null;
+  const field=Number(run.fieldSize);
+  if(!Number.isFinite(field)||field<=1)return null;
+  const entries=cornerNumbers.map((number,index)=>({number:Number(number),position:Number(positions[index])}))
+   .filter(entry=>Number.isInteger(entry.number)&&entry.number>=1&&entry.number<=4&&
+    Number.isFinite(entry.position)&&entry.position>0&&entry.position<=field)
+   .sort((a,b)=>a.number-b.number);
+  return entries.length?entries[0].position:null;
  };
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[])
   .filter(run=>run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
@@ -182,6 +187,8 @@ function jraPaceHistory(h){
  const distance=Number(String($('raceDistance')?.value||'').replace(/[^0-9]/g,''))||0;
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).filter(run=>
   run.paceFetched===true&&Array.isArray(run.cornerPositions)&&run.cornerPositions.length>=2&&
+  Array.isArray(run.cornerNumbers)&&run.cornerNumbers.length===run.cornerPositions.length&&
+  run.cornerNumbers.every(number=>Number.isInteger(Number(number))&&Number(number)>=1&&Number(number)<=4)&&
   Array.isArray(run.lapTimes)&&run.lapTimes.length>=6&&run.lapTimes.every(value=>Number.isFinite(Number(value)))&&
   run.last3F!==null&&run.last3F!==undefined&&Number.isFinite(Number(run.last3F))&&
   Number(run.fieldSize)>1&&run.cornerPositions.every(position=>Number(position)>0&&Number(position)<=Number(run.fieldSize))
@@ -197,7 +204,11 @@ function jraPaceHistory(h){
   const laps=run.lapTimes.map(Number);
   const early3F=laps.slice(0,3).reduce((sum,value)=>sum+value,0);
   const late3F=laps.slice(-3).reduce((sum,value)=>sum+value,0);
-  const first=Number(run.cornerPositions[0]),last=Number(run.cornerPositions.at(-1)),field=Number(run.fieldSize);
+  const orderedCorners=run.cornerNumbers.map((number,index)=>({number:Number(number),position:Number(run.cornerPositions[index])}))
+   .filter(entry=>Number.isInteger(entry.number)&&entry.number>=1&&entry.number<=4&&Number.isFinite(entry.position))
+   .sort((a,b)=>a.number-b.number);
+  if(!orderedCorners.length)return null;
+  const first=orderedCorners[0].position,last=orderedCorners.at(-1).position,field=Number(run.fieldSize);
   return {
    positionShift:(last-first)/field,
    closingDelta:Number(run.last3F)-late3F,
