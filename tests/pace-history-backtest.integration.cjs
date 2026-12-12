@@ -130,6 +130,12 @@ const validPositionRun = run => {
     Number.isFinite(field) && field > 1 &&
     corners.every(position => Number(position) > 0 && Number(position) <= field);
 };
+const firstRecordedPosition = run => {
+  if(!validPositionRun(run))return null;
+  const entries=run.cornerNumbers.map((number,index)=>({number:Number(number),position:Number(run.cornerPositions[index])}))
+    .sort((a,b)=>a.number-b.number);
+  return entries[0]?.position??null;
+};
 const styleFromRate = rate => rate <= 0.15 ? "escape" :
   rate <= 0.35 ? "front" : rate <= 0.65 ? "stalker" : "closer";
 const positionRate = (run, mode) => {
@@ -522,7 +528,7 @@ const miyakoActualRows=resultByRace.get(miyakoRaceCname)||{};
 const miyakoActualByHorseNo=new Map();
 for(const [horseName,value] of Object.entries(miyakoActualRows)){
   const horseNo=Number(value.horseNo);
-  const firstCornerPosition=Array.isArray(value.cornerPositions)?Number(value.cornerPositions[0]):NaN;
+  const firstCornerPosition=firstRecordedPosition(value)??NaN;
   if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16){
     miyakoActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
   }
@@ -595,7 +601,7 @@ const heianActualRows=resultByRace.get(heianRaceCname)||{};
 const heianActualByHorseNo=new Map();
 for(const [horseName,value] of Object.entries(heianActualRows)){
   const horseNo=Number(value.horseNo);
-  const firstCornerPosition=Array.isArray(value.cornerPositions)?Number(value.cornerPositions[0]):NaN;
+  const firstCornerPosition=firstRecordedPosition(value)??NaN;
   if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16){
     heianActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/16)});
   }
@@ -680,7 +686,7 @@ const asoActualRows = resultByRace.get(asoRaceCname) || {};
 const asoActualByHorseNo = new Map();
 for (const [horseName,value] of Object.entries(asoActualRows)) {
   const horseNo = Number(value.horseNo);
-  const firstCornerPosition = Array.isArray(value.cornerPositions) ? Number(value.cornerPositions[0]) : NaN;
+  const firstCornerPosition = firstRecordedPosition(value)??NaN;
   if (horseNo>0 && horseNo<=11 && firstCornerPosition>0 && firstCornerPosition<=11) {
     asoActualByHorseNo.set(horseNo,{horseNo,horse:horseName,actualStyle:styleFromRate(firstCornerPosition/11)});
   }
@@ -743,7 +749,7 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
    if(valid.length>=3)kokura7Predictions.push({horse:p.name,predictedStyle:styleFromRate(median(valid.map(run=>positionRate(run,"first")))),styleProbabilities:styleProbabilitiesFromRates(valid.map(run=>positionRate(run,"first"))),validPriorRuns:valid.length});
  }
  const kokura7ActualRows=resultByRace.get(kokura7RaceCname)||{},kokura7ActualByHorseNo=new Map();
- for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),pos=Array.isArray(v.cornerPositions)?Number(v.cornerPositions[0]):NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualByHorseNo.set(n,{horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
+ for(const [name,v] of Object.entries(kokura7ActualRows)){const n=Number(v.horseNo),pos=firstRecordedPosition(v)??NaN;if(n>0&&n<=15&&pos>0&&pos<=15)kokura7ActualByHorseNo.set(n,{horseNo:n,horse:name,actualStyle:styleFromRate(pos/15)});}
  const kokura7ActualStyles=[...kokura7ActualByHorseNo.values()];
  const kokura7ActualByName=new Map(kokura7ActualStyles.map(x=>[normalizeName(x.horse),x.actualStyle]));
  const kokura7Comparisons=kokura7Predictions.map(x=>{const a=kokura7ActualByName.get(normalizeName(x.horse))||null;return {horse:x.horse,predictedStyle:x.predictedStyle,actualStyle:a,correct:a===null?null:x.predictedStyle===a};});
@@ -1003,6 +1009,33 @@ const stratifiedPositionMetrics=[...stratifiedGroups.values()].map(group=>{
   return {dimension:group.dimension,group:group.group,observations:rows.length,medianFirstCorner:metric("first"),meanFirstCorner:metric("mean")};
 }).filter(group=>group.observations>=12).sort((a,b)=>a.dimension.localeCompare(b.dimension)||a.group.localeCompare(b.group));
 
+const classificationMetrics = (rows,predictionKey) => {
+  const confusion=Object.fromEntries(styles.map(actual=>[actual,Object.fromEntries(styles.map(predicted=>[
+    predicted,rows.filter(row=>row.actual===actual&&row[predictionKey]===predicted).length
+  ]))]));
+  const perStyle=Object.fromEntries(styles.map(style=>{
+    const actual=rows.filter(row=>row.actual===style).length;
+    const predicted=rows.filter(row=>row[predictionKey]===style).length;
+    const correct=confusion[style][style];
+    const precision=predicted?correct/predicted:null;
+    const recall=actual?correct/actual:null;
+    const f1=precision!==null&&recall!==null&&precision+recall>0?2*precision*recall/(precision+recall):null;
+    return [style,{actual,predicted,correct,precisionPercent:precision===null?null:Number((precision*100).toFixed(1)),recallPercent:recall===null?null:Number((recall*100).toFixed(1)),f1:f1===null?null:Number(f1.toFixed(3))}];
+  }));
+  const f1Values=Object.values(perStyle).map(item=>item.f1).filter(value=>value!==null);
+  const recalls=Object.values(perStyle).map(item=>item.recallPercent).filter(value=>value!==null);
+  const correct=rows.filter(row=>row[predictionKey]===row.actual).length;
+  return {
+    observations:rows.length,
+    accuracyPercent:rows.length?Number((correct/rows.length*100).toFixed(1)):null,
+    macroF1:f1Values.length?Number((f1Values.reduce((sum,value)=>sum+value,0)/f1Values.length).toFixed(3)):null,
+    balancedAccuracyPercent:recalls.length?Number((recalls.reduce((sum,value)=>sum+value,0)/recalls.length).toFixed(1)):null,
+    perStyle,confusion
+  };
+};
+const fixedClassificationMetrics=classificationMetrics(observations,"predicted");
+const calibratedClassificationRows=chronologicalPredictions.map(row=>({...row,prediction:row.calibratedPredicted}));
+const calibratedClassificationMetrics=classificationMetrics(calibratedClassificationRows,"prediction");
 const chronologicalMethodPredictions=[];
 const chronologicalMethodSelections=[];
 const chronologicalMethodDates=[...new Set(observations.map(row=>dateKey(row.date)).filter(Boolean))].sort((a,b)=>a-b);
@@ -1071,6 +1104,8 @@ console.log(JSON.stringify({
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   historyScopeComparison: scopeMetrics,
   chronologicalMethodSelection: chronologicalMethodSelectionMetrics,
+  fixedClassificationMetrics,
+  chronologicalCalibratedClassificationMetrics: calibratedClassificationMetrics,
   chronologicalThresholdCalibration: {
     observations: chronologicalPredictions.length,
     correct: chronologicalCorrect,
