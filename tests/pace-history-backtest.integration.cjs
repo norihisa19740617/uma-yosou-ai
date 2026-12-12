@@ -340,6 +340,8 @@ for (const profile of expandedProfiles) {
       horse: profile.name,
       raceCname: target.raceCname,
       date: target.date,
+      surface: target.surface || null,
+      distance: Number(target.distance) || null,
       fieldSize: Number(target.fieldSize),
       predicted:first.predicted,
       persistence:first.persistence,
@@ -937,6 +939,36 @@ const signalMetrics=Object.fromEntries(["first","last","mean","fallback"].map(mo
     latestRunPositionMae:Number(positionMae("persistenceRate").toFixed(4))
   }];
 }));
+
+// Stratify first-corner median vs mean by target surface and distance.
+// This is diagnostic only; no production thresholds or scoring are changed.
+const distanceBand = distance => {
+  const value=Number(distance);
+  if(!Number.isFinite(value)||value<=0)return "unknown";
+  if(value<=1400)return "1200-1400m";
+  if(value<=1800)return "1401-1800m";
+  if(value<=2200)return "1801-2200m";
+  return "2201m+";
+};
+const stratifiedGroups=new Map();
+for(const row of observations){
+  for(const [dimension,key] of [["surface",row.surface||"unknown"],["distance",distanceBand(row.distance)]]){
+    const groupKey=dimension+"|"+key;
+    if(!stratifiedGroups.has(groupKey))stratifiedGroups.set(groupKey,{dimension,group:key,rows:[]});
+    stratifiedGroups.get(groupKey).rows.push(row);
+  }
+}
+const stratifiedPositionMetrics=[...stratifiedGroups.values()].map(group=>{
+  const rows=group.rows;
+  const metric=mode=>{
+    const valid=rows.filter(row=>row.signals?.[mode]);
+    const total=valid.length;
+    const correct=valid.filter(row=>row.signals[mode].predicted===row.signals[mode].actual).length;
+    const mae=total?valid.reduce((sum,row)=>sum+Math.abs(row.signals[mode].predictedRate-row.signals[mode].actualRate),0)/total:null;
+    return {observations:total,accuracyPercent:total?Number((correct/total*100).toFixed(1)):null,positionMae:total?Number(mae.toFixed(4)):null};
+  };
+  return {dimension:group.dimension,group:group.group,observations:rows.length,medianFirstCorner:metric("first"),meanFirstCorner:metric("mean")};
+}).filter(group=>group.observations>=20).sort((a,b)=>a.dimension.localeCompare(b.dimension)||a.group.localeCompare(b.group));
 
 const finalUnresolvedRacePages=expandedRaceCnames.filter(cname=>!resultByRace.has(cname));
 console.log(JSON.stringify({
