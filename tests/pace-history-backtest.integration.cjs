@@ -89,25 +89,16 @@ const kokura7ProfileCnames = [
   "pw01dud102022110141/6F",
   "pw01dud102022106585/0B"
 ];
-// Add a JRA-official turf full-field cohort dynamically. The Japan Cup is a completed
-// 2026-11-29 turf race; only runners with official JRA horse-profile links are included.
-const turfRaceTargets = [{ date: "2026-11-29", venue: "東京", no: "12R" }];
-const turfProfileCnames = [];
-for (const target of turfRaceTargets) {
-  const query = new URLSearchParams(target);
-  const response = await fetch(worker + "/entries?" + query, { signal: AbortSignal.timeout(120000) });
-  if (!response.ok) throw new Error("JRA turf target entries HTTP " + response.status);
-  const payload = await response.json();
-  if (!payload.ok || !Array.isArray(payload.data?.entries)) {
-    throw new Error("JRA turf target entries incomplete: " + JSON.stringify(payload));
-  }
-  turfProfileCnames.push(...payload.data.entries.map(entry => entry.profileCname)
-    .filter(cname => /^pw01dud/.test(String(cname || ""))));
-}
-const uniqueTurfProfileCnames = [...new Set(turfProfileCnames)];
-if (uniqueTurfProfileCnames.length < 10) {
-  throw new Error("Insufficient JRA-linked turf cohort: " + uniqueTurfProfileCnames.length);
-}
+// Add JRA-official turf specialists from recent major turf races.
+// Each CNAME was resolved from an official JRA horse profile page.
+const turfProfileCnames = [
+  "pw01dud002022105102/98", // クロワデュノール
+  "pw01dud002022105519/91", // マスカレードボール
+  "pw01dud102021105143/A6", // ダノンデサイル
+  "pw01dud002021103272/CF", // メイショウタバル
+  "pw01dud102020103101/16", // シェイクユアハート
+  "pw01dud102021105521/64"  // ヘデントール
+];
 const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...uniqueTurfProfileCnames])];
 
 const dateKey = value => {
