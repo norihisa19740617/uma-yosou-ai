@@ -1015,6 +1015,7 @@ console.log(JSON.stringify({
     minimumCalibrationPerStyle: minimumCalibrationPerStyle,
     noFutureData: true
   },
+  stratifiedPositionMetrics,
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
   miyakoFullFieldBacktest,
