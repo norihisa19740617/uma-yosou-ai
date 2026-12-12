@@ -858,12 +858,19 @@ const balancedAccuracy = (rows, thresholds) => {
   }).filter(value=>value!==null);
   return recalls.length ? recalls.reduce((sum,value)=>sum+value,0)/recalls.length : 0;
 };
-const horseNames = [...new Set(observations.map(row=>row.horse))];
-const cvPredictions = [];
-const foldThresholds = [];
-for (const heldOutHorse of horseNames) {
-  const training = observations.filter(row=>row.horse!==heldOutHorse);
-  const heldOut = observations.filter(row=>row.horse===heldOutHorse);
+// Chronological expanding-window calibration: never tune thresholds with
+// outcomes from the target date or any later race. All runners on one date
+// are held out together to prevent same-race leakage.
+const chronologicalPredictions = [];
+const chronologicalThresholds = [];
+const chronologicalDates = [...new Set(observations.map(row=>dateKey(row.date)).filter(Boolean))].sort((a,b)=>a-b);
+const minimumCalibrationRows = 60;
+const minimumCalibrationPerStyle = 5;
+for (const targetDate of chronologicalDates) {
+  const training = observations.filter(row=>dateKey(row.date)>0&&dateKey(row.date)<targetDate);
+  const heldOut = observations.filter(row=>dateKey(row.date)===targetDate);
+  if (training.length<minimumCalibrationRows ||
+      styles.some(style=>training.filter(row=>row.actual===style).length<minimumCalibrationPerStyle)) continue;
   let best = null;
   for (const thresholds of thresholdCandidates) {
     const score = balancedAccuracy(training,thresholds);
@@ -875,11 +882,24 @@ for (const heldOutHorse of horseNames) {
       best={thresholds,score,correct,distance};
     }
   }
-  foldThresholds.push(best.thresholds);
+  chronologicalThresholds.push({date:targetDate,...best.thresholds});
   for (const row of heldOut) {
-    cvPredictions.push({...row,cvPredicted:classifyWith(row.predictedRate,best.thresholds)});
+    chronologicalPredictions.push({...row,calibratedPredicted:classifyWith(row.predictedRate,best.thresholds)});
   }
 }
+const chronologicalCorrect=chronologicalPredictions.filter(row=>row.calibratedPredicted===row.actual).length;
+const chronologicalByClass=Object.fromEntries(styles.map(style=>{
+  const subset=chronologicalPredictions.filter(row=>row.actual===style);
+  return [style,{actual:subset.length,correct:subset.filter(row=>row.calibratedPredicted===style).length}];
+}));
+const medianThreshold=key=>median(chronologicalThresholds.map(value=>value[key]));
+const chronologicalThresholdSummary={
+  escape:chronologicalThresholds.length?Number(medianThreshold("escape").toFixed(3)):null,
+  front:chronologicalThresholds.length?Number(medianThreshold("front").toFixed(3)):null,
+  stalker:chronologicalThresholds.length?Number(medianThreshold("stalker").toFixed(3)):null,
+  calibratedDates:chronologicalThresholds.length,
+  thresholdsVaried:styles.slice(0,3).some(key=>new Set(chronologicalThresholds.map(value=>value[key])).size>1)
+};
 const fallbackNoFirst=fallbackObservations.filter(row=>!row.targetHasFirstCorner);
 const fallbackNoFirstMetrics={
   observations:fallbackNoFirst.length,
@@ -965,12 +985,16 @@ console.log(JSON.stringify({
   fallbackWithoutFirstCornerBacktest: fallbackNoFirstMetrics,
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   historyScopeComparison: scopeMetrics,
-  leaveOneHorseOutThresholdCalibration: {
-    correct: cvCorrect,
-    accuracyPercent: Number(cvAccuracy.toFixed(1)),
-    differenceVsFixedThresholdsPercentagePoints: Number((cvAccuracy-modelRate).toFixed(1)),
-    byActualStyle: cvByClass,
-    medianTrainingThresholds: cvThresholdSummary
+  chronologicalThresholdCalibration: {
+    observations: chronologicalPredictions.length,
+    correct: chronologicalCorrect,
+    accuracyPercent: chronologicalPredictions.length?Number((chronologicalCorrect/chronologicalPredictions.length*100).toFixed(1)):null,
+    differenceVsFixedThresholdsPercentagePoints: chronologicalPredictions.length?Number(((chronologicalCorrect/chronologicalPredictions.length*100)-(chronologicalPredictions.filter(row=>row.predicted===row.actual).length/chronologicalPredictions.length*100)).toFixed(1)):null,
+    byActualStyle: chronologicalByClass,
+    medianTrainingThresholds: chronologicalThresholdSummary,
+    minimumCalibrationRows: minimumCalibrationRows,
+    minimumCalibrationPerStyle: minimumCalibrationPerStyle,
+    noFutureData: true
   },
   racesWithAtLeastThreeTestedRunners: multiHorseRaces,
   scenarioBacktest,
@@ -981,7 +1005,7 @@ console.log(JSON.stringify({
   fullFieldFixedScenarioAccuracy,
   fullFieldScenarioSensitivity,
   noFutureData: true,
-  method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Compared with most-recent-prior-run baseline."
+  method: "Each target race uses only that horse's earlier JRA runs; median of up to five previous verified first-corner positions, minimum three. Threshold calibration is expanding-window by target date; all runners on a target date are held out together and only earlier-date outcomes are used."
 }, null, 2));
 
 assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
