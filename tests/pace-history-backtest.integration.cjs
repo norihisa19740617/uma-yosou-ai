@@ -192,7 +192,7 @@ if(genericProfiles.length < 60) {
 }
 const recentRunsByProfile = genericProfiles.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,8)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
@@ -220,7 +220,7 @@ await fetchRacePages(allRaceCnames);
 let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
 if(unresolvedRacePages.length){
   console.warn("WARN: Some JRA result pages remained unavailable after one bounded fetch pass; missing runs are excluded, not inferred: "+
-    resultByRace.size+"/"+allRaceCnames.length+" unresolved="+JSON.stringify(unresolvedRacePages)+
+    (allRaceCnames.length-unresolvedRacePages.length)+"/"+allRaceCnames.length+" fetched; unresolved="+JSON.stringify(unresolvedRacePages)+
     " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
 }
 
