@@ -138,9 +138,12 @@ const positionRate = (run, mode) => {
   const cornerNumbers = (run.cornerNumbers || []).map(Number);
   if (!positions.length || positions.some(value => !Number.isFinite(value) || value<1 || value>field) ||
       cornerNumbers.length !== positions.length) return null;
-  if (mode==="first") return positions[0]/field; // earliest corner recorded by JRA for that race distance
-  if (mode==="fallback") return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
-  if (mode==="last") return positions.at(-1)/field;
+  const ordered=cornerNumbers.map((number,index)=>({number:Number(number),position:positions[index]}))
+    .filter(entry=>Number.isInteger(entry.number)&&entry.number>=1&&entry.number<=4&&Number.isFinite(entry.position))
+    .sort((a,b)=>a.number-b.number);
+  if(!ordered.length)return null;
+  if (mode==="first") return ordered[0].position/field; // lowest-numbered corner actually recorded by JRA
+  if (mode==="last") return ordered.at(-1).position/field;
   return positions.reduce((sum,value)=>sum+value,0)/positions.length/field;
 };
 const median = values => {
