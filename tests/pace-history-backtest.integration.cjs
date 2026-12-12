@@ -131,8 +131,10 @@ const validPositionRun = run => {
     corners.every(position => Number(position) > 0 && Number(position) <= field);
 };
 const firstRecordedPosition = run => {
-  if(!validPositionRun(run))return null;
-  const entries=run.cornerNumbers.map((number,index)=>({number:Number(number),position:Number(run.cornerPositions[index])}))
+  const numbers=run?.cornerNumbers,positions=run?.cornerPositions;
+  if(!Array.isArray(numbers)||!Array.isArray(positions)||numbers.length!==positions.length||!numbers.length)return null;
+  const entries=numbers.map((number,index)=>({number:Number(number),position:Number(positions[index])}))
+    .filter(entry=>Number.isInteger(entry.number)&&entry.number>=1&&entry.number<=4&&Number.isFinite(entry.position)&&entry.position>0)
     .sort((a,b)=>a.number-b.number);
   return entries[0]?.position??null;
 };
