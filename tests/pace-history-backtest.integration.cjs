@@ -89,16 +89,30 @@ const kokura7ProfileCnames = [
   "pw01dud102022110141/6F",
   "pw01dud102022106585/0B"
 ];
-// Add JRA-official turf specialists from recent major turf races.
-// Each CNAME was resolved from an official JRA horse profile page.
-const turfProfileCnames = [
-  "pw01dud102022105102/7F", // クロワデュノール
-  "pw01dud102022105519/78", // マスカレードボール
-  "pw01dud102021105143/A6", // ダノンデサイル
-  "pw01dud002021103272/CF", // メイショウタバル
-  "pw01dud102020103101/16", // シェイクユアハート
-  "pw01dud102021105521/64"  // ヘデントール
+// Turf specialists and recent major-race runners. Every CNAME and expected
+// Japanese horse name is cross-checked against the JRA official result-page profile link.
+const turfProfileEntries = [
+  ["pw01dud102022105102/7F", "クロワデュノール"],
+  ["pw01dud102022105519/78", "マスカレードボール"],
+  ["pw01dud102021105143/A6", "ダノンデサイル"],
+  ["pw01dud102021103272/B6", "メイショウタバル"],
+  ["pw01dud102020103101/16", "シェイクユアハート"],
+  ["pw01dud102021105521/64", "ヘデントール"],
+  ["pw01dud102022105140/D9", "ネブラディスク"],
+  ["pw01dud102021105898/8C", "レガレイラ"],
+  ["pw01dud102021106548/98", "タガノデュード"],
+  ["pw01dud102019105118/AA", "ジュンブロッサム"],
+  ["pw01dud102022104094/D5", "サクラファレル"],
+  ["pw01dud102019102632/40", "セイウンハーデス"],
+  ["pw01dud102022103995/12", "ジョバンニ"],
+  ["pw01dud102020103075/21", "シャンパンカラー"],
+  ["pw01dud102020103941/DE", "ホウオウビスケッツ"],
+  ["pw01dud102023103604/08", "リアライズシリウス"],
+  ["pw01dud102020100680/4B", "エルトンバローズ"],
+  ["pw01dud102022104416/FF", "レディネス"]
 ];
+const turfProfileCnames = turfProfileEntries.map(([cname]) => cname);
+const expectedTurfProfileNames = new Map(turfProfileEntries);
 const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames])];
 
 const dateKey = value => {
@@ -183,6 +197,12 @@ const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
 if (fetchedProfiles.length !== allProfileCnames.length || failedProfiles.length) {
   throw new Error("Incomplete JRA profiles; refusing to report a complete backtest: " +
     fetchedProfiles.length + "/" + allProfileCnames.length + " " + JSON.stringify(failedProfiles));
+}
+const mismatchedTurfProfiles = [...expectedTurfProfileNames.entries()].map(([cname, expected]) => ({
+  cname, expected, actual: profileMap.get(cname)?.name || ""
+})).filter(item => item.actual !== item.expected);
+if (mismatchedTurfProfiles.length) {
+  throw new Error("JRA turf profile CNAME/name mismatch: " + JSON.stringify(mismatchedTurfProfiles));
 }
 // Different JRA result/profile link variants can identify the same horse. Count each horse once.
 const profilesByHorse = new Map();
