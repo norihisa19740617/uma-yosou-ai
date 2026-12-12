@@ -942,7 +942,13 @@ const scenarioBacktest={
 // grouped by the independently predicted whole-field pace scenario and historical stability.
 // This is diagnostic only: no same-race outcomes are used to alter another runner's prediction.
 const contextResidualDiagnostics = (() => {
-  const stabilityByRaceHorse = new Map(stabilityDiagnostics.rows.map(row => [row, row.stability]));
+  const stabilityByRaceHorse = new Map(observations.map(row => {
+    const counts = Object.fromEntries(styles.map(style => [style, 0]));
+    row.priorStyleRates.forEach(rate => { counts[styleFromRate(rate)] += 1; });
+    const total = row.priorStyleRates.length;
+    const dominantShare = total ? Math.max(...Object.values(counts)) / total : 0;
+    return [row, dominantShare >= 0.6 ? "stable" : dominantShare >= 0.4 ? "mixed" : "variable"];
+  }));
   const grouped = new Map();
   for (const [raceCname, item] of raceCoverageMap.entries()) {
     const raceRows = observations.filter(row => row.raceCname === raceCname);
