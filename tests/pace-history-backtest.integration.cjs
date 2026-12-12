@@ -1070,7 +1070,8 @@ console.log(JSON.stringify({
   fallbackWithoutFirstCornerBacktest: fallbackNoFirstMetrics,
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
   historyScopeComparison: scopeMetrics,
-  chronologicalMethodSelection: chronologicalMethodSelectionMetrics,\n  chronologicalThresholdCalibration: {
+  chronologicalMethodSelection: chronologicalMethodSelectionMetrics,
+  chronologicalThresholdCalibration: {
     observations: chronologicalPredictions.length,
     correct: chronologicalCorrect,
     accuracyPercent: chronologicalPredictions.length?Number((chronologicalCorrect/chronologicalPredictions.length*100).toFixed(1)):null,
