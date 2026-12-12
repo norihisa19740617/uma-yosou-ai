@@ -938,6 +938,7 @@ const signalMetrics=Object.fromEntries(["first","last","mean","fallback"].map(mo
   }];
 }));
 
+const finalUnresolvedRacePages=expandedRaceCnames.filter(cname=>!resultByRace.has(cname));
 console.log(JSON.stringify({
   profileCount: expandedProfiles.length,
   requestedProfileCount: allProfileCnames.length,
@@ -946,9 +947,9 @@ console.log(JSON.stringify({
   failedProfiles,
   profileRunCount,
   uniqueRacePagesRequested: expandedRaceCnames.length,
-  racePagesFetched: resultByRace.size,
-  racePageFailures: unresolvedRacePages.length,
-  racePageFailureSamples: unresolvedRacePages.slice(0,5),
+  racePagesFetched: expandedRaceCnames.length-finalUnresolvedRacePages.length,
+  racePageFailures: finalUnresolvedRacePages.length,
+  racePageFailureSamples: finalUnresolvedRacePages.slice(0,5),
   paceHistoryRuns: paceRunCount,
   matchedPaceHistoryRuns: matchedPaceRuns,
   raceLinks,
