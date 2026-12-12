@@ -184,15 +184,15 @@ for (const profile of fetchedProfiles) {
 const successful = [...profilesByHorse.values()];
 
 // Expand the out-of-sample horse-level cohort across all independently resolved JRA profiles.
-// Keep the most recent six starts per horse: the first three targets can each use at least
-// three strictly earlier starts, while avoiding an unnecessarily large result-page request.
+// Keep the most recent twelve starts per horse to expand the out-of-sample history,
+// especially turf observations, while keeping result-page requests bounded.
 const genericProfiles = successful;
 if(genericProfiles.length < 60) {
   throw new Error("Expanded pace cohort incomplete: " + genericProfiles.length + "/" + allProfileCnames.length);
 }
 const recentRunsByProfile = genericProfiles.map(profile => ({
   ...profile,
-  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,10)
+  runs: [...(profile.runs || [])].sort((a,b) => dateKey(b.date)-dateKey(a.date)).slice(0,12)
 }));
 const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
   profile.runs.map(run => run.raceCname).filter(Boolean)
