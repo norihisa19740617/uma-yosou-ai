@@ -41,6 +41,13 @@ const sprint1200 = context.inferredRunningStyle({
   jraPastRuns: history([1, 2, 1], [3,4])
 });
 assert.equal(sprint1200, "escape", "1200m records beginning at 3C/4C must use 3C as the first recorded corner");
+const unordered1200 = context.inferredRunningStyle({
+  runningStyle: "unknown",
+  jraPastRuns: [1,2,1].map(position => ({
+    paceFetched:true, cornerNumbers:[4,3], cornerPositions:[position+5,position], fieldSize:16
+  }))
+});
+assert.equal(unordered1200, "escape", "corner arrays must be ordered by JRA corner number, not array position");
 const mile1600 = context.inferredRunningStyle({
   runningStyle: "unknown",
   jraPastRuns: history([4, 5, 6], [2,3,4])
