@@ -4,7 +4,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync("app.js", "utf8");
 const helperStart = source.indexOf("function firstRecordedCornerRate(run){");
-const helperEnd = source.indexOf("function currentTrackData()", helperStart);
+const helperEnd = source.indexOf("function markFor(i){", helperStart);
 const impactStart = source.indexOf("function paceImpact(style,scenario){");
 const impactEnd = source.indexOf("function impactText", impactStart);
 assert(helperStart >= 0 && helperEnd > helperStart, "pace helper block exists");
