@@ -453,6 +453,62 @@ const flexibleStyleMetrics = [1,0.8,0.6].map(decay=>{
     }))
   };
 });
+// Stability diagnostics: describe historical tendencies without assigning a permanent style.
+// Prior rates are chronological newest-first and contain only starts before the target race.
+const stabilityDiagnostics = (() => {
+  const rows = observations.map(row => {
+    const weights = Object.fromEntries(styles.map(style => [style, 0]));
+    row.priorStyleRates.forEach(rate => { weights[styleFromRate(rate)] += 1; });
+    const total = row.priorStyleRates.length;
+    const ranked = styles.map(style => ({ style, share: total ? weights[style] / total : 0 }))
+      .sort((a,b) => b.share-a.share);
+    const dominant = ranked[0];
+    const entropy = total ? -styles.reduce((sum,style) => {
+      const p = weights[style] / total;
+      return sum + (p > 0 ? p * Math.log(p) : 0);
+    },0) / Math.log(4) : null;
+    const recent = row.priorStyleRates.slice(0,2).map(styleFromRate);
+    const older = row.priorStyleRates.slice(2).map(styleFromRate);
+    const recentChanged = recent.length >= 1 && older.length >= 1 &&
+      recent[0] !== older[0];
+    const stability = dominant.share >= 0.6 ? "stable" :
+      dominant.share >= 0.4 ? "mixed" : "variable";
+    return {
+      ...row,
+      dominantStyle: dominant.style,
+      dominantShare: dominant.share,
+      entropy,
+      stability,
+      recentChanged
+    };
+  });
+  const summarize = subset => ({
+    observations: subset.length,
+    topTendencyAccuracyPercent: subset.length
+      ? Number((subset.filter(row => row.dominantStyle === row.actual).length / subset.length * 100).toFixed(1))
+      : null,
+    meanDominantShare: subset.length
+      ? Number((subset.reduce((sum,row)=>sum+row.dominantShare,0) / subset.length).toFixed(3))
+      : null,
+    meanNormalizedEntropy: subset.length
+      ? Number((subset.reduce((sum,row)=>sum+row.entropy,0) / subset.length).toFixed(3))
+      : null
+  });
+  const byStability = Object.fromEntries(["stable","mixed","variable"].map(key =>
+    [key, summarize(rows.filter(row => row.stability === key))]
+  ));
+  const changeGroups = Object.fromEntries(["changed","unchanged"].map(key => {
+    const subset = rows.filter(row => row.recentChanged === (key === "changed"));
+    return [key, summarize(subset)];
+  }));
+  return {
+    observations: rows.length,
+    definition: "stable: dominant historical style >=60%; mixed: 40-<60%; variable: <40%; newest two starts compared with older starts",
+    byStability,
+    recentPositionStyleChange: changeGroups,
+    caution: "descriptive tendency only; actual race position also depends on pace, draw, jockey and field"
+  };
+})();
 const byClass = {};
 const confusion = {};
 for (const style of styles) {
@@ -1104,6 +1160,7 @@ console.log(JSON.stringify({
   positionSignalComparison: signalMetrics,
   fallbackWithoutFirstCornerBacktest: fallbackNoFirstMetrics,
   flexibleMultiStyleProbabilityBacktest: flexibleStyleMetrics,
+  stabilityDiagnostics,
   historyScopeComparison: scopeMetrics,
   chronologicalMethodSelection: chronologicalMethodSelectionMetrics,
   fixedClassificationMetrics,
