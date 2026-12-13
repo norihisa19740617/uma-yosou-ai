@@ -248,8 +248,6 @@ jobs:
             if (offset + 4 < initialCnames.length) await new Promise(resolve => setTimeout(resolve, 800));
           }
           if (initialProfiles.length !== 16 || initialProfiles.some(profile => !profile.ok)) throw new Error("Initial 16 profiles incomplete.");
-          const candidateRaces = [...new Set(initialProfiles.flatMap(profile => (profile.runs || []).slice(0, 15).map(run => run.raceCname).filter(Boolean)))].slice(0, 6);
-          if (candidateRaces.length !== 6) throw new Error("Expected six recent historical race candidates: " + JSON.stringify(candidateRaces));
           const goingClass = value => {
             const text = String(value || "").replace(/\s/g, "");
             if (text.includes("不良")) return "不良";
@@ -311,11 +309,17 @@ jobs:
             };
           };
           const known = new Set(initialCnames);
+          const expandedRaceCache = new Set();
           const addedProfiles = [];
           const passCoverage = [];
-          for (let pass=0; pass<2; pass++) {
+          for (let pass=0; pass<3; pass++) {
+            const archiveProfiles = [...initialProfiles,...addedProfiles].reverse();
+            const candidateRaces = [...new Set(archiveProfiles.flatMap(profile => (profile.runs || []).slice(0, 15).map(run => run.raceCname).filter(Boolean)))]
+              .filter(cname => !expandedRaceCache.has(cname)).slice(0, 3);
+            if (!candidateRaces.length) break;
+            candidateRaces.forEach(cname => expandedRaceCache.add(cname));
             const discovered = new Set();
-            for (const cname of candidateRaces.slice(pass*3,pass*3+3)) {
+            for (const cname of candidateRaces) {
               const query = new URLSearchParams({ cname });
               const response = await fetch(worker + "/race-field-profiles?" + query);
               const payload = await response.json();
@@ -357,11 +361,11 @@ jobs:
             console.log("COVERAGE AFTER PASS "+(pass+1)+" "+JSON.stringify(passCoverage[pass])+
               " resolved="+successfulProfiles.length+" temporarilyUnresolved="+failed.length);
           }
-          if (!addedProfiles.length) throw new Error("Historical field expansion added no new profiles.");
+          if (!expandedRaceCache.size || !addedProfiles.length) throw new Error("Historical field expansion added no new profiles.");
           const beforeCoverage = coverage(initialProfiles);
           console.log("COVERAGE BEFORE " + JSON.stringify(beforeCoverage));
-          console.log("PASS: two app-style expansion passes fetched 6 historical race fields and resolved " +
-            addedProfiles.length + " new horse profiles.");
+          console.log("PASS: recursive app-style expansion fetched " + expandedRaceCache.size +
+            " historical race fields and resolved " + addedProfiles.length + " new horse profiles.");
           NODE
       - name: Verify JRA cushion values from the dedicated value fragment
         run: |
