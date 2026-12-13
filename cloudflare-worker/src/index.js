@@ -225,7 +225,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
   const bytes = await response.arrayBuffer();
   const html = new TextDecoder("shift_jis").decode(bytes);
   const text = clean(html);
-  const dateMatch = text.match(/(第\d+回[^。]{0,30}?競馬第\d+日（\d{4}年\d+月\d+日(?:（[^）]+）)?）)/);
+  const dateMatch = text.match(/(第\d+回[^。]{0,60}?競馬\s*第\d+日\s*（\d{4}年\d+月\d+日(?:（[^）]+）)?）)/);
   if (expectedDate) {
     const requested = String(expectedDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const published = dateMatch?.[1].match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
