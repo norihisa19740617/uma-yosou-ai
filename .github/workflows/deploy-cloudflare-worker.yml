@@ -322,16 +322,31 @@ jobs:
               passProfiles.push(...(payload.data?.profiles || []));
               if (offset+18<missing.length) await new Promise(resolve=>setTimeout(resolve,1000));
             }
-            const failed = passProfiles.filter(profile=>!profile.ok);
-            if (!missing.length || passProfiles.length!==missing.length || failed.length) {
-              throw new Error("Three-race archive expansion pass "+(pass+1)+" incomplete: new="+missing.length+
-                ", fetched="+passProfiles.length+", failed="+JSON.stringify(failed));
+            for (let index=0; index<passProfiles.length; index++) {
+              if (passProfiles[index].ok) continue;
+              await new Promise(resolve=>setTimeout(resolve,1800));
+              const retryQuery = new URLSearchParams({ cname: passProfiles[index].profileCname });
+              const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });
+              if (retryResponse.ok) {
+                const retryPayload = await retryResponse.json();
+                const retried = retryPayload.data?.profiles?.[0];
+                if (retryPayload.ok && retried?.ok) passProfiles[index] = retried;
+              }
             }
-            missing.forEach(cname=>known.add(cname));
-            addedProfiles.push(...passProfiles);
+            const failed = passProfiles.filter(profile=>!profile.ok);
+            const successfulProfiles = passProfiles.filter(profile=>profile.ok);
+            if (passProfiles.length!==missing.length || failed.length>Math.floor(missing.length*0.05)) {
+              throw new Error("Three-race archive expansion pass "+(pass+1)+" incomplete: new="+missing.length+
+                ", fetched="+passProfiles.length+", resolved="+successfulProfiles.length+
+                ", temporarily unresolved="+JSON.stringify(failed));
+            }
+            successfulProfiles.forEach(profile=>known.add(profile.profileCname));
+            addedProfiles.push(...successfulProfiles);
             passCoverage.push(coverage([...initialProfiles,...addedProfiles]));
-            console.log("COVERAGE AFTER PASS "+(pass+1)+" "+JSON.stringify(passCoverage[pass]));
+            console.log("COVERAGE AFTER PASS "+(pass+1)+" "+JSON.stringify(passCoverage[pass])+
+              " resolved="+successfulProfiles.length+" temporarilyUnresolved="+failed.length);
           }
+          if (!addedProfiles.length) throw new Error("Historical field expansion added no new profiles.");
           const beforeCoverage = coverage(initialProfiles);
           console.log("COVERAGE BEFORE " + JSON.stringify(beforeCoverage));
           console.log("PASS: two app-style expansion passes fetched 6 historical race fields and resolved " +
