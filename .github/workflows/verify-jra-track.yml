@@ -1,8 +1,9 @@
 name: Verify JRA track fetch
 on:
-  workflow_run:
-    workflows: ["Deploy Cloudflare Worker"]
-    types: [completed]
+  push:
+    paths:
+      - "cloudflare-worker/src/index.js"
+      - ".github/workflows/verify-jra-track.yml"
 permissions:
   contents: read
 jobs:
