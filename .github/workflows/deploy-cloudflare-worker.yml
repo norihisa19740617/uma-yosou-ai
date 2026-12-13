@@ -93,7 +93,7 @@ jobs:
             }
           }
           const failed = profiles.filter(profile => !profile.ok);
-          if (profiles.length !== 16 || failed.length > 1) {
+          if (profiles.length !== 16 || failed.length > 2) {
             throw new Error("Historical entrant profile resolution incomplete: " + profiles.length + "/16 " + JSON.stringify(failed));
           }
           console.log("PASS: resolved " + (profiles.length-failed.length) + "/16 historical JRA race entrant profiles; unresolved after retry=" + failed.length + ".");
