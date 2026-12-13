@@ -228,6 +228,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
   // JRAページでは日付の前後にHTML要素が挿入される場合があるため、
   // 開催見出し全体ではなく「競馬」の近くにある年月日を抽出する。
   const dateText = text.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+  // JRAのHTMLタグ除去後に全角数字や空白が残っても、年月日を確実に照合する。
   const dateCandidates = [...dateText.matchAll(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g)];
   const dateMatch = dateCandidates.find(match =>
     dateText.slice(Math.max(0, match.index - 120), match.index).includes("競馬")
