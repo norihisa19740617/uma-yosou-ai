@@ -135,7 +135,7 @@ jobs:
               ", fetched=" + addedProfiles.length + ", failed=" + JSON.stringify(failed));
           }
           const goingClass = value => {
-            const text = String(value || "").replace(/\\s/g, "");
+            const text = String(value || "").replace(/\s/g, "");
             if (text.includes("不良")) return "不良";
             if (text.includes("稍")) return "稍重";
             if (text.includes("重")) return "重";
@@ -148,7 +148,7 @@ jobs:
             const isLocal = localVenues.some(venue => String(run.venue || "").includes(venue));
             let factor = 1;
             if (/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|G[123]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name)) factor = 1.05;
-            else if (/オープン|ＯＰ|リステッド|L\\b/.test(name)) factor = 1.03;
+            else if (/オープン|ＯＰ|リステッド|L\b/.test(name)) factor = 1.03;
             else if (/3勝クラス|1600万下/.test(name)) factor = 1.015;
             else if (/1勝クラス|500万下/.test(name)) factor = 0.98;
             else if (/未勝利/.test(name)) factor = 0.94;
