@@ -5,7 +5,7 @@ const vm = require("node:vm");
 const source = fs.readFileSync("app.js", "utf8");
 const helperStart = source.indexOf("const NAR_VENUES=");
 const scoreStart = source.indexOf("function jraHistoryScores(h){");
-const scoreEnd = source.indexOf("function jraGoingHistory(h){", scoreStart);
+const scoreEnd = source.indexOf("function firstRecordedCornerRate(run){", scoreStart);
 assert(helperStart >= 0 && scoreStart > helperStart && scoreEnd > scoreStart,
   "JRA performance and history score helpers exist");
 
@@ -61,5 +61,41 @@ assert.ok(Math.abs(marginScores.ability - expectedAbility) < 1e-10,
   "all three recent runs must use margin-aware performance consistently");
 assert.ok(expectedRecent > context.weightedRunAverage(marginRuns, false),
   "verified margins should contribute to the historical performance index");
+
+
+const autoHorse = {
+  ability: 8, course: 5, form: 5, manualScoreOverrides: {},
+  jraPastRuns: [run("芝", 1800, 2), run("芝", 1800, 3), run("芝", 2000, 4)]
+};
+const autoScores = context.jraHistoryScores(autoHorse);
+assert.equal(context.effectiveHistoryField(autoHorse, "ability"), autoScores.ability,
+  "default placeholder ability must yield to verified JRA history");
+assert.equal(context.effectiveHistoryField(autoHorse, "form"), autoScores.form,
+  "default placeholder form must yield to verified JRA history");
+assert.equal(context.effectiveHistoryField(autoHorse, "course"), autoScores.course,
+  "default placeholder course score must yield to same-surface JRA history");
+
+const manuallySetHorse = {
+  ...autoHorse, ability: 12, course: 0,
+  manualScoreOverrides: { ability: true, course: true }
+};
+assert.equal(context.effectiveHistoryField(manuallySetHorse, "ability"), 12,
+  "explicit manual ability override must take priority");
+assert.equal(context.effectiveHistoryField(manuallySetHorse, "course"), 0,
+  "explicit manual zero must remain a valid override");
+
+const legacyManualHorse = { ...autoHorse, ability: 11, manualScoreOverrides: undefined };
+assert.equal(context.effectiveHistoryField(legacyManualHorse, "ability"), 11,
+  "legacy non-default manual scores must be preserved");
+const legacyDefaultHorse = { ...autoHorse, ability: 8, manualScoreOverrides: undefined };
+assert.equal(context.effectiveHistoryField(legacyDefaultHorse, "ability"), autoScores.ability,
+  "legacy default placeholders must yield to verified JRA history");
+
+const noTurfCourseHorse = {
+  ability: 8, course: 5, form: 5, manualScoreOverrides: {},
+  jraPastRuns: [run("ダート", 1800), run("ダート", 1700), run("ダート", 1900)]
+};
+assert.equal(context.effectiveHistoryField(noTurfCourseHorse, "course"), 5,
+  "when same-surface history is unavailable, retain the neutral manual placeholder rather than cross-surface scoring");
 
 console.log("PASS: JRA course aptitude uses matching surface only; opposite-surface history is excluded.");
