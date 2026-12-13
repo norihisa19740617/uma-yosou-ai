@@ -1740,6 +1740,10 @@ async function fetchJraHorseProfiles() {
     const addedProfiles=fieldProfileData.data.profiles.filter(p=>p.ok&&p.profileCname&&Array.isArray(p.runs));
     // 新規追加馬も元の16頭と同じJRA結果ページ照合を行う。着差は直近10走、展開は直近15走。
     const addedRaceCnames=[...new Set(addedProfiles.flatMap(p=>p.runs.slice(0,15).map(run=>run.raceCname).filter(Boolean)))];
+    addedRaceCnames.forEach(cname=>{
+     const cached=raceCache[cname],age=cached?.fetchedAt?Date.now()-Date.parse(cached.fetchedAt):Infinity;
+     if(!marginResults[cname]&&cached?.rows&&Number.isFinite(age)&&age>=0&&age<cacheMaxAge)marginResults[cname]=cached.rows;
+    });
     const missingAddedRaceCnames=addedRaceCnames.filter(cname=>!marginResults[cname]);
     for(let j=0;j<missingAddedRaceCnames.length;j+=12){
      const raceBatch=missingAddedRaceCnames.slice(j,j+12);
