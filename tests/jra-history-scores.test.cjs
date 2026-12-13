@@ -99,4 +99,17 @@ const noTurfCourseHorse = {
 assert.equal(context.effectiveHistoryField(noTurfCourseHorse, "course"), 5,
   "when same-surface history is unavailable, retain the neutral manual placeholder rather than cross-surface scoring");
 
+
+const legacyImportedHorse = {
+  ability: 0, course: 0, form: 0,
+  jraPastRuns: [run("芝", 1800, 2), run("芝", 1800, 3), run("芝", 2000, 4)]
+};
+const legacyImportedScores = context.jraHistoryScores(legacyImportedHorse);
+assert.equal(context.effectiveHistoryField(legacyImportedHorse, "ability"), legacyImportedScores.ability,
+  "legacy bulk-import zero placeholders must yield to verified JRA ability");
+assert.equal(context.effectiveHistoryField(legacyImportedHorse, "form"), legacyImportedScores.form,
+  "legacy bulk-import zero placeholders must yield to verified JRA form");
+assert.equal(context.effectiveHistoryField(legacyImportedHorse, "course"), legacyImportedScores.course,
+  "legacy bulk-import zero placeholders must yield to same-surface JRA course history");
+
 console.log("PASS: JRA course aptitude uses matching surface only; opposite-surface history is excluded.");
