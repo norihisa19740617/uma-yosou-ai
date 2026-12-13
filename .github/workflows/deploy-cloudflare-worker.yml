@@ -134,6 +134,69 @@ jobs:
               ", discovered=" + discovered.size + ", new=" + missing.length +
               ", fetched=" + addedProfiles.length + ", failed=" + JSON.stringify(failed));
           }
+          const goingClass = value => {
+            const text = String(value || "").replace(/\\s/g, "");
+            if (text.includes("不良")) return "不良";
+            if (text.includes("稍")) return "稍重";
+            if (text.includes("重")) return "重";
+            if (text.includes("良")) return "良";
+            return "";
+          };
+          const localVenues = ["門別","盛岡","水沢","浦和","船橋","大井","川崎","金沢","笠松","名古屋","園田","姫路","高知","佐賀","ばんえい"];
+          const levelFactor = run => {
+            const name = String(run.raceName || "");
+            const isLocal = localVenues.some(venue => String(run.venue || "").includes(venue));
+            let factor = 1;
+            if (/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|G[123]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name)) factor = 1.05;
+            else if (/オープン|ＯＰ|リステッド|L\\b/.test(name)) factor = 1.03;
+            else if (/3勝クラス|1600万下/.test(name)) factor = 1.015;
+            else if (/1勝クラス|500万下/.test(name)) factor = 0.98;
+            else if (/未勝利/.test(name)) factor = 0.94;
+            else if (/新馬/.test(name)) factor = 0.92;
+            return factor * (isLocal ? (/Jpn[IⅠⅡⅢ123]|Ｇ?[ⅠⅡⅢ]|G[123]|グランプリ|東京大賞典|帝王賞|川崎記念|かしわ記念|全日本.*優駿|ジャパンダートクラシック|さきたま杯|マイルチャンピオンシップ南部杯/.test(name) ? 0.97 : 0.90) : 1);
+          };
+          const runPerformance = run => {
+            const finish = Number(run.finish), field = Number(run.fieldSize);
+            if (!Number.isFinite(finish) || finish < 1) return null;
+            let value = Number.isFinite(field) && field >= finish && field > 1 ? (field-finish)/(field-1) :
+              finish === 1 ? 1 : finish === 2 ? 0.88 : finish === 3 ? 0.78 : finish <= 5 ? 0.62 : finish <= 8 ? 0.45 : 0.25;
+            const popularity = Number(run.popularity);
+            if (Number.isFinite(popularity) && popularity > 0) value += Math.max(-0.08,Math.min(0.08,(popularity-finish)*0.015));
+            return Math.max(0,Math.min(1,value))*levelFactor(run);
+          };
+          const coverage = profiles => {
+            const races = new Map();
+            for (const profile of profiles) {
+              const runs = [...(profile.runs || [])];
+              for (let index=0; index<Math.min(7,runs.length); index++) {
+                const run = runs[index], going = goingClass(run.going);
+                if (!run.raceCname || !Number.isFinite(Number(run.finish)) || Number(run.finish)<1 ||
+                    !["芝","ダート"].includes(run.surface) || !going) continue;
+                const prior = runs.slice(index+1,10).filter(item => runPerformance(item)!==null).slice(0,5);
+                if (prior.length<3) continue;
+                if (!races.has(run.raceCname)) races.set(run.raceCname,[]);
+                races.get(run.raceCname).push({id:profile.profileCname,finish:Number(run.finish),fieldSize:Number(run.fieldSize)||null});
+              }
+            }
+            const eligible = [...races.entries()].map(([cname,entries])=>{
+              const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()];
+              const sizes=[...new Set(unique.map(entry=>entry.fieldSize).filter(value=>Number.isFinite(value)&&value>0))];
+              const expected=sizes.length===1?sizes[0]:null;
+              return {cname,entries:unique.length,expected,full:expected!==null&&unique.length===expected};
+            }).filter(race=>race.entries>=3);
+            return {
+              eligibleRaces:eligible.length,
+              fullFieldRaces:eligible.filter(race=>race.full).length,
+              partialOrUnknownRaces:eligible.filter(race=>!race.full).length,
+              fullFieldHorses:eligible.filter(race=>race.full).reduce((sum,race)=>sum+race.entries,0),
+              fullFieldPairs:eligible.filter(race=>race.full).reduce((sum,race)=>sum+race.entries*(race.entries-1)/2,0),
+              totalEligibleHorses:eligible.reduce((sum,race)=>sum+race.entries,0)
+            };
+          };
+          const beforeCoverage = coverage(initialProfiles);
+          const afterCoverage = coverage([...initialProfiles,...addedProfiles]);
+          console.log("COVERAGE BEFORE " + JSON.stringify(beforeCoverage));
+          console.log("COVERAGE AFTER " + JSON.stringify(afterCoverage));
           console.log("PASS: app-style expansion fetched 3 historical race fields, discovered " +
             discovered.size + " entrant IDs, and resolved " + addedProfiles.length + " new horse profiles.");
           NODE
