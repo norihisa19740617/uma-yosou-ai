@@ -157,7 +157,7 @@ function jraGoingHistory(h){
 }
 function effectiveHistoryField(h,key){
  const manual=Number(h[key]);
- const legacyManual=!h.manualScoreOverrides&&Number.isFinite(manual)&&manual!==defaultFieldValues[key];
+ const legacyManual=!h.manualScoreOverrides&&Number.isFinite(manual)&&manual>0&&manual!==defaultFieldValues[key];
  if(h.manualScoreOverrides?.[key]===true||legacyManual)return Number.isFinite(manual)?manual:0;
  const auto=jraHistoryScores(h);
  return auto&&Number.isFinite(auto[key])?auto[key]:(Number.isFinite(manual)?manual:0);
@@ -384,7 +384,7 @@ $('addHorse').onclick=()=>{
  const h={...(existing||{}),id,no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value,goingFit:$('goingFit').value};
  const manualScoreOverrides={...(existing?.manualScoreOverrides||{})};
  if(existing&&!existing.manualScoreOverrides){
-  fields.forEach(k=>{const value=Number(existing[k]);if(Number.isFinite(value)&&value!==defaultFieldValues[k])manualScoreOverrides[k]=true;});
+  fields.forEach(k=>{const value=Number(existing[k]);if(Number.isFinite(value)&&value>0&&value!==defaultFieldValues[k])manualScoreOverrides[k]=true;});
  }
  fields.forEach(k=>{
   h[k]=Number($(k).value)||0;
@@ -464,7 +464,7 @@ $('importEntries').onclick=()=>{
   const old=horses.find(x=>String(x.no)===item.no&&x.name===item.name);
   if(old){old.jockey=item.jockey;updated++;}
   else{
-   horses.push({id:String(Date.now())+'-'+item.no+'-'+added,no:item.no,name:item.name,jockey:item.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
+   horses.push({id:String(Date.now())+'-'+item.no+'-'+added,no:item.no,name:item.name,jockey:item.jockey,rating:'',classRecord:'unknown',runningStyle:'unknown',manualScoreOverrides:{},ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
    added++;
   }
  }
