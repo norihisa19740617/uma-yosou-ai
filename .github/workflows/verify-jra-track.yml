@@ -22,17 +22,17 @@ jobs:
           if (!indexResponse.ok) throw new Error("JRA track index HTTP " + indexResponse.status);
           const indexHtml = new TextDecoder("shift_jis").decode(await indexResponse.arrayBuffer());
           const clean = value => value
-            .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-            .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+            .replace(/<script[\s\S]*?<\/script>/gi, " ")
+            .replace(/<style[\s\S]*?<\/style>/gi, " ")
             .replace(/<[^>]+>/g, " ")
             .replace(/&nbsp;|&#160;/g, " ")
             .replace(/&amp;/g, "&")
             .replace(/&gt;/g, ">")
             .replace(/&lt;/g, "<")
-            .replace(/\\s+/g, " ").trim();
+            .replace(/\s+/g, " ").trim();
           const venues = ["札幌","函館","福島","新潟","東京","中山","中京","京都","阪神","小倉"];
           const links = [];
-          for (const match of indexHtml.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)) {
+          for (const match of indexHtml.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
             const label = clean(match[2]);
             const venue = venues.find(name => label.includes(name + "競馬場"));
             if (!venue) continue;
@@ -50,7 +50,7 @@ jobs:
               if (!pageResponse.ok) throw new Error("JRA page HTTP " + pageResponse.status);
               const html = new TextDecoder("shift_jis").decode(await pageResponse.arrayBuffer());
               const plain = clean(html).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
-              const dateMatch = plain.match(/(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日/);
+              const dateMatch = plain.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
               if (!dateMatch || !plain.includes(item.venue + "競馬")) throw new Error("Could not verify venue/date in official page.");
               const date = dateMatch[1] + "-" + dateMatch[2].padStart(2,"0") + "-" + dateMatch[3].padStart(2,"0");
               const query = new URLSearchParams({venue:item.venue,date});
@@ -68,5 +68,5 @@ jobs:
             }
           }
           console.log("Checked " + unique.length + " currently published venue(s).");
-          if (failures.length) throw new Error(failures.join("\\n"));
+          if (failures.length) throw new Error(failures.join("\n"));
           NODE
