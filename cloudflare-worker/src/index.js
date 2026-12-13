@@ -654,9 +654,9 @@ async function getJraHorseProfiles(cnames) {
     const batch = valid.slice(i,i+4);
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
-      for(let attempt=0;attempt<3;attempt++){
+      for(let attempt=0;attempt<4;attempt++){
         try{
-          if(attempt>0)await new Promise(resolve=>setTimeout(resolve,900*attempt));
+          if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
           const response = await fetch(JRA_BASE + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
             headers: {
               "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
