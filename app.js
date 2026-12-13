@@ -1251,6 +1251,25 @@ function backtestRunKey(run){
  return ['ALT',date,venue,raceName,String(distance),surface].join('|');
 }
 
+function compactMarginArchive(items){
+ const runFields=['raceCname','date','venue','raceName','distance','surface','going','finish','fieldSize','popularity','marginText','marginToWinner','marginFetched','marginNotApplicable','paceFetched','cornerNumbers','cornerPositions','last3F','lapTimes'];
+ return (Array.isArray(items)?items:[]).map(h=>({
+  profileCname:h.profileCname||'',
+  name:h.name||'',
+  jraPastRuns:(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).slice(0,15).map(run=>{
+   const compact={};
+   runFields.forEach(key=>{if(run[key]!==undefined&&run[key]!==null)compact[key]=run[key];});
+   return compact;
+  })
+ }));
+}
+function saveMarginArchive(items){
+ const key='uma_margin_backtest_archive_v1';
+ const compact=compactMarginArchive(items);
+ localStorage.setItem(key,JSON.stringify(compact));
+ return compact;
+}
+
 function runMarginBacktest(){
  const races=new Map();
  const archiveKey='uma_margin_backtest_archive_v1';
@@ -1280,7 +1299,7 @@ function runMarginBacktest(){
  });
  const dateValue=value=>{const m=String(value||'').match(/(\d{4})年?(\d{1,2})月?(\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
  archived=[...archiveMap.values()].map(h=>({...h,jraPastRuns:[...(h.jraPastRuns||[])].sort((a,b)=>dateValue(b.date)-dateValue(a.date))}));
- localStorage.setItem(archiveKey,JSON.stringify(archived));
+ archived=saveMarginArchive(archived);
  // 同条件の過去実績が2走未満なら補正しない。単発実績への過剰適合を避ける。
  const minConditionRuns=2;
  const backtestHorses=archived;
@@ -1394,7 +1413,7 @@ function runGoingBacktest(){
  });
  const dateValue=value=>{const m=String(value||'').match(/(\d{4})年?(\d{1,2})月?(\d{1,2})日?/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
  archived=[...archiveMap.values()].map(h=>({...h,jraPastRuns:[...(h.jraPastRuns||[])].sort((a,b)=>dateValue(b.date)-dateValue(a.date))}));
- localStorage.setItem(archiveKey,JSON.stringify(archived));
+ archived=saveMarginArchive(archived);
  const goingClass=value=>{
   const text=String(value||'').replace(/\s/g,'');
   if(text.includes('不良'))return '不良';
@@ -1696,7 +1715,7 @@ async function fetchJraHorseProfiles() {
    });
    archiveMap.set(key,existing);
   });
-  localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
+  saveMarginArchive([...archiveMap.values()]);
    persist();
    let fieldProfileAdded=0,fieldProfileFailed=0,fieldExpansionMessage='';
   let fieldMarginMatched=0,fieldMarginTargets=0,fieldPaceMatched=0,fieldPaceTargets=0,fieldMarginFetchFailed=0;
@@ -1746,7 +1765,7 @@ async function fetchJraHorseProfiles() {
     });
    }
    try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
-   if(fieldProfileAdded)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
+   if(fieldProfileAdded)saveMarginArchive([...archiveMap.values()]);
   }
 
   // 以前の実行で追加済みの馬も含め、アーカイブ全体の未照合データを補完する。
@@ -1806,7 +1825,7 @@ async function fetchJraHorseProfiles() {
    if(profileEnriched)fieldEnrichedProfileCount++;
   });
   try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
-  if(fieldProfileAdded||fieldEnrichedProfileCount)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
+  if(fieldProfileAdded||fieldEnrichedProfileCount)saveMarginArchive([...archiveMap.values()]);
   const finalKnownProfileCnames=new Set([...archiveMap.values()].map(h=>h.profileCname).filter(Boolean));
   const finalUnresolvedProfileCnames=new Set(Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]));
   fieldProfileFailed=[...finalUnresolvedProfileCnames].filter(cname=>!finalKnownProfileCnames.has(cname)).length;
