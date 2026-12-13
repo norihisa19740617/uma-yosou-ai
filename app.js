@@ -988,8 +988,11 @@ function showTrackStatus(item) {
   const updated = item.updatedAt ? new Date(item.updatedAt).toLocaleString('ja-JP') : '日時不明';
   box.textContent = item.venue + '（' + item.date + '）／芝 ' + (item.turf || '未確認') +
     '・ダート ' + (item.dirt || '未確認') + '／天候 ' + (item.weather || '未確認') +
-    (item.moisture ? '／含水率 芝 ' + item.moisture.turfGoal + '%・' + item.moisture.turf4c + '%、ダート ' + item.moisture.dirtGoal + '%・' + item.moisture.dirt4c + '%' : '') +
-    (item.cushionValue != null ? '／クッション値 ' + item.cushionValue : '') +
+    '／含水率 芝 ' + (item.moisture?.turfGoal != null ? item.moisture.turfGoal + '%' : '未確認') +
+    '・' + (item.moisture?.turf4c != null ? item.moisture.turf4c + '%' : '未確認') +
+    '、ダート ' + (item.moisture?.dirtGoal != null ? item.moisture.dirtGoal + '%' : '未確認') +
+    '・' + (item.moisture?.dirt4c != null ? item.moisture.dirt4c + '%' : '未確認') +
+    '／クッション値 ' + (item.cushionValue != null ? item.cushionValue : '未確認') +
     '。取得日時：' + updated + '。出典：' + (item.source || 'ユーザー確認') +
     (item.measurementNote ? '。' + item.measurementNote : '');
 }
