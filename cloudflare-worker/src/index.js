@@ -448,6 +448,35 @@ function jraCellText(value) {
     .replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<")
     .replace(/\s+/g," ").trim();
 }
+function parseJraRaceProfileCnames(html) {
+  const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+  const found=new Set();
+  for(const row of rows){
+    const anchors=[...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+    for(const anchor of anchors){
+      const href=(anchor[1].match(/href=["']([^"']+)["']/i)||[])[1]||"";
+      const decoded=href.replace(/&amp;/g,"&");
+      const match=decoded.match(/[?&]CNAME=((?:pw01dud|sj01ude)[0-9A-Za-z/%]+)(?:[&#]|$)/i);
+      if(!match)continue;
+      let cname=match[1];
+      try{cname=decodeURIComponent(cname);}catch{}
+      if(/^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname))found.add(cname);
+    }
+  }
+  return [...found].slice(0,18);
+}
+async function getJraRaceFieldProfiles(raceCname) {
+  if(!/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レースIDが不正です。");
+  const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+    headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"}
+  });
+  if(!response.ok)throw new Error("JRA公式結果ページ取得 HTTP "+response.status);
+  const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+  const cnames=parseJraRaceProfileCnames(html);
+  if(!cnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
+  const profiles=await getJraHorseProfiles(cnames);
+  return {raceCname,entrantCount:cnames.length,profiles,successCount:profiles.filter(profile=>profile.ok).length};
+}
 function parseJraRaceMargins(html) {
   const pageText=jraCellText(html)
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
@@ -628,6 +657,15 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health") return Response.json({ ok: true, service: "UMA JRA Track API" }, { headers: cors });
 
+    if (url.pathname === "/race-field-profiles") {
+      const raceCname = url.searchParams.get("cname") || "";
+      try {
+        const data = await getJraRaceFieldProfiles(raceCname);
+        return Response.json({ ok:true, data, source:"JRA公式レース結果の馬名リンク" }, { headers:cors });
+      } catch (error) {
+        return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
     if (url.pathname === "/margins") {
       const raw = url.searchParams.get("cname") || "";
       const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
