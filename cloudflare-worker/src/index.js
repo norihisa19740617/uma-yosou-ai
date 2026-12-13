@@ -13,6 +13,24 @@ const cors = {
   "Access-Control-Allow-Headers": "Content-Type",
   "Cache-Control": "no-store"
 };
+async function fetchJraWithRetry(url, options = {}) {
+  let lastError = new Error("JRA公式ページを取得できませんでした");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+      const response = await fetch(url, {
+        ...options,
+        cf: { ...(options.cf || {}), cacheTtl: 0, cacheEverything: false }
+      });
+      if (response.ok) return response;
+      lastError = new Error("HTTP " + response.status);
+      if (![403,429,500,502,503,504].includes(response.status)) break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
 function clean(html) {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -144,7 +162,7 @@ async function getRaceInfo(date, venue, raceNo) {
   };
 }
 async function getPublishedVenuePaths() {
-  const response = await fetch(JRA_BASE + "/keiba/baba/", {
+  const response = await fetchJraWithRetry(JRA_BASE + "/keiba/baba/", {
     headers: { "User-Agent": "Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)" }
   });
   if (!response.ok) throw new Error("JRA公式の馬場情報一覧を取得できません: " + response.status);
@@ -174,7 +192,7 @@ async function getPublishedVenuePaths() {
 }
 async function getJraCushionValue(venue, expectedDate) {
   try {
-    const response = await fetch(JRA_BASE + "/keiba/baba/_data_cushion.html", {
+    const response = await fetchJraWithRetry(JRA_BASE + "/keiba/baba/_data_cushion.html", {
       headers: { "User-Agent": "UMA-Yosou-AI/1.0 (JRA cushion reader)" }
     });
     if (!response.ok) return null;
@@ -218,7 +236,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
   const paths = publishedPaths || await getPublishedVenuePaths();
   const path = paths[venue];
   if (!path) throw new Error("JRA公式サイトで今週の" + venue + "競馬場の馬場情報は公開されていません。自動登録は行いません。");
-  const response = await fetch(JRA_BASE + path, {
+  const response = await fetchJraWithRetry(JRA_BASE + path, {
     headers: { "User-Agent": "UMA-Yosou-AI/1.0 (JRA track info reader)" }
   });
   if (!response.ok) throw new Error("JRA公式ページの取得に失敗しました: " + response.status);
