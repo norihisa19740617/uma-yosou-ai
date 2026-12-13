@@ -1711,7 +1711,6 @@ async function fetchJraHorseProfiles() {
     ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean))
    ])];
    const fieldRaceTargets=fieldRaceCandidates.filter(cname=>!fieldCache[cname]).slice(0,3);
-   if(!fieldRaceTargets.length)break;
    const discoveredProfileCnames=new Set();
    for(let i=0;i<fieldRaceTargets.length;i++){
     const raceCname=fieldRaceTargets[i];
@@ -1729,6 +1728,7 @@ async function fetchJraHorseProfiles() {
    const knownProfileCnames=new Set([...archiveMap.values()].map(h=>h.profileCname).filter(Boolean));
    const cachedUnresolvedProfileCnames=Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]);
    const missingFieldProfiles=[...new Set([...discoveredProfileCnames,...cachedUnresolvedProfileCnames])].filter(cname=>!knownProfileCnames.has(cname));
+   if(!fieldRaceTargets.length&&!missingFieldProfiles.length)break;
    for(let i=0;i<missingFieldProfiles.length;i+=18){
     const batch=missingFieldProfiles.slice(i,i+18);
     const fieldProfileQuery=new URLSearchParams({cname:batch.join(',')});
