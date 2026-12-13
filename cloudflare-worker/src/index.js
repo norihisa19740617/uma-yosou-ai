@@ -467,11 +467,20 @@ function parseJraRaceProfileCnames(html) {
 }
 async function getJraRaceFieldProfiles(raceCname) {
   if(!/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レースIDが不正です。");
-  const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
-    headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"}
-  });
-  if(!response.ok)throw new Error("JRA公式結果ページ取得 HTTP "+response.status);
-  const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+  let html=null,lastError="JRA公式結果ページを取得できませんでした";
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      if(attempt>0)await new Promise(resolve=>setTimeout(resolve,900*attempt));
+      const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
+        cf:{cacheTtl:0,cacheEverything:false}
+      });
+      if(!response.ok){lastError="JRA公式結果ページ取得 HTTP "+response.status;continue;}
+      html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+      break;
+    }catch(error){lastError=String(error?.message||error).slice(0,120);}
+  }
+  if(!html)throw new Error(lastError);
   const profileCnames=parseJraRaceProfileCnames(html);
   if(!profileCnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
   return {raceCname,entrantCount:profileCnames.length,profileCnames};
@@ -626,26 +635,33 @@ async function getJraHorseProfiles(cnames) {
   for (let i=0; i<valid.length; i+=4) {
     const batch = valid.slice(i,i+4);
     const fetched = await Promise.all(batch.map(async cname => {
-      try {
-        const response = await fetch(JRA_BASE + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
-          headers: {
-            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-            "Referer":JRA_BASE + "/"
-          }
-        });
-        if (!response.ok) throw new Error("JRA公式プロフィール取得 HTTP " + response.status);
-        const bytes = await response.arrayBuffer();
-        const html = new TextDecoder("shift_jis").decode(bytes);
-        const parsed = parseJraHorseProfile(html);
-        if (!parsed.runs.length) throw new Error("過去成績テーブルを確認できませんでした");
-        return { ok:true, profileCname:cname, name:parsed.name, runs:parsed.runs, count:parsed.runs.length };
-      } catch (error) {
-        return { ok:false, profileCname:cname, error:error.message };
+      let lastError="JRA公式プロフィールを取得できませんでした";
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          if(attempt>0)await new Promise(resolve=>setTimeout(resolve,900*attempt));
+          const response = await fetch(JRA_BASE + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
+            headers: {
+              "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+              "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+              "Referer":JRA_BASE + "/"
+            },
+            cf:{cacheTtl:0,cacheEverything:false}
+          });
+          if (!response.ok){lastError="JRA公式プロフィール取得 HTTP "+response.status;continue;}
+          const bytes = await response.arrayBuffer();
+          const html = new TextDecoder("shift_jis").decode(bytes);
+          const parsed = parseJraHorseProfile(html);
+          if (!parsed.runs.length){lastError="過去成績テーブルを確認できませんでした";continue;}
+          return { ok:true, profileCname:cname, name:parsed.name, runs:parsed.runs, count:parsed.runs.length };
+        } catch (error) {
+          lastError=String(error?.message||error).slice(0,120);
+        }
       }
+      return { ok:false, profileCname:cname, error:lastError };
     }));
     results.push(...fetched);
+    if(i+4<valid.length)await new Promise(resolve=>setTimeout(resolve,800));
   }
   return results;
 }
