@@ -1,0 +1,56 @@
+name: Verify JRA track fetch
+on:
+  workflow_run:
+    workflows: ["Deploy Cloudflare Worker"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  verify-track:
+    if: github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify full JRA track fetch
+        run: |
+          node --input-type=module <<'NODE'
+          const base = "https://www.jra.go.jp";
+          const pageResponse = await fetch(base + "/keiba/baba/");
+          if (!pageResponse.ok) throw new Error("JRA track index HTTP " + pageResponse.status);
+          const html = new TextDecoder("shift_jis").decode(await pageResponse.arrayBuffer());
+          const plain = html
+            .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+            .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/&nbsp;|&#160;/g, " ")
+            .replace(/&amp;/g, "&")
+            .replace(/&gt;/g, ">")
+            .replace(/&lt;/g, "<")
+            .replace(/\\s+/g, " ");
+          const title = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "";
+          const titleText = title.replace(/<[^>]+>/g, "").trim();
+          const venue = titleText.match(/(中山|阪神|中京)競馬場/)?.[1];
+          const dateMatch = plain.match(/第\\d+回[^。]{0,30}?競馬第\\d+日（(\\d{4})年(\\d{1,2})月(\\d{1,2})日)/);
+          if (!venue || !dateMatch) {
+            throw new Error("Could not identify active venue/date from JRA page: " + titleText + " / " + plain.slice(0, 500));
+          }
+          const date = dateMatch[2] + "-" + dateMatch[3].padStart(2, "0") + "-" + dateMatch[4].padStart(2, "0");
+          const query = new URLSearchParams({ venue, date });
+          const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/track?" + query);
+          const body = await response.text();
+          if (!response.ok) throw new Error("Worker /track HTTP " + response.status + ": " + body);
+          const payload = JSON.parse(body);
+          const data = payload.data;
+          if (!payload.ok || !data || data.venue !== venue || !data.turf || !data.dirt) {
+            throw new Error("Worker /track did not return valid going data: " + body);
+          }
+          if (!data.moisture || !["turfGoal","turf4c","dirtGoal","dirt4c"].every(key => Number.isFinite(Number(data.moisture[key])))) {
+            throw new Error("Worker /track did not return all four moisture values: " + body);
+          }
+          if (!Number.isFinite(Number(data.cushionValue))) {
+            throw new Error("Worker /track did not return a cushion value: " + body);
+          }
+          console.log("PASS: /track fetched JRA official data for " + venue + " " + date +
+            " (turf=" + data.turf + ", dirt=" + data.dirt +
+            ", weather=" + data.weather + ", moisture=" + JSON.stringify(data.moisture) +
+            ", cushion=" + data.cushionValue + ").");
+          NODE
