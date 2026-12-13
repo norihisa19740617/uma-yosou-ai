@@ -286,12 +286,12 @@ function parseJraRaceEntries(html, expectedCount) {
     const jockeyText = classCellText(row, "jockey");
     // JRA詳細出馬表のプレレーティング欄は騎手欄とは独立している。
     // rating系クラスのtdだけを読み、騎手名・斤量などの数値を誤取得しない。
-    const ratingCellMatch = row.match(/<td\\b[^>]*class=["'][^"']*(?:\\brating\\b|pre[_-]?rating|rating[_-]?pre)[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i);
+    const ratingCellMatch = row.match(/<td\b[^>]*class=["'][^"']*(?:\brating\b|pre[_-]?rating|rating[_-]?pre)[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
     const ratingText = ratingCellMatch ? htmlText(ratingCellMatch[1]) : "";
-    const ratingMatch = ratingText.match(/^\\s*(\\d{2,3})(?:\\s*([A-Z](?:\\s*,\\s*[A-Z])*))?\\s*$/);
+    const ratingMatch = ratingText.match(/^\s*(\d{2,3})(?:\s*([A-Z](?:\s*,\s*[A-Z])*))?\s*$/);
     const rating = ratingMatch ? ratingMatch[1] : "";
-    const ratingCategory = ratingMatch && ratingMatch[2] ? ratingMatch[2].replace(/\\s+/g, "") : "";
-    const jockeyParts = jockeyText.split(/\\s+/).filter(Boolean);
+    const ratingCategory = ratingMatch && ratingMatch[2] ? ratingMatch[2].replace(/\s+/g, "") : "";
+    const jockeyParts = jockeyText.split(/\s+/).filter(Boolean);
     const jockey = jockeyParts.length >= 4 ? jockeyParts.slice(3).join(" ") : "";
     const sexAge = jockeyParts[0] || "";
     const weightCarried = jockeyParts.length >= 3 ? jockeyParts[1] + " " + jockeyParts[2] : "";
