@@ -11,6 +11,9 @@ function readStoredJson(key,fallback){try{const raw=localStorage.getItem(key);re
 function readTrackStore(){const value=readStoredJson(TRACK_STORE_KEY,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
 let horses=(()=>{const value=readStoredJson('uma_horses',[]);return Array.isArray(value)?value:[];})();
 const fields=['ability','course','form','pace','condition','jockeyScore','draw','bias'];
+const defaultFieldValues={ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7};
+const manuallyEditedFields=new Set();
+fields.forEach(key=>$(key).addEventListener('input',()=>manuallyEditedFields.add(key)));
 const classOptions={
  '重賞':[['G1','GⅠ'],['G2','GⅡ'],['G3','GⅢ']],
  '平場':[['新馬','新馬'],['未勝利','未勝利'],['1勝クラス','1勝クラス'],['2勝クラス','2勝クラス'],['3勝クラス','3勝クラス'],['オープン','オープン・その他']]
@@ -153,10 +156,11 @@ function jraGoingHistory(h){
  return groups;
 }
 function effectiveHistoryField(h,key){
- const manual=Number(h[key])||0;
- if(manual>0)return manual;
+ const manual=Number(h[key]);
+ const legacyManual=!h.manualScoreOverrides&&Number.isFinite(manual)&&manual!==defaultFieldValues[key];
+ if(h.manualScoreOverrides?.[key]===true||legacyManual)return Number.isFinite(manual)?manual:0;
  const auto=jraHistoryScores(h);
- return auto&&Number.isFinite(auto[key])?auto[key]:0;
+ return auto&&Number.isFinite(auto[key])?auto[key]:(Number.isFinite(manual)?manual:0);
 }
 function rawAbility(h){return Math.max(0,Math.min(15,effectiveHistoryField(h,'ability')+classAdjustment(h)));}
 function firstRecordedCornerRate(run){
@@ -367,7 +371,8 @@ function clearForm(){
  $('trackFit').value='';
  $('goingFit').value='';
  $('classRecord').value='';
- const vals=[8,5,5,5,5,2,5,7];fields.forEach((k,i)=>$(k).value=vals[i]);
+ fields.forEach(k=>$(k).value=defaultFieldValues[k]);
+ manuallyEditedFields.clear();
  $('addHorse').textContent='馬を登録する';$('addHorse').dataset.edit='';
 }
 $('raceType').onchange=()=>{updateClassOptions();};
@@ -377,12 +382,21 @@ $('addHorse').onclick=()=>{
  const id=$('addHorse').dataset.edit||String(Date.now());
  const existing=horses.find(x=>x.id===id);
  const h={...(existing||{}),id,no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value,goingFit:$('goingFit').value};
- fields.forEach(k=>h[k]=Number($(k).value)||0);
+ const manualScoreOverrides={...(existing?.manualScoreOverrides||{})};
+ if(existing&&!existing.manualScoreOverrides){
+  fields.forEach(k=>{if(Number(existing[k])!==defaultFieldValues[k])manualScoreOverrides[k]=true;});
+ }
+ fields.forEach(k=>{
+  h[k]=Number($(k).value)||0;
+  if(manuallyEditedFields.has(k))manualScoreOverrides[k]=true;
+ });
+ h.manualScoreOverrides=manualScoreOverrides;
  const ix=horses.findIndex(x=>x.id===h.id);if(ix>=0)horses[ix]=h;else horses.push(h);
  persist();clearForm();
 };
 window.editHorse=id=>{
  const h=horses.find(x=>x.id===id);if(!h)return;
+ manuallyEditedFields.clear();
  $('horseNo').value=h.no;$('horseName').value=h.name;$('jockey').value=h.jockey;$('rating').value=h.rating||'';$('runningStyle').value=h.runningStyle||'unknown';$('trackFit').value=h.trackFit||'';$('goingFit').value=h.goingFit||'';
  fields.forEach(k=>$(k).value=h[k]??0);
  $('classRecord').value=h.classRecord||'';
