@@ -290,8 +290,8 @@ function parseJraRaceEntries(html, expectedCount) {
       classCellText(row, "pre_rating") || classCellText(row, "pre-rating");
     const ratingMatch = ratingCellText.match(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/);
     const rating = ratingMatch ? ratingMatch[1] : "";
-    const ratingCategory = ratingMatch && ratingMatch[2] ? ratingMatch[2].replace(/\\s+/g, "") : "";
-    const jockeyParts = jockeyText.split(/\\s+/).filter(Boolean);
+    const ratingCategory = ratingMatch && ratingMatch[2] ? ratingMatch[2].replace(/\s+/g, "") : "";
+    const jockeyParts = jockeyText.split(/\s+/).filter(Boolean);
     const jockey = jockeyParts.length >= 4 ? jockeyParts.slice(3).join(" ") : "";
     const sexAge = jockeyParts[0] || "";
     const weightCarried = jockeyParts.length >= 3 ? jockeyParts[1] + " " + jockeyParts[2] : "";
@@ -322,8 +322,6 @@ function parseJraRaceEntries(html, expectedCount) {
     expectedCount: Number(expectedCount) || null,
     candidateRows: candidates.length,
     parsedCount: entries.length,
-    firstCandidateCellClasses: candidates[0] ? [...candidates[0].matchAll(/<td\b[^>]*class=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]) : [],
-    firstCandidateCellTexts: candidates[0] ? [...candidates[0].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match => htmlText(match[1])).slice(0, 16) : [],
     skipped,
     duplicates,
     entries
@@ -353,8 +351,6 @@ async function getRaceEntries(date, venue, raceNo) {
         tableFound:/<table\\b[^>]*class=["'][^"']*\\bbasic\\b/i.test(html),
         candidateRows:parsed.candidateRows,
         parsedCount:parsed.parsedCount,
-        firstCandidateCellClasses:parsed.firstCandidateCellClasses,
-        firstCandidateCellTexts:parsed.firstCandidateCellTexts,
         expectedCount:parsed.expectedCount,
         skipped:parsed.skipped,
         duplicates:parsed.duplicates
