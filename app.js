@@ -1720,7 +1720,8 @@ async function fetchJraHorseProfiles() {
    profileCnames.forEach(cname=>discoveredProfileCnames.add(cname));
   }
   const knownProfileCnames=new Set([...archiveMap.keys()]);
-  const missingFieldProfiles=[...discoveredProfileCnames].filter(cname=>!knownProfileCnames.has(cname));
+  const cachedUnresolvedProfileCnames=Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]);
+  const missingFieldProfiles=[...new Set([...discoveredProfileCnames,...cachedUnresolvedProfileCnames])].filter(cname=>!knownProfileCnames.has(cname));
   for(let i=0;i<missingFieldProfiles.length;i+=18){
    const batch=missingFieldProfiles.slice(i,i+18);
    const fieldProfileQuery=new URLSearchParams({cname:batch.join(',')});
