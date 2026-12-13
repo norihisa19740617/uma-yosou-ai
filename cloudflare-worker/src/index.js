@@ -353,8 +353,8 @@ async function getRaceEntries(date, venue, raceNo) {
         tableFound:/<table\\b[^>]*class=["'][^"']*\\bbasic\\b/i.test(html),
         candidateRows:parsed.candidateRows,
         parsedCount:parsed.parsedCount,
-    firstCandidateCellClasses: candidates[0] ? [...candidates[0].matchAll(/<td\b[^>]*class=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]) : [],
-    firstCandidateCellTexts: candidates[0] ? [...candidates[0].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match => htmlText(match[1])).slice(0, 16) : [],
+        firstCandidateCellClasses:parsed.firstCandidateCellClasses,
+        firstCandidateCellTexts:parsed.firstCandidateCellTexts,
         expectedCount:parsed.expectedCount,
         skipped:parsed.skipped,
         duplicates:parsed.duplicates
