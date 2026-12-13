@@ -472,10 +472,9 @@ async function getJraRaceFieldProfiles(raceCname) {
   });
   if(!response.ok)throw new Error("JRA公式結果ページ取得 HTTP "+response.status);
   const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-  const cnames=parseJraRaceProfileCnames(html);
-  if(!cnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
-  const profiles=await getJraHorseProfiles(cnames);
-  return {raceCname,entrantCount:cnames.length,profiles,successCount:profiles.filter(profile=>profile.ok).length};
+  const profileCnames=parseJraRaceProfileCnames(html);
+  if(!profileCnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
+  return {raceCname,entrantCount:profileCnames.length,profileCnames};
 }
 function parseJraRaceMargins(html) {
   const pageText=jraCellText(html)
