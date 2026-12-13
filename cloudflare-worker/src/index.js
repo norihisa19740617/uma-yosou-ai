@@ -166,8 +166,9 @@ async function getPublishedVenuePaths() {
   }
   // JRA側のリンク文言・HTML構造が変わっても、現在掲載中の主要3場は取得経路を確保する。
   // ここで補完するのはURLだけ。開催日・馬場状態の検証は getTrack で引き続き必須。
-  for (const venue of Object.keys(FALLBACK_TRACK_PATHS)) {
-    if (!paths[venue]) paths[venue] = FALLBACK_TRACK_PATHS[venue];
+  for (const [venue, officialPath] of Object.entries(FALLBACK_TRACK_PATHS)) {
+    // 現行3場はJRA公式で確認済みの正規ページを優先する。
+    paths[venue] = officialPath;
   }
   return paths;
 }
