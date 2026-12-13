@@ -494,7 +494,7 @@ function parseJraRaceMargins(html) {
   const result=new Map();
   let cumulative=0;
   for(const row of rows){
-    const anchors=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+    const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
     if(cells.length<9)continue;
     const finishCell=(cells[0]||"").trim();
     const finishText=finishCell.replace(/[^0-9]/g,"");
