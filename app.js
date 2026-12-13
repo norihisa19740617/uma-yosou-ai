@@ -1,5 +1,12 @@
 const TRACK_STORE_KEY = 'uma_track_conditions_v1';
 const $=id=>document.getElementById(id);
+// 馬場状態バックテストはアプリ初期化の途中で他の処理が失敗しても操作できるよう、早い段階で委譲登録する。
+document.addEventListener('click',event=>{
+ const button=event.target?.closest?.('#runGoingBacktest');
+ if(!button)return;
+ event.preventDefault();
+ runGoingBacktest();
+});
 function readStoredJson(key,fallback){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback;}catch{return fallback;}}
 function readTrackStore(){const value=readStoredJson(TRACK_STORE_KEY,{});return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
 let horses=(()=>{const value=readStoredJson('uma_horses',[]);return Array.isArray(value)?value:[];})();
@@ -1546,7 +1553,7 @@ function runGoingBacktest(){
  '<p><b>同条件サンプル2走以上で補正した対象件数：</b>'+matchedEntries+'/'+targetEntries+'件　<b>同条件成績：</b>'+conditionRunsUsed+'走　<b>予測材料：</b>'+priorRunsUsed+'走</p>'+coverageHtml+conditionHtml+
  '<p class="muted">この検証は芝・ダートと良・稍重・重・不良の組み合わせだけを対象にしています。含水率・クッション値・内外の有利不利は含みません。小規模検証のため、結果が良くても採点への反映はサンプルを増やしてから判断します。</p>';
 }
-$('runGoingBacktest')?.addEventListener('click',runGoingBacktest);
+
 
 
 async function fetchJraHorseProfiles() {
