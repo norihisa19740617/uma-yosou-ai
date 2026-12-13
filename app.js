@@ -97,7 +97,7 @@ function jraHistoryScores(h){
  if(!valid.length)return null;
  const recent=valid.slice(0,5),abilityRuns=valid.slice(0,10);
  const recentAvg=weightedRunAverage(recent),abilityAvg=weightedRunAverage(abilityRuns);
- const bestRecent=recent.slice(0,3).map(jraRunPerformance).filter(value=>value!==null);
+ const bestRecent=recent.slice(0,3).map(run=>jraRunPerformance(run)).filter(value=>value!==null);
  const bestAvg=bestRecent.length?bestRecent.reduce((sum,value)=>sum+value,0)/bestRecent.length:abilityAvg;
  const ability=15*(abilityAvg*.8+bestAvg*.2);
  const form=10*recentAvg;
