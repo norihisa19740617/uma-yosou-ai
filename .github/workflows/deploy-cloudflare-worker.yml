@@ -44,6 +44,22 @@ jobs:
           }
           console.log("PASS: JRA official PRt matched for 3 verified horses in the 18-horse Hanshin Juvenile Fillies entry list.");
           NODE
+      - name: Verify historical JRA race field profile links
+        run: |
+          node --input-type=module <<'NODE'
+          const raceCname = "pw01sde1007202604021120261206/64";
+          const expectedHorseProfile = "pw01dud102021105615/51";
+          const query = new URLSearchParams({ cname: raceCname });
+          const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/race-field-profiles?" + query);
+          const body = await response.text();
+          if (!response.ok) throw new Error("JRA race field API HTTP " + response.status + ": " + body);
+          const payload = JSON.parse(body);
+          const cnames = payload.data?.profileCnames || [];
+          if (!payload.ok || payload.data?.entrantCount !== 16 || cnames.length !== 16 || !cnames.includes(expectedHorseProfile)) {
+            throw new Error("JRA historical field profile IDs incomplete: " + JSON.stringify(payload));
+          }
+          console.log("PASS: JRA historical race field returned 16 verified horse profile IDs, including the independently verified Mikki Fight profile.");
+          NODE
       - name: Verify JRA pace data on three real race pages
         run: |
           node --input-type=module <<'NODE'
