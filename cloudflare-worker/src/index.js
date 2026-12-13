@@ -284,14 +284,18 @@ function parseJraRaceEntries(html, expectedCount) {
     const horseCnameMatch = horseHref.replace(/&amp;/g, "&").match(/[?&]CNAME=(pw01dud[^&"'#]+)/i);
     const profileCname = horseCnameMatch ? decodeURIComponent(horseCnameMatch[1]) : "";
     const jockeyText = classCellText(row, "jockey");
-    // JRA詳細出馬表では「単勝オッズ(人気)／プレレーティング」が同じセルに表示される。
-    // まず odds セルの末尾にあるPRtを読む。騎手欄や斤量からは絶対に推定しない。
-    const ratingCellText = classCellText(row, "odds") || classCellText(row, "rating") ||
-      classCellText(row, "pre_rating") || classCellText(row, "pre-rating");
-    const ratingMatch = ratingCellText.match(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/);
+    // JRA詳細出馬表では騎手セル末尾にプレレーティングが付く形式を確認。
+    // 騎手名・斤量・性齢と分離し、末尾の数値だけをPRtとして取得する。
+    const fallbackRatingText = classCellText(row, "rating") || classCellText(row, "pre_rating") ||
+      classCellText(row, "pre-rating") || classCellText(row, "odds");
+    const ratingMatch = jockeyText.match(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/) ||
+      fallbackRatingText.match(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/);
     const rating = ratingMatch ? ratingMatch[1] : "";
     const ratingCategory = ratingMatch && ratingMatch[2] ? ratingMatch[2].replace(/\s+/g, "") : "";
-    const jockeyParts = jockeyText.split(/\s+/).filter(Boolean);
+    const jockeyCoreText = ratingMatch && jockeyText.match(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/)
+      ? jockeyText.replace(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/, "").trim()
+      : jockeyText;
+    const jockeyParts = jockeyCoreText.split(/\s+/).filter(Boolean);
     const jockey = jockeyParts.length >= 4 ? jockeyParts.slice(3).join(" ") : "";
     const sexAge = jockeyParts[0] || "";
     const weightCarried = jockeyParts.length >= 3 ? jockeyParts[1] + " " + jockeyParts[2] : "";
