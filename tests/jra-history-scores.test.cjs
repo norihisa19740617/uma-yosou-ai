@@ -13,7 +13,7 @@ const dom = {
   raceSurface: { value: "芝" },
   raceDistance: { value: "1800m" }
 };
-const context = vm.createContext({ Math, Number, Object, String, Array, $: id => dom[id] });
+const context = vm.createContext({ Math, Number, Object, String, Array, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
 vm.runInContext(source.slice(helperStart, scoreEnd), context);
 
 const run = (surface, distance, finish = 2) => ({
