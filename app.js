@@ -1743,6 +1743,8 @@ async function fetchJraHorseProfiles() {
      fieldProfileAdded++;
     });
    }
+   try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
+   if(fieldProfileAdded)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
   }
   try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
   if(fieldProfileAdded)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
