@@ -384,7 +384,7 @@ $('addHorse').onclick=()=>{
  const h={...(existing||{}),id,no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value,goingFit:$('goingFit').value};
  const manualScoreOverrides={...(existing?.manualScoreOverrides||{})};
  if(existing&&!existing.manualScoreOverrides){
-  fields.forEach(k=>{if(Number(existing[k])!==defaultFieldValues[k])manualScoreOverrides[k]=true;});
+  fields.forEach(k=>{const value=Number(existing[k]);if(Number.isFinite(value)&&value!==defaultFieldValues[k])manualScoreOverrides[k]=true;});
  }
  fields.forEach(k=>{
   h[k]=Number($(k).value)||0;
