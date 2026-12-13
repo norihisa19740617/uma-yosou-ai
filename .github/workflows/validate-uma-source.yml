@@ -27,6 +27,8 @@ jobs:
         run: node --check cloudflare-worker/src/index.js
       - name: Test historical pace inference
         run: node tests/pace-simulation.test.cjs
+      - name: Test JRA history score surface isolation
+        run: node tests/jra-history-scores.test.cjs
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
