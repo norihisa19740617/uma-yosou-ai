@@ -87,6 +87,56 @@ jobs:
           }
           console.log("PASS: all 16 historical JRA race entrants resolved to full horse profiles.");
           NODE
+      - name: Verify app-style three-race historical field expansion
+        run: |
+          node --input-type=module <<'NODE'
+          const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
+          const raceQuery = new URLSearchParams({ cname: "pw01sde1007202604021120261206/64" });
+          const raceResponse = await fetch(worker + "/race-field-profiles?" + raceQuery);
+          const racePayload = await raceResponse.json();
+          const initialCnames = racePayload.data?.profileCnames || [];
+          if (!raceResponse.ok || !racePayload.ok || initialCnames.length !== 16) throw new Error("Initial race field unavailable: " + JSON.stringify(racePayload));
+          const initialProfiles = [];
+          for (let offset = 0; offset < initialCnames.length; offset += 4) {
+            const query = new URLSearchParams({ cname: initialCnames.slice(offset, offset + 4).join(",") });
+            const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(90000) });
+            const payload = await response.json();
+            if (!response.ok || !payload.ok) throw new Error("Initial profile batch failed: " + JSON.stringify(payload));
+            initialProfiles.push(...(payload.data?.profiles || []));
+            if (offset + 4 < initialCnames.length) await new Promise(resolve => setTimeout(resolve, 800));
+          }
+          if (initialProfiles.length !== 16 || initialProfiles.some(profile => !profile.ok)) throw new Error("Initial 16 profiles incomplete.");
+          const candidateRaces = [...new Set(initialProfiles.flatMap(profile => (profile.runs || []).slice(0, 15).map(run => run.raceCname).filter(Boolean)))].slice(0, 3);
+          if (candidateRaces.length !== 3) throw new Error("Expected three recent historical race candidates: " + JSON.stringify(candidateRaces));
+          const discovered = new Set();
+          for (const cname of candidateRaces) {
+            const query = new URLSearchParams({ cname });
+            const response = await fetch(worker + "/race-field-profiles?" + query);
+            const payload = await response.json();
+            const ids = payload.data?.profileCnames || [];
+            if (!response.ok || !payload.ok || ids.length < 3) throw new Error("Historical field lookup failed for " + cname + ": " + JSON.stringify(payload));
+            ids.forEach(id => discovered.add(id));
+          }
+          const known = new Set(initialCnames);
+          const missing = [...discovered].filter(cname => !known.has(cname));
+          const addedProfiles = [];
+          for (let offset = 0; offset < missing.length; offset += 18) {
+            const query = new URLSearchParams({ cname: missing.slice(offset, offset + 18).join(",") });
+            const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(120000) });
+            const payload = await response.json();
+            if (!response.ok || !payload.ok) throw new Error("Expanded profile batch failed: " + JSON.stringify(payload));
+            addedProfiles.push(...(payload.data?.profiles || []));
+            if (offset + 18 < missing.length) await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+          const failed = addedProfiles.filter(profile => !profile.ok);
+          if (!missing.length || addedProfiles.length !== missing.length || failed.length) {
+            throw new Error("Three-race archive expansion incomplete: candidates=" + candidateRaces.length +
+              ", discovered=" + discovered.size + ", new=" + missing.length +
+              ", fetched=" + addedProfiles.length + ", failed=" + JSON.stringify(failed));
+          }
+          console.log("PASS: app-style expansion fetched 3 historical race fields, discovered " +
+            discovered.size + " entrant IDs, and resolved " + addedProfiles.length + " new horse profiles.");
+          NODE
       - name: Verify JRA pace data on three real race pages
         run: |
           node --input-type=module <<'NODE'
