@@ -156,14 +156,15 @@ jobs:
               const unique=[...new Map(entries.map(entry=>[entry.id,entry])).values()];
               const sizes=[...new Set(unique.map(entry=>entry.fieldSize).filter(value=>Number.isFinite(value)&&value>0))];
               const expected=sizes.length===1?sizes[0]:null;
-              return {cname,entries:unique.length,expected,full:expected!==null&&unique.length===expected};
+              const pairs=unique.reduce((sum,a,index)=>sum+unique.slice(index+1).filter(b=>a.finish!==b.finish).length,0);
+              return {cname,entries:unique.length,expected,full:expected!==null&&unique.length===expected,pairs};
             }).filter(race=>race.entries>=3);
             return {
               eligibleRaces:eligible.length,
               fullFieldRaces:eligible.filter(race=>race.full).length,
               partialOrUnknownRaces:eligible.filter(race=>!race.full).length,
               fullFieldHorses:eligible.filter(race=>race.full).reduce((sum,race)=>sum+race.entries,0),
-              fullFieldPairs:eligible.filter(race=>race.full).reduce((sum,race)=>sum+race.entries*(race.entries-1)/2,0),
+              fullFieldPairs:eligible.filter(race=>race.full).reduce((sum,race)=>sum+race.pairs,0),
               totalEligibleHorses:eligible.reduce((sum,race)=>sum+race.entries,0)
             };
           };
