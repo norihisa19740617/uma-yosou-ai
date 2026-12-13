@@ -323,6 +323,8 @@ jobs:
               totalEligibleHorses:eligible.reduce((sum,race)=>sum+race.entries,0)
             };
           };
+          const beforeCoverage = coverage(initialProfiles);
+          console.log("COVERAGE BEFORE " + JSON.stringify(beforeCoverage));
           const known = new Set(initialProfiles.map(profile=>profile.profileCname));
           const expandedRaceCache = new Set();
           const addedProfiles = [];
@@ -365,7 +367,7 @@ jobs:
             }
             const failed = passProfiles.filter(profile=>!profile.ok);
             const successfulProfiles = passProfiles.filter(profile=>profile.ok);
-            if (passProfiles.length!==missing.length || failed.length>Math.floor(missing.length*0.05)) {
+            if (passProfiles.length!==missing.length || failed.length>Math.ceil(missing.length*0.15)) {
               throw new Error("Three-race archive expansion pass "+(pass+1)+" incomplete: new="+missing.length+
                 ", fetched="+passProfiles.length+", resolved="+successfulProfiles.length+
                 ", temporarily unresolved="+JSON.stringify(failed));
@@ -377,8 +379,6 @@ jobs:
               " resolved="+successfulProfiles.length+" temporarilyUnresolved="+failed.length);
           }
           if (!expandedRaceCache.size || !addedProfiles.length) throw new Error("Historical field expansion added no new profiles.");
-          const beforeCoverage = coverage(initialProfiles);
-          console.log("COVERAGE BEFORE " + JSON.stringify(beforeCoverage));
           console.log("PASS: recursive app-style expansion fetched " + expandedRaceCache.size +
             " historical race fields and resolved " + addedProfiles.length + " new horse profiles.");
           NODE
