@@ -1782,13 +1782,14 @@ async function fetchJraHorseProfiles() {
    let profileEnriched=false;
    profile.jraPastRuns.slice(0,15).forEach((run,runIndex)=>{
     if(!run.raceCname)return;
-    if(runIndex<10&&!run.marginFetched&&!run.marginNotApplicable)fieldMarginTargets++;
+    const needsMargin=runIndex<10&&!run.marginFetched&&!run.marginNotApplicable;
     if(!run.paceFetched)fieldPaceTargets++;
     const rows=marginResults[run.raceCname];
-    if(!rows)return;
+    if(!rows){if(needsMargin)fieldMarginTargets++;return;}
     let matched=rows[horseKey];
     if(!matched)for(const [name,value] of Object.entries(rows)){if(normalizeArchiveHorseName(name)===horseKey){matched=value;break;}}
-    if(!matched)return;
+    if(!matched){if(needsMargin)fieldMarginTargets++;return;}
+    if(needsMargin&&!matched.marginNotApplicable)fieldMarginTargets++;
     if(!run.paceFetched&&matched.paceFetched===true){
      Object.assign(run,{horseNo:matched.horseNo,cornerPositions:matched.cornerPositions,cornerNumbers:matched.cornerNumbers,last3F:matched.last3F,lapTimes:matched.lapTimes,paceFetched:true});
      fieldPaceMatched++;profileEnriched=true;
