@@ -1712,7 +1712,7 @@ async function fetchJraHorseProfiles() {
    const fieldResponse=await fetch(fieldUrl,{cache:'no-store'});
    const fieldData=await fieldResponse.json();
    if(!fieldResponse.ok||!fieldData.ok||!Array.isArray(fieldData.data?.profiles))throw new Error(fieldData.error||'過去レースの全出走馬プロフィールを取得できませんでした。');
-   const profileCnames=fieldData.data.profiles.filter(p=>p.ok&&p.profileCname).map(p=>p.profileCname);
+   const profileCnames=(fieldData.data.profileCnames||[]);
    fieldCache[raceCname]={fetchedAt:new Date().toISOString(),profileCnames};
    profileCnames.forEach(cname=>discoveredProfileCnames.add(cname));
   }
