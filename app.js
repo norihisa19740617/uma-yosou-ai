@@ -1697,6 +1697,9 @@ async function fetchJraHorseProfiles() {
    archiveMap.set(key,existing);
   });
   localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
+   persist();
+   let fieldProfileAdded=0,fieldExpansionMessage='';
+   try{
   // 全頭一致率を段階的に高めるため、未展開の直近過去レースを最大3レースずつ追加取得する。
   const fieldCacheKey='uma_jra_race_field_cache_v1';
   let fieldCache={};
