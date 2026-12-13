@@ -29,7 +29,7 @@ jobs:
           const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "";
           const titleText = title.replace(/<[^>]+>/g, "").trim();
           const venue = titleText.match(/(中山|阪神|中京)競馬場/)?.[1];
-          const dateMatch = plain.match(/第\d+回[^。]{0,30}?競馬第\d+日（(\d{4})年(\d{1,2})月(\d{1,2})日)/);
+          const dateMatch = plain.match(/第\d+回[^。]{0,30}?競馬第\d+日（(\d{4})年(\d{1,2})月(\d{1,2})日/);
           if (!venue || !dateMatch) {
             throw new Error("Could not identify active venue/date from JRA page: " + titleText + " / " + plain.slice(0, 500));
           }
