@@ -1704,46 +1704,52 @@ async function fetchJraHorseProfiles() {
   const fieldCacheKey='uma_jra_race_field_cache_v1';
   let fieldCache={};
   try{const saved=JSON.parse(localStorage.getItem(fieldCacheKey)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))fieldCache=saved;}catch{}
-  const fieldRaceCandidates=[...new Set([
-   ...[...archiveMap.values()].reverse().flatMap(h=>(h.jraPastRuns||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean)),
-   ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean))
-  ])];
-  const fieldRaceTargets=fieldRaceCandidates.filter(cname=>!fieldCache[cname]).slice(0,3);
-  const discoveredProfileCnames=new Set();
-  for(let i=0;i<fieldRaceTargets.length;i++){
-   const raceCname=fieldRaceTargets[i];
-   status.textContent='過去レースの全出走馬プロフィールを追加確認中… '+(i+1)+'/'+fieldRaceTargets.length+'レース';
-   const fieldQuery=new URLSearchParams({cname:raceCname});
-   const fieldUrl='https://uma-baba-api.norihisa-19740617.workers.dev/race-field-profiles?'+fieldQuery.toString()+'&_='+Date.now();
-   const fieldResponse=await fetch(fieldUrl,{cache:'no-store'});
-   const fieldData=await fieldResponse.json();
-   if(!fieldResponse.ok||!fieldData.ok||!Array.isArray(fieldData.data?.profileCnames))throw new Error(fieldData.error||'過去レースの全出走馬プロフィールを取得できませんでした。');
-   const profileCnames=(fieldData.data.profileCnames||[]);
-   fieldCache[raceCname]={fetchedAt:new Date().toISOString(),profileCnames};
-   profileCnames.forEach(cname=>discoveredProfileCnames.add(cname));
-  }
-  const knownProfileCnames=new Set([...archiveMap.keys()]);
-  const cachedUnresolvedProfileCnames=Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]);
-  const missingFieldProfiles=[...new Set([...discoveredProfileCnames,...cachedUnresolvedProfileCnames])].filter(cname=>!knownProfileCnames.has(cname));
-  for(let i=0;i<missingFieldProfiles.length;i+=18){
-   const batch=missingFieldProfiles.slice(i,i+18);
-   const fieldProfileQuery=new URLSearchParams({cname:batch.join(',')});
-   const fieldProfileUrl='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+fieldProfileQuery.toString()+'&_='+Date.now();
-   const fieldProfileResponse=await fetch(fieldProfileUrl,{cache:'no-store'});
-   const fieldProfileData=await fieldProfileResponse.json();
-   if(!fieldProfileResponse.ok||!fieldProfileData.ok||!Array.isArray(fieldProfileData.data?.profiles))throw new Error(fieldProfileData.error||'追加プロフィール取得に失敗しました。');
-   const returnedProfiles=fieldProfileData.data.profiles;
-    fieldProfileFailed+=Math.max(0,batch.length-returnedProfiles.length)+returnedProfiles.filter(p=>!p.ok).length;
-    returnedProfiles.filter(p=>p.ok&&p.profileCname&&Array.isArray(p.runs)).forEach(p=>{
-    const runMap=new Map();
-    p.runs.forEach((run,index)=>{const key=backtestRunKey(run);runMap.set(key||('UNKEYED|field|'+index),run);});
-    archiveMap.set(p.profileCname,{profileCname:p.profileCname,name:p.name||'',jraPastRuns:[...runMap.values()]});
-    fieldProfileAdded++;
-   });
+  let fieldRaceProcessed=0;
+  for(let pass=0;pass<3;pass++){
+   const fieldRaceCandidates=[...new Set([
+    ...[...archiveMap.values()].reverse().flatMap(h=>(h.jraPastRuns||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean)),
+    ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean))
+   ])];
+   const fieldRaceTargets=fieldRaceCandidates.filter(cname=>!fieldCache[cname]).slice(0,3);
+   if(!fieldRaceTargets.length)break;
+   const discoveredProfileCnames=new Set();
+   for(let i=0;i<fieldRaceTargets.length;i++){
+    const raceCname=fieldRaceTargets[i];
+    status.textContent='過去レースの全出走馬プロフィールを追加確認中… '+(fieldRaceProcessed+i+1)+'レース目';
+    const fieldQuery=new URLSearchParams({cname:raceCname});
+    const fieldUrl='https://uma-baba-api.norihisa-19740617.workers.dev/race-field-profiles?'+fieldQuery.toString()+'&_='+Date.now();
+    const fieldResponse=await fetch(fieldUrl,{cache:'no-store'});
+    const fieldData=await fieldResponse.json();
+    if(!fieldResponse.ok||!fieldData.ok||!Array.isArray(fieldData.data?.profileCnames))throw new Error(fieldData.error||'過去レースの全出走馬プロフィールを取得できませんでした。');
+    const profileCnames=(fieldData.data.profileCnames||[]);
+    fieldCache[raceCname]={fetchedAt:new Date().toISOString(),profileCnames};
+    profileCnames.forEach(cname=>discoveredProfileCnames.add(cname));
+   }
+   fieldRaceProcessed+=fieldRaceTargets.length;
+   const knownProfileCnames=new Set([...archiveMap.values()].map(h=>h.profileCname).filter(Boolean));
+   const cachedUnresolvedProfileCnames=Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]);
+   const missingFieldProfiles=[...new Set([...discoveredProfileCnames,...cachedUnresolvedProfileCnames])].filter(cname=>!knownProfileCnames.has(cname));
+   for(let i=0;i<missingFieldProfiles.length;i+=18){
+    const batch=missingFieldProfiles.slice(i,i+18);
+    const fieldProfileQuery=new URLSearchParams({cname:batch.join(',')});
+    const fieldProfileUrl='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+fieldProfileQuery.toString()+'&_='+Date.now();
+    const fieldProfileResponse=await fetch(fieldProfileUrl,{cache:'no-store'});
+    const fieldProfileData=await fieldProfileResponse.json();
+    if(!fieldProfileResponse.ok||!fieldProfileData.ok||!Array.isArray(fieldProfileData.data?.profiles))throw new Error(fieldProfileData.error||'追加プロフィール取得に失敗しました。');
+    fieldProfileData.data.profiles.filter(p=>p.ok&&p.profileCname&&Array.isArray(p.runs)).forEach(p=>{
+     const runMap=new Map();
+     p.runs.forEach((run,index)=>{const key=backtestRunKey(run);runMap.set(key||('UNKEYED|field|'+index),run);});
+     archiveMap.set(p.profileCname,{profileCname:p.profileCname,name:p.name||'',jraPastRuns:[...runMap.values()]});
+     fieldProfileAdded++;
+    });
+   }
   }
   try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
   if(fieldProfileAdded)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
-  fieldExpansionMessage=' 過去レース全頭追加：新規プロフィール '+fieldProfileAdded+'頭。'+(fieldProfileFailed?' 未取得 '+fieldProfileFailed+'頭は次回再取得します。':'');
+  const finalKnownProfileCnames=new Set([...archiveMap.values()].map(h=>h.profileCname).filter(Boolean));
+  const finalUnresolvedProfileCnames=new Set(Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]));
+  fieldProfileFailed=[...finalUnresolvedProfileCnames].filter(cname=>!finalKnownProfileCnames.has(cname)).length;
+  fieldExpansionMessage=' 過去レース全頭追加：'+fieldRaceProcessed+'レースから新規プロフィール '+fieldProfileAdded+'頭。'+(fieldProfileFailed?' 未取得 '+fieldProfileFailed+'頭は次回再取得します。':'');
    }catch(fieldError){fieldExpansionMessage=' 全頭追加取得は未完了：'+fieldError.message+'。既存の過去成績は保存済みです。'}
   const marginMatches=profiles.reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
   const marginTargets=profiles.reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
