@@ -1698,7 +1698,7 @@ async function fetchJraHorseProfiles() {
   });
   localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
    persist();
-   let fieldProfileAdded=0,fieldExpansionMessage='';
+   let fieldProfileAdded=0,fieldProfileFailed=0,fieldExpansionMessage='';
    try{
   // 全頭一致率を段階的に高めるため、未展開の直近過去レースを最大3レースずつ追加取得する。
   const fieldCacheKey='uma_jra_race_field_cache_v1';
@@ -1732,7 +1732,9 @@ async function fetchJraHorseProfiles() {
    const fieldProfileResponse=await fetch(fieldProfileUrl,{cache:'no-store'});
    const fieldProfileData=await fieldProfileResponse.json();
    if(!fieldProfileResponse.ok||!fieldProfileData.ok||!Array.isArray(fieldProfileData.data?.profiles))throw new Error(fieldProfileData.error||'追加プロフィール取得に失敗しました。');
-   fieldProfileData.data.profiles.filter(p=>p.ok&&p.profileCname&&Array.isArray(p.runs)).forEach(p=>{
+   const returnedProfiles=fieldProfileData.data.profiles;
+    fieldProfileFailed+=Math.max(0,batch.length-returnedProfiles.length)+returnedProfiles.filter(p=>!p.ok).length;
+    returnedProfiles.filter(p=>p.ok&&p.profileCname&&Array.isArray(p.runs)).forEach(p=>{
     const runMap=new Map();
     p.runs.forEach((run,index)=>{const key=backtestRunKey(run);runMap.set(key||('UNKEYED|field|'+index),run);});
     archiveMap.set(p.profileCname,{profileCname:p.profileCname,name:p.name||'',jraPastRuns:[...runMap.values()]});
@@ -1741,7 +1743,7 @@ async function fetchJraHorseProfiles() {
   }
   try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
   if(fieldProfileAdded)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
-  fieldExpansionMessage=' 過去レース全頭追加：新規プロフィール '+fieldProfileAdded+'頭。';
+  fieldExpansionMessage=' 過去レース全頭追加：新規プロフィール '+fieldProfileAdded+'頭。'+(fieldProfileFailed?' 未取得 '+fieldProfileFailed+'頭は次回再取得します。':'');
    }catch(fieldError){fieldExpansionMessage=' 全頭追加取得は未完了：'+fieldError.message+'。既存の過去成績は保存済みです。'}
   const marginMatches=profiles.reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
   const marginTargets=profiles.reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
