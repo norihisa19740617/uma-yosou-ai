@@ -1735,7 +1735,7 @@ async function fetchJraHorseProfiles() {
   try{localStorage.setItem(fieldCacheKey,JSON.stringify(fieldCache));}catch{}
   if(fieldProfileAdded)localStorage.setItem(archiveKey,JSON.stringify([...archiveMap.values()]));
   fieldExpansionMessage=' 過去レース全頭追加：新規プロフィール '+fieldProfileAdded+'頭。';
-   }catch(fieldError){fieldExpansionMessage=' 全頭追加取得は未完了：'+fieldError.message+'。既存の過去成績は保存済みです。';}
+   }catch(fieldError){fieldExpansionMessage=' 全頭追加取得は未完了：'+fieldError.message+'。既存の過去成績は保存済みです。'}
   const marginMatches=profiles.reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
   const marginTargets=profiles.reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
   const paceMatches=profiles.reduce((sum,p)=>sum+(Number(p.paceMatchedCount)||0),0);
