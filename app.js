@@ -114,10 +114,8 @@ function jraHistoryScores(h){
   matching=valid.filter(run=>run.surface===surface);
   courseLabel='同じ馬場';
  }
- if(!matching.length&&distance>0){
-  matching=valid.filter(run=>Number(run.distance)>0&&Math.abs(Number(run.distance)-distance)<=Math.max(300,distance*.2));
-  courseLabel='近い距離';
- }
+ // 対象の芝・ダートが指定されている場合、反対の馬場の同距離実績を
+ // コース適性として流用しない。該当馬場の実績がなければ未算出にする。
  const courseAvg=weightedRunAverage(matching);
  const reliability=matching.length/(matching.length+2);
  const course=courseAvg===null?null:10*(.5+(courseAvg-.5)*reliability);
