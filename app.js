@@ -1704,7 +1704,10 @@ async function fetchJraHorseProfiles() {
   const fieldCacheKey='uma_jra_race_field_cache_v1';
   let fieldCache={};
   try{const saved=JSON.parse(localStorage.getItem(fieldCacheKey)||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))fieldCache=saved;}catch{}
-  const fieldRaceCandidates=[...new Set(profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean)))];
+  const fieldRaceCandidates=[...new Set([
+   ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean)),
+   ...[...archiveMap.values()].flatMap(h=>(h.jraPastRuns||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean))
+  ])];
   const fieldRaceTargets=fieldRaceCandidates.filter(cname=>!fieldCache[cname]).slice(0,3);
   const discoveredProfileCnames=new Set();
   for(let i=0;i<fieldRaceTargets.length;i++){
