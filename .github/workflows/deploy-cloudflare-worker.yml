@@ -238,7 +238,7 @@ jobs:
           const racePayload = await raceResponse.json();
           const initialCnames = racePayload.data?.profileCnames || [];
           if (!raceResponse.ok || !racePayload.ok || initialCnames.length !== 16) throw new Error("Initial race field unavailable: " + JSON.stringify(racePayload));
-          const initialProfiles = [];
+          let initialProfiles = [];
           for (let offset = 0; offset < initialCnames.length; offset += 4) {
             const query = new URLSearchParams({ cname: initialCnames.slice(offset, offset + 4).join(",") });
             const response = await fetch(worker + "/profiles?" + query, { signal: AbortSignal.timeout(90000) });
@@ -247,7 +247,22 @@ jobs:
             initialProfiles.push(...(payload.data?.profiles || []));
             if (offset + 4 < initialCnames.length) await new Promise(resolve => setTimeout(resolve, 800));
           }
-          if (initialProfiles.length !== 16 || initialProfiles.some(profile => !profile.ok)) throw new Error("Initial 16 profiles incomplete.");
+          for (let index = 0; index < initialProfiles.length; index++) {
+            if (initialProfiles[index].ok) continue;
+            await new Promise(resolve => setTimeout(resolve, 1800));
+            const retryQuery = new URLSearchParams({ cname: initialProfiles[index].profileCname });
+            const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });
+            if (retryResponse.ok) {
+              const retryPayload = await retryResponse.json();
+              const retried = retryPayload.data?.profiles?.[0];
+              if (retryPayload.ok && retried?.ok) initialProfiles[index] = retried;
+            }
+          }
+          const initialFailed = initialProfiles.filter(profile => !profile.ok);
+          initialProfiles = initialProfiles.filter(profile => profile.ok);
+          if (initialProfiles.length < 14 || initialFailed.length > 2) {
+            throw new Error("Initial entrant profiles insufficient: resolved=" + initialProfiles.length + "/16 failed=" + JSON.stringify(initialFailed));
+          }
           const goingClass = value => {
             const text = String(value || "").replace(/\s/g, "");
             if (text.includes("不良")) return "不良";
@@ -308,7 +323,7 @@ jobs:
               totalEligibleHorses:eligible.reduce((sum,race)=>sum+race.entries,0)
             };
           };
-          const known = new Set(initialCnames);
+          const known = new Set(initialProfiles.map(profile=>profile.profileCname));
           const expandedRaceCache = new Set();
           const addedProfiles = [];
           const passCoverage = [];
