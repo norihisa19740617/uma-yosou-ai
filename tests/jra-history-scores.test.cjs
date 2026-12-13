@@ -63,6 +63,7 @@ assert.ok(expectedRecent > context.weightedRunAverage(marginRuns, false),
   "verified margins should contribute to the historical performance index");
 
 
+dom.raceSurface.value = "芝";
 const autoHorse = {
   ability: 8, course: 5, form: 5, manualScoreOverrides: {},
   jraPastRuns: [run("芝", 1800, 2), run("芝", 1800, 3), run("芝", 2000, 4)]
