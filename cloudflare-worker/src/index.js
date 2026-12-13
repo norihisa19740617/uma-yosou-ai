@@ -255,13 +255,13 @@ async function getTrack(venue, publishedPaths, expectedDate) {
 
 function classCellText(row, className) {
   const match = row.match(new RegExp(
-    '<td\\b[^>]*class=["\\'][^"\\']*\\b' + className + '\\b[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/td>', "i"
+    `<td\\b[^>]*class=["'][^"']*\\b${className}\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>`, "i"
   ));
   return match ? htmlText(match[1]) : "";
 }
 function classElementBlock(html, tagName, className) {
   const match = html.match(new RegExp(
-    '<' + tagName + '\\b[^>]*class=["\\'][^"\\']*\\b' + className + '\\b[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/' + tagName + '>', "i"
+    `<${tagName}\\b[^>]*class=["'][^"']*\\b${className}\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/${tagName}>`, "i"
   ));
   return match ? match[1] : "";
 }
@@ -288,7 +288,7 @@ function parseJraRaceEntries(html, expectedCount) {
     // まず odds セルの末尾にあるPRtを読む。騎手欄や斤量からは絶対に推定しない。
     const ratingCellText = classCellText(row, "odds") || classCellText(row, "rating") ||
       classCellText(row, "pre_rating") || classCellText(row, "pre-rating");
-    const ratingMatch = ratingCellText.match(/(?:^|\\s)(\\d{2,3})(?:\\s+([A-Z](?:\\s*,\\s*[A-Z])*))?\\s*$/);
+    const ratingMatch = ratingCellText.match(/(?:^|\s)(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?\s*$/);
     const rating = ratingMatch ? ratingMatch[1] : "";
     const ratingCategory = ratingMatch && ratingMatch[2] ? ratingMatch[2].replace(/\\s+/g, "") : "";
     const jockeyParts = jockeyText.split(/\\s+/).filter(Boolean);
