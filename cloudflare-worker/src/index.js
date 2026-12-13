@@ -1,5 +1,12 @@
 const JRA_BASE = "https://www.jra.go.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
+// JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
+// 開催日照合は getTrack 側で必ず行い、別日の情報は保存しない。
+const FALLBACK_TRACK_PATHS = {
+  "中山": "/keiba/baba/index.html",
+  "阪神": "/keiba/baba/index2.html",
+  "中京": "/keiba/baba/index3.html"
+};
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
@@ -156,6 +163,11 @@ async function getPublishedVenuePaths() {
         }
       }
     }
+  }
+  // JRA側のリンク文言・HTML構造が変わっても、現在掲載中の主要3場は取得経路を確保する。
+  // ここで補完するのはURLだけ。開催日・馬場状態の検証は getTrack で引き続き必須。
+  for (const venue of Object.keys(FALLBACK_TRACK_PATHS)) {
+    if (!paths[venue]) paths[venue] = FALLBACK_TRACK_PATHS[venue];
   }
   return paths;
 }
