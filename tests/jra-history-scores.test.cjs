@@ -46,4 +46,20 @@ assert.notEqual(dirtScores.course, null,
 assert.equal(dirtScores.courseCount, 1,
   "turf runs must not enter the dirt course sample");
 
+
+const marginRuns = [run("芝", 1800, 2), run("芝", 1800, 3), run("芝", 1800, 4)].map(item => ({
+  ...item, marginFetched: true, marginToWinner: 0.1
+}));
+const marginScores = context.jraHistoryScores({ jraPastRuns: marginRuns });
+const expectedRecent = context.weightedRunAverage(marginRuns.slice(0, 3), true);
+const expectedAbilityAverage = context.weightedRunAverage(marginRuns.slice(0, 10), true);
+const expectedBestAverage = marginRuns.slice(0, 3)
+  .map(item => context.jraRunPerformance(item, true))
+  .reduce((sum, value) => sum + value, 0) / 3;
+const expectedAbility = 15 * (expectedAbilityAverage * 0.8 + expectedBestAverage * 0.2);
+assert.ok(Math.abs(marginScores.ability - expectedAbility) < 1e-10,
+  "all three recent runs must use margin-aware performance consistently");
+assert.ok(expectedRecent > context.weightedRunAverage(marginRuns, false),
+  "verified margins should contribute to the historical performance index");
+
 console.log("PASS: JRA course aptitude uses matching surface only; opposite-surface history is excluded.");
