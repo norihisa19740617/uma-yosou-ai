@@ -1,13 +1,13 @@
 name: Verify JRA track fetch
 on:
-  push:
-    paths:
-      - "cloudflare-worker/src/index.js"
-      - ".github/workflows/verify-jra-track.yml"
+  workflow_run:
+    workflows: ["Deploy Cloudflare Worker"]
+    types: [completed]
 permissions:
   contents: read
 jobs:
   verify-track:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Verify full JRA track fetch
