@@ -13,6 +13,7 @@ jobs:
       - name: Verify full JRA track fetch
         run: |
           node --input-type=module <<'NODE'
+          // Run against the deployed Worker after every relevant source change.
           const base = "https://www.jra.go.jp";
           const pageResponse = await fetch(base + "/keiba/baba/");
           if (!pageResponse.ok) throw new Error("JRA track index HTTP " + pageResponse.status);
