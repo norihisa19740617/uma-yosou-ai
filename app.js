@@ -1751,7 +1751,11 @@ async function fetchJraHorseProfiles() {
 
   // 以前の実行で追加済みの馬も含め、アーカイブ全体の未照合データを補完する。
   const archiveProfiles=[...archiveMap.values()].filter(h=>Array.isArray(h.jraPastRuns));
-  const archiveRaceCnames=[...new Set(archiveProfiles.flatMap(h=>h.jraPastRuns.slice(0,15).map(run=>run.raceCname).filter(Boolean)))];
+  const archiveRaceCnames=[...new Set(archiveProfiles.flatMap(h=>h.jraPastRuns.slice(0,15).filter((run,index)=>{
+   const needsMargin=index<10&&run.marginFetched!==true&&run.marginNotApplicable!==true&&!run.marginResultNamesSample?.length;
+   const needsPace=run.paceFetched!==true&&!run.marginResultNamesSample?.length;
+   return needsMargin||needsPace;
+  }).map(run=>run.raceCname).filter(Boolean)))];
   archiveRaceCnames.forEach(cname=>{
    const cached=raceCache[cname],age=cached?.fetchedAt?Date.now()-Date.parse(cached.fetchedAt):Infinity;
    if(!marginResults[cname]&&cached?.rows&&Number.isFinite(age)&&age>=0&&age<cacheMaxAge)marginResults[cname]=cached.rows;
