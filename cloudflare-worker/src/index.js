@@ -225,15 +225,23 @@ async function getTrack(venue, publishedPaths, expectedDate) {
   const bytes = await response.arrayBuffer();
   const html = new TextDecoder("shift_jis").decode(bytes);
   const text = clean(html);
-  const dateMatch = text.match(/(第\d+回[^。]{0,60}?競馬\s*第\d+日\s*（\d{4}年\d+月\d+日(?:（[^）]+）)?）)/);
+  // JRAページでは日付の前後にHTML要素が挿入される場合があるため、
+  // 開催見出し全体ではなく「競馬」の近くにある年月日を抽出する。
+  const dateText = text.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+  const dateCandidates = [...dateText.matchAll(/(\\d{4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日/g)];
+  const dateMatch = dateCandidates.find(match =>
+    dateText.slice(Math.max(0, match.index - 120), match.index).includes("競馬")
+  ) || dateCandidates[0] || null;
+  const meetingText = dateMatch
+    ? dateText.slice(Math.max(0, dateMatch.index - 60), dateMatch.index + dateMatch[0].length).trim()
+    : null;
   if (expectedDate) {
-    const requested = String(expectedDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const published = dateMatch?.[1].match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
-    if (!requested || !published) {
+    const requested = String(expectedDate).match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    if (!requested || !dateMatch) {
       throw new Error("JRA公式ページの開催日を確認できないため、自動保存を中止しました。");
     }
     const requestedDate = requested[1] + "-" + requested[2] + "-" + requested[3];
-    const publishedDate = published[1] + "-" + published[2].padStart(2, "0") + "-" + published[3].padStart(2, "0");
+    const publishedDate = dateMatch[1] + "-" + dateMatch[2].padStart(2, "0") + "-" + dateMatch[3].padStart(2, "0");
     if (requestedDate !== publishedDate) {
       throw new Error("選択した開催日（" + requestedDate + "）とJRA公式の掲載日（" + publishedDate + "）が一致しません。自動保存を中止しました。");
     }
@@ -260,7 +268,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
       dirtGoal: Number(moisture[3]), dirt4c: Number(moisture[4])
     } : null,
     cushionValue,
-    meeting: dateMatch?.[1] || null,
+    meeting: meetingText,
     fetchedAt: new Date().toISOString(),
     source: JRA_BASE + path
   };
