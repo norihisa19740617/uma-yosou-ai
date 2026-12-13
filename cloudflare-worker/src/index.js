@@ -392,7 +392,7 @@ function parseJraHorseProfile(html) {
   const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const runs = [];
   for (const row of rows) {
-    const anchors=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+    const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
     if (cells.length < 12 || !/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0] || "")) continue;
     const distance = (cells[3] || "").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
     const raceHref = row.replace(/&amp;/g,"&").match(/accessS\.html[^"'<>]*[?&]CNAME=([^"'&<>]+)/i);
