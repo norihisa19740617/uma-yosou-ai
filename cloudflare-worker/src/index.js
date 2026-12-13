@@ -392,7 +392,7 @@ function parseJraHorseProfile(html) {
   const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const runs = [];
   for (const row of rows) {
-    const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match => htmlText(match[1]));
+    const anchors=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
     if (cells.length < 12 || !/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0] || "")) continue;
     const distance = (cells[3] || "").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
     const raceHref = row.replace(/&amp;/g,"&").match(/accessS\.html[^"'<>]*[?&]CNAME=([^"'&<>]+)/i);
@@ -449,10 +449,10 @@ function jraCellText(value) {
     .replace(/\s+/g," ").trim();
 }
 function parseJraRaceProfileCnames(html) {
-  const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+  const rows=[...String(html||"").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const found=new Set();
   for(const row of rows){
-    const anchors=[...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+    const anchors=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
     for(const anchor of anchors){
       const href=(anchor[1].match(/href=["']([^"']+)["']/i)||[])[1]||"";
       const decoded=href.replace(/&amp;/g,"&");
@@ -494,7 +494,7 @@ function parseJraRaceMargins(html) {
   const result=new Map();
   let cumulative=0;
   for(const row of rows){
-    const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
+    const anchors=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
     if(cells.length<9)continue;
     const finishCell=(cells[0]||"").trim();
     const finishText=finishCell.replace(/[^0-9]/g,"");
