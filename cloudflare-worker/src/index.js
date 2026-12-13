@@ -225,7 +225,7 @@ async function getTrack(venue, publishedPaths, expectedDate) {
       throw new Error("選択した開催日（" + requestedDate + "）とJRA公式の掲載日（" + publishedDate + "）が一致しません。自動保存を中止しました。");
     }
   }
-  const weather = text.match(/天候：?\s*(晴|曇|雨|小雨|雪|みぞれ)/)?.[1] || null;
+  const weather = text.match(/天候：?\s*(小雨|みぞれ|晴|曇|雨|雪)/)?.[1] || null;
 
   // 馬場状態の見出しからクッション値の見出しまでに範囲を限定
   const statusHeading = text.match(/馬場状態\s*（/);
