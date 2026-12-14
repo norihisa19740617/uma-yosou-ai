@@ -252,10 +252,19 @@ const fetchRacePages=async cnames=>{
   for(let index=0;index<unique.length;index+=2){
     const batch=unique.slice(index,index+2);
     const query=new URLSearchParams({cname:batch.join(",")});
-    const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(120000)});
-    if(!response.ok)throw new Error("Worker margins HTTP "+response.status);
-    const payload=await response.json();
-    if(!payload.ok)throw new Error("Worker margins failed: "+JSON.stringify(payload));
+    let payload=null,lastError="";
+    for(let attempt=0;attempt<4;attempt++){
+      try{
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,2000*attempt));
+        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(120000)});
+        if(!response.ok){lastError="Worker margins HTTP "+response.status;continue;}
+        const parsed=await response.json();
+        if(!parsed.ok){lastError="Worker margins failed: "+JSON.stringify(parsed);continue;}
+        payload=parsed;
+        break;
+      }catch(error){lastError=String(error?.message||error).slice(0,200);}
+    }
+    if(!payload)throw new Error("Worker margins request failed after retries for "+batch.join(",")+": "+lastError);
     for(const [raceCname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(raceCname,rows);
     marginFailures.push(...Object.entries(payload.data?.failures||{}));
     if(index+2<unique.length)await new Promise(resolve=>setTimeout(resolve,1500));
