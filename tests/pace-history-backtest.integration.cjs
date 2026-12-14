@@ -620,7 +620,9 @@ flexibleScenarioCorrect:miyakoPredictions.length>=8&&miyakoActualStyles.length>=
   predictionDetails:miyakoPredictions
 };
 if(miyakoProfiles.length!==16||miyakoPredictions.length<8||miyakoActualStyles.length<12){
-  throw new Error("Miyako full-field backtest has insufficient verified coverage: "+JSON.stringify(miyakoFullFieldBacktest));
+  const missingHorseNames=miyakoHorseNames.filter(name=>!miyakoProfiles.some(profile=>normalizeName(profile.name)===normalizeName(name)));
+  const profileFetchFailures=failedProfiles.map(profile=>({profileCname:profile.profileCname,error:profile.error||profile.message||"profile fetch failed"}));
+  throw new Error("Miyako full-field backtest has insufficient verified coverage: "+JSON.stringify({backtest:miyakoFullFieldBacktest,missingHorseNames,profileFetchFailures}));
 }
 // Independent full-field verification: 2026-05-23 Heian Stakes (Kyoto, dirt 1900m).
 // All 16 JRA profile CNAMEs were individually resolved from official JRA horse pages.
