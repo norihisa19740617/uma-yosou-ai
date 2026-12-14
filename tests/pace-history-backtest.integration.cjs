@@ -191,11 +191,13 @@ for (let offset=0; offset<allProfileCnames.length; offset+=18) {
   if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
   for (const profile of payload.data?.profiles || []) profileMap.set(profile.profileCname, profile);
 }
-for (let attempt=0; attempt<2; attempt++) {
+// JRA intermittently returns HTTP 403 under request bursts. Retry failed profile IDs
+// with increasing pauses, one at a time; never substitute another horse or infer missing data.
+for (let attempt=0; attempt<3; attempt++) {
   const failed = [...profileMap.values()].filter(profile => !profile.ok);
   if (!failed.length) break;
   for (const profile of failed) {
-    await new Promise(resolve => setTimeout(resolve, 700));
+    await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
     const retryQuery = new URLSearchParams({ cname: profile.profileCname });
     const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });
     if (!retryResponse.ok) continue;
