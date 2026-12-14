@@ -209,6 +209,7 @@ for (let attempt=0; attempt<5; attempt++) {
     if (retried) profileMap.set(profile.profileCname, retried);
   }
 }
+console.log("JRA profile cohort: "+profileMap.size+" profile links checked");
 const fetchedProfiles = [...profileMap.values()];
 const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
 const successfulProfiles = fetchedProfiles.filter(profile => profile.ok);
@@ -257,12 +258,13 @@ const fetchRacePages=async cnames=>{
   // test requests while preserving the Worker-side JRA throttling and retries.
   for(let index=0;index<unique.length;index+=12){
     const batch=unique.slice(index,index+12);
+    console.log("JRA result pages: "+Math.min(index+batch.length,unique.length)+"/"+unique.length+" requested");
     const query=new URLSearchParams({cname:batch.join(",")});
     let payload=null,lastError="";
-    for(let attempt=0;attempt<3;attempt++){
+    for(let attempt=0;attempt<2;attempt++){
       try{
         if(attempt)await new Promise(resolve=>setTimeout(resolve,2500*attempt));
-        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(180000)});
+        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(60000)});
         if(!response.ok){lastError="Worker margins HTTP "+response.status;continue;}
         const parsed=await response.json();
         if(!parsed.ok){lastError="Worker margins failed: "+JSON.stringify(parsed);continue;}
@@ -272,6 +274,7 @@ const fetchRacePages=async cnames=>{
     }
     if(!payload)throw new Error("Worker margins request failed after retries for "+batch.join(",")+": "+lastError);
     for(const [raceCname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(raceCname,rows);
+    console.log("JRA result pages received: "+resultByRace.size+"/"+unique.length+" in current history batch");
     marginFailures.push(...Object.entries(payload.data?.failures||{}));
   }
 };
