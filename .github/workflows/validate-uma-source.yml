@@ -30,6 +30,8 @@ jobs:
         run: node tests/pace-simulation.test.cjs
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
+      - name: Test JRA jockey compatibility sample safeguards
+        run: node tests/jra-jockey-compatibility.test.cjs
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
