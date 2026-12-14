@@ -193,11 +193,11 @@ for (let offset=0; offset<allProfileCnames.length; offset+=18) {
 }
 // JRA intermittently returns HTTP 403 under request bursts. Retry failed profile IDs
 // with increasing pauses, one at a time; never substitute another horse or infer missing data.
-for (let attempt=0; attempt<3; attempt++) {
+for (let attempt=0; attempt<5; attempt++) {
   const failed = [...profileMap.values()].filter(profile => !profile.ok);
   if (!failed.length) break;
   for (const profile of failed) {
-    await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+    await new Promise(resolve => setTimeout(resolve, 2500 * (attempt + 1)));
     const retryQuery = new URLSearchParams({ cname: profile.profileCname });
     const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });
     if (!retryResponse.ok) continue;
