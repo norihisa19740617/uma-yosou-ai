@@ -45,24 +45,19 @@ const additionalProfileCnames = [
   "pw01dud002023107036/CD", // ショウナンバンライ: alternate official JRA profile CNAME
   "sj01ude002023107036/42" // ショウナンバンライ: official JRA mobile profile CNAME
 ];
-const heianProfileCnames = [
-  "pw01dud102021100169/CD", // ロードクロンヌ
-  "pw01dud102019102437/1D", // ヴァルツァーシャル
-  "pw01dud102020102750/2A", // タイトニット
-  "pw01dud102022100394/AC", // メリークリスマス
-  "pw01dud102018101087/2E", // ヴァンヤール
-  "pw01dud102020104497/DA", // サイモンザナドゥ
-  "pw01dud002021104873/57", // ポッドロゴ
-  "pw01dud102022101638/9A", // ナルカミ
-  "pw01dud002020104760/31", // ゼットリアン
-  "pw01dud102022102117/01", // シュラザック
-  "pw01dud102020100912/54", // ジューンアヲニヨシ
-  "pw01dud102022105702/A5", // リアライズカミオン
-  "pw01dud102022102280/7D", // チュウワクリスエス
-  "pw01dud002020100116/B1", // アクションプラン
-  "pw01dud102022103115/0A", // キョウキランブ
-  "pw01dud102022106925/6F"  // ハグ
-];
+const heianRaceCname = "pw01sde1008202603091120260523/78";
+// Resolve the 2026 Heian Stakes' complete field directly from the official
+// result-page horse links instead of relying on a hand-maintained CNAME list.
+const heianFieldResponse = await fetch(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:heianRaceCname}), {signal:AbortSignal.timeout(90000)});
+if (!heianFieldResponse.ok) throw new Error("JRA Heian field-profile lookup HTTP " + heianFieldResponse.status);
+const heianFieldPayload = await heianFieldResponse.json();
+if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
+    heianFieldPayload.data?.profileCnames?.length !== 16) {
+  throw new Error("JRA Heian official result page did not resolve all 16 profile links: " +
+    JSON.stringify(heianFieldPayload));
+}
+const heianProfileCnames = heianFieldPayload.data.profileCnames;
 const asoProfileCnames = [
   "pw01dud102022104628/57",
   "pw01dud102021103987/5C",
