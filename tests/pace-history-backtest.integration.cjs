@@ -252,14 +252,17 @@ const resultByRace = new Map();
 const marginFailures = [];
 const fetchRacePages=async cnames=>{
   const unique=[...new Set(cnames)];
-  for(let index=0;index<unique.length;index+=2){
-    const batch=unique.slice(index,index+2);
+  // The Worker endpoint accepts up to 12 race IDs and performs bounded two-page
+  // JRA fetches internally. Send larger groups to avoid hundreds of sequential
+  // test requests while preserving the Worker-side JRA throttling and retries.
+  for(let index=0;index<unique.length;index+=12){
+    const batch=unique.slice(index,index+12);
     const query=new URLSearchParams({cname:batch.join(",")});
     let payload=null,lastError="";
-    for(let attempt=0;attempt<4;attempt++){
+    for(let attempt=0;attempt<3;attempt++){
       try{
-        if(attempt)await new Promise(resolve=>setTimeout(resolve,2000*attempt));
-        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(120000)});
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,2500*attempt));
+        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(180000)});
         if(!response.ok){lastError="Worker margins HTTP "+response.status;continue;}
         const parsed=await response.json();
         if(!parsed.ok){lastError="Worker margins failed: "+JSON.stringify(parsed);continue;}
@@ -270,7 +273,6 @@ const fetchRacePages=async cnames=>{
     if(!payload)throw new Error("Worker margins request failed after retries for "+batch.join(",")+": "+lastError);
     for(const [raceCname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(raceCname,rows);
     marginFailures.push(...Object.entries(payload.data?.failures||{}));
-    if(index+2<unique.length)await new Promise(resolve=>setTimeout(resolve,1500));
   }
 };
 // Fetch the independent Kokura target result before the larger history batch to avoid JRA throttling.
