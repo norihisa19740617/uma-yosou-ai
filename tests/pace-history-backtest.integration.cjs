@@ -39,7 +39,8 @@ const additionalProfileCnames = [
   "pw01dud102020101694/16",
   "pw01dud102021103717/8A",
   "pw01dud102021104094/49",
-  "pw01dud102021106610/01"
+  "pw01dud102021106610/01",
+  "pw01dud002021106610/1A" // バスタードサフラン: verified JRA profile CNAME
 ];
 const heianProfileCnames = [
   "pw01dud102021100169/CD", // ロードクロンヌ
