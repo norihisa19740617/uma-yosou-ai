@@ -1,5 +1,5 @@
-const CACHE='uma-pwa-v95-trifecta-payout';
-const ASSETS=['./','./index.html','./app.js?v=130','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const CACHE='uma-pwa-v96-odds-archive';
+const ASSETS=['./','./index.html','./app.js?v=131','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(ASSETS);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(key=>key.startsWith('uma-pwa-')&&key!==CACHE).map(key=>caches.delete(key)));await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
