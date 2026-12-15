@@ -742,19 +742,27 @@ function parseJraTrifectaOdds(html, fieldSize) {
 }
 function parseJraTrifectaResult(html){
  const normalize=value=>String(value||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,",").replace(/[－−―‐]/g,"-");
- const rows=[...String(html||"").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
+ const parseSection=section=>{
+  const text=normalize(section).replace(/\\s+/g," ").trim();
+  const combos=[...text.matchAll(/(\\d{1,2})\\s*[-]\\s*(\\d{1,2})\\s*[-]\\s*(\\d{1,2})/g)];
+  const payouts=[...text.matchAll(/([\\d,]+)\\s*円/g)].map(match=>Number(match[1].replace(/,/g,"")));
+  return combos.map((match,index)=>{
+   const numbers=match.slice(1,4).map(Number),payoutPer100=payouts[index];
+   return {numbers:numbers.sort((a,b)=>a-b),payoutPer100};
+  }).filter(item=>new Set(item.numbers).size===3&&item.numbers.every(n=>n>=1&&n<=18)&&Number.isInteger(item.payoutPer100)&&item.payoutPer100>0);
+ };
+ const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
  const results=[];
  for(const row of rows){
-  const text=normalize(jraCellText(row)).replace(/\s+/g," ").trim();
-  if(!text.includes("3連複"))continue;
-  const combos=[...text.matchAll(/(\d{1,2})\s*[-]\s*(\d{1,2})\s*[-]\s*(\d{1,2})/g)];
-  const payouts=[...text.matchAll(/([\d,]+)\s*円/g)].map(match=>Number(match[1].replace(/,/g,"")));
-  combos.forEach((match,index)=>{
-   const numbers=match.slice(1,4).map(Number),payoutPer100=payouts[index];
-   if(new Set(numbers).size===3&&numbers.every(n=>n>=1&&n<=18)&&Number.isInteger(payoutPer100)&&payoutPer100>0){
-    results.push({numbers:numbers.sort((a,b)=>a-b),payoutPer100});
-   }
-  });
+  const text=normalize(jraCellText(row)).replace(/\\s+/g," ").trim();
+  if(text.includes("3連複"))results.push(...parseSection(text));
+ }
+ if(!results.length){
+  const flat=normalize(jraCellText(html)).replace(/\\s+/g," ");
+  const payoutStart=flat.indexOf("払戻金");
+  const trifectaStart=flat.indexOf("3連複",payoutStart>=0?payoutStart:0);
+  const trifectaEnd=flat.indexOf("3連単",trifectaStart>=0?trifectaStart:0);
+  if(trifectaStart>=0)results.push(...parseSection(flat.slice(trifectaStart,trifectaEnd>=0?trifectaEnd:undefined)));
  }
  const unique=new Map(results.map(item=>[item.numbers.join("-"),item]));
  return [...unique.values()];
