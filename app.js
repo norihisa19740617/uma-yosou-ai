@@ -587,7 +587,22 @@ $('fetchTrifectaOdds').onclick=async()=>{
   $('trifectaOddsStatus').textContent='JRA公式3連複オッズを取得しました。';
   renderTrifectaOdds();
  }catch(error){
-  $('trifectaOddsStatus').textContent='取得できませんでした：'+String(error.message||error);
+  const message=String(error.message||error);
+  if(error instanceof TypeError||/failed to fetch|networkerror|load failed/i.test(message)){
+   try{
+    const health=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/health',{cache:'no-store',mode:'cors'});
+    const healthData=await health.json();
+    if(health.ok&&healthData.ok){
+     $('trifectaOddsStatus').textContent='Workerへの接続は成功しましたが、オッズ取得中に通信が失敗しました。通信環境を確認して、もう一度お試しください。';
+    }else{
+     $('trifectaOddsStatus').textContent='オッズ取得サーバーの応答を確認できませんでした。時間をおいて再試行してください。';
+    }
+   }catch(healthError){
+    $('trifectaOddsStatus').textContent='オッズ取得サーバーに接続できません（通信またはブラウザの接続制限）。ネットワークを確認して再試行してください。';
+   }
+  }else{
+   $('trifectaOddsStatus').textContent='取得できませんでした：'+message;
+  }
  }finally{
   button.disabled=false;
   button.textContent='JRA公式の3連複オッズを取得';
