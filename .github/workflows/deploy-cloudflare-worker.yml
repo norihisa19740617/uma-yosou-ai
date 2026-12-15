@@ -24,6 +24,22 @@ jobs:
           workingDirectory: cloudflare-worker
           command: deploy
 
+      - name: Verify JRA official trifecta result retrieval
+        run: |
+          node --input-type=module <<'NODE'
+          const cname = "pw01sde0107202604030820261212/FF";
+          const query = new URLSearchParams({ cname });
+          const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/result?" + query, { signal: AbortSignal.timeout(90000) });
+          const body = await response.text();
+          if (!response.ok) throw new Error("JRA trifecta result API HTTP " + response.status + ": " + body);
+          const payload = JSON.parse(body);
+          const results = payload.data?.combinations || [];
+          const expected = results.find(item => item.numbers?.join("-") === "2-5-7");
+          if (!payload.ok || !expected || expected.payoutPer100 !== 3910) {
+            throw new Error("JRA official trifecta result mismatch: " + body);
+          }
+          console.log("PASS: JRA official result endpoint returned 2-5-7 / 3,910 yen for Chukyo 8R on 2026-12-12.");
+          NODE
       - name: Verify JRA official trifecta odds retrieval
         run: |
           node --input-type=module <<'NODE'
