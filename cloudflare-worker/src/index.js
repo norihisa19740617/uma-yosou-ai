@@ -684,6 +684,105 @@ async function getJraHorseProfiles(cnames) {
   return results;
 }
 
+
+function extractJraOddsCname(block) {
+  const source=String(block||"").replace(/&amp;/g,"&");
+  const patterns=[
+    /doAction\(\s*['"]\/JRADB\/accessO\.html['"]\s*,\s*['"]([^'"]+)['"]/i,
+    /CNAME=(pw15[a-z0-9/]+)(?:[&#"' ]|$)/i
+  ];
+  for(const pattern of patterns){
+    const match=source.match(pattern);
+    if(match?.[1] && /^[A-Za-z0-9/]+$/.test(match[1]))return match[1];
+  }
+  return "";
+}
+async function postJraOdds(cname) {
+  if(!/^[A-Za-z0-9/]+$/.test(cname))throw new Error("JRAオッズページIDが不正です。");
+  const response=await fetchJraWithRetry(JRA_BASE+"/JRADB/accessO.html",{
+    method:"POST",
+    headers:{
+      "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+      "Origin":JRA_BASE,
+      "Referer":JRA_BASE+"/",
+      "Content-Type":"application/x-www-form-urlencoded"
+    },
+    body:"cname="+encodeURIComponent(cname)
+  });
+  return new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+}
+function parseJraTrifectaOdds(html, fieldSize) {
+  const rows=[];
+  const tables=[...String(html||"").matchAll(/<table\b([^>]*)>([\s\S]*?)<\/table>/gi)];
+  for(const table of tables){
+    const attrs=table[1],body=table[2];
+    if(!/\bfuku3\b/i.test(attrs))continue;
+    const caption=body.match(/<caption\b[^>]*>([\s\S]*?)<\/caption>/i);
+    const pairText=caption?htmlText(caption[1]).replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)):"";
+    const pair=pairText.match(/^(\d{1,2})\s*[-－]\s*(\d{1,2})$/);
+    if(!pair)continue;
+    const first=Number(pair[1]),second=Number(pair[2]);
+    if(first<1||second<=first||second>fieldSize)continue;
+    const tableRows=[...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+    for(const rowMatch of tableRows){
+      const row=rowMatch[1];
+      const thirdCell=row.match(/<th\b[^>]*>([\s\S]*?)<\/th>/i);
+      const oddsCell=row.match(/<td\b[^>]*>([\s\S]*?)<\/td>/i);
+      if(!thirdCell||!oddsCell)continue;
+      const third=Number(htmlText(thirdCell[1]).replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)));
+      const oddsText=htmlText(oddsCell[1]).replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/,/g,"").trim();
+      const odds=Number(oddsText);
+      if(!Number.isInteger(third)||third<=second||third>fieldSize||!Number.isFinite(odds)||odds<=0)continue;
+      rows.push({numbers:[first,second,third],odds});
+    }
+  }
+  const unique=new Map();
+  for(const item of rows)unique.set(item.numbers.join("-"),item);
+  return [...unique.values()].sort((a,b)=>
+    a.numbers[0]-b.numbers[0]||a.numbers[1]-b.numbers[1]||a.numbers[2]-b.numbers[2]);
+}
+async function getJraTrifectaOdds(date,venue,raceNo) {
+  const race=await getRaceInfo(date,venue,raceNo);
+  const homeResponse=await fetchJraWithRetry(JRA_BASE+"/",{
+    headers:{"User-Agent":"Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)","Accept":"text/html,application/xhtml+xml"}
+  });
+  const homeHtml=new TextDecoder("shift_jis").decode(await homeResponse.arrayBuffer());
+  const oddsAnchor=[...homeHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .find(match=>htmlText(match[2]).includes("オッズ")&&extractJraOddsCname(match[1]));
+  if(!oddsAnchor)throw new Error("JRA公式トップページからオッズ入口を確認できませんでした。");
+  const oddsTopHtml=await postJraOdds(extractJraOddsCname(oddsAnchor[1]));
+  const month=Number(date.slice(5,7)),day=Number(date.slice(8,10));
+  const dateLabel=month+"月"+day+"日";
+  const meetingAnchor=[...oddsTopHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .find(match=>htmlText(match[2]).includes(dateLabel)&&extractJraOddsCname(match[1]));
+  if(!meetingAnchor)throw new Error("JRA公式オッズ開催一覧で"+dateLabel+"の開催を確認できませんでした。");
+  const meetingHtml=await postJraOdds(extractJraOddsCname(meetingAnchor[1]));
+  const wantedNo=Number(raceNo.replace("R",""));
+  const raceRows=[...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
+  const targetRow=raceRows.find(row=>{
+    const text=htmlText(row).replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
+    const raceNumberMatch=text.match(/(?:^|\s)(\d{1,2})\s*レース/);
+    const altMatch=row.match(/alt=["']\s*(\d{1,2})\s*レース/i);
+    const rowNo=altMatch?Number(altMatch[1]):raceNumberMatch?Number(raceNumberMatch[1]):null;
+    return rowNo===wantedNo&&[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+      .some(anchor=>htmlText(anchor[2]).includes("3連複")&&extractJraOddsCname(anchor[1]));
+  });
+  if(!targetRow)throw new Error("JRA公式オッズ開催一覧で"+raceNo+"の3連複リンクを確認できませんでした。");
+  const trifectaAnchor=[...targetRow.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .find(match=>htmlText(match[2]).includes("3連複")&&extractJraOddsCname(match[1]));
+  const oddsHtml=await postJraOdds(extractJraOddsCname(trifectaAnchor[1]));
+  const combinations=parseJraTrifectaOdds(oddsHtml,Number(race.fieldSize));
+  if(!combinations.length)throw new Error("JRA公式3連複ページから有効な組合せオッズを取得できませんでした。");
+  return {
+    date,venue,raceNo,raceName:race.raceName,fieldSize:Number(race.fieldSize),
+    combinations,combinationCount:combinations.length,
+    fetchedAt:new Date().toISOString(),
+    source:"JRA公式3連複オッズ"
+  };
+}
+
 export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -733,6 +832,18 @@ export default {
         return Response.json(result, { status: result.ok ? 200 : 502, headers: cors });
       } catch (error) {
         return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
+
+    if (url.pathname === "/odds") {
+      const date=url.searchParams.get("date")||"";
+      const venue=url.searchParams.get("venue")||"";
+      const raceNo=url.searchParams.get("no")||"";
+      try {
+        const data=await getJraTrifectaOdds(date,venue,raceNo);
+        return Response.json({ok:true,data},{headers:cors});
+      } catch(error) {
+        return Response.json({ok:false,error:error.message},{status:502,headers:cors});
       }
     }
     if (url.pathname === "/race") {
