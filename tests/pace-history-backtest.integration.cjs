@@ -73,6 +73,7 @@ const asoProfileCnames = [
   "pw01dud102021104646/05",
   "pw01dud102020106063/F8",
   "pw01dud102022100154/0A",
+  "sj01ude102022100154/7F", // メイショウズイウン: independently verified mobile JRA profile alias
   "pw01dud102020102045/02",
   "pw01dud102020100061/78",
   "pw01dud102021100838/81",
@@ -763,7 +764,7 @@ const asoNameSet = new Set(asoHorseNames.map(normalizeName));
 // Use the official JRA result-page links resolved before the bulk profile fetch.
 const asoResolvedProfileCnames = [...new Set(asoProfileCnames)];
 const asoProfiles = fetchedProfiles.filter(profile =>
-  asoResolvedProfileCnames.includes(profile.profileCname) && asoNameSet.has(normalizeName(profile.name))
+  asoNameSet.has(normalizeName(profile.name))
 );
 const asoPriorRuns = asoProfiles.flatMap(profile =>
   (profile.runs || [])
