@@ -483,9 +483,9 @@ function parseJraRaceProfileCnames(html) {
 async function getJraRaceFieldProfiles(raceCname) {
   if(!/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レースIDが不正です。");
   let html=null,lastError="JRA公式結果ページを取得できませんでした";
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<5;attempt++){
     try{
-      if(attempt>0)await new Promise(resolve=>setTimeout(resolve,900*attempt));
+      if(attempt>0)await new Promise(resolve=>setTimeout(resolve,1500*attempt));
       const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
         headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
         cf:{cacheTtl:0,cacheEverything:false}
