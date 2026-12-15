@@ -118,6 +118,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><div><label>1点あたりの金額（円）</label><input id="unit" type="number" value="100" min="100" step="100"></div><div><label>軸馬</label><select id="keyHorse"><option value="">自動選択（最高評価）</option></select></div></div>
 <div class="actions"><button class="btn" id="makeTicket">買い目を作成</button></div>
 <div id="ticket" style="margin-top:10px">馬を3頭以上登録すると買い目を作成できます。</div>
+<div class="actions"><button class="btn secondary" id="fetchTrifectaOdds" type="button">JRA公式の3連複オッズを取得</button></div>
+<div class="muted" id="trifectaOddsStatus" aria-live="polite" style="margin-top:7px">レース情報を設定後、JRA公式の3連複オッズを取得できます。</div>
+<div id="trifectaOddsResult" style="margin-top:10px"></div>
 </section>
 <section class="card">
 <h2>⑧ データバックアップ</h2>
@@ -129,5 +132,5 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=125"></script>
+<script src="app.js?v=126"></script>
 </body></html>
