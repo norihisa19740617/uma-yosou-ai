@@ -1,0 +1,17 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const source = fs.readFileSync("app.js", "utf8");
+const start = source.indexOf("function trifectaPayoutEstimate(");
+const end = source.indexOf("\nfunction renderTrifectaOdds", start);
+assert.ok(start >= 0 && end > start, "payout estimate helper exists");
+const context = vm.createContext({ Number, Math });
+vm.runInContext(source.slice(start, end), context);
+assert.equal(context.trifectaPayoutEstimate(1.2), 120);
+assert.equal(context.trifectaPayoutEstimate(15.7), 1570);
+assert.equal(context.trifectaPayoutEstimate(15.7, 500), 7850);
+assert.equal(context.trifectaPayoutEstimate("未取得"), null);
+assert.equal(context.trifectaPayoutEstimate(0), null);
+assert.equal(context.trifectaPayoutEstimate(-2), null);
+assert.equal(context.trifectaPayoutEstimate(2, 0), null);
+console.log("PASS: trifecta payout estimates use odds × stake and reject invalid values.");
