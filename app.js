@@ -549,16 +549,17 @@ function readTrifectaOddsArchive(){
  return value&&Array.isArray(value.races)?value:{version:1,races:[]};
 }
 function currentHorseScoreSnapshot(){
- return horses.map(h=>({no:String(h.no),name:String(h.name||''),score:Number(score(h).toFixed(2)),rawScore:Number(rawScore(h).toFixed(2))}));
+ return horses.map(h=>({no:String(h.no),name:String(h.name||''),score:Number(score(h).toFixed(2)),rawScore:Number(rawScore(h).toFixed(2)),profileCname:String(h.jraProfileCname||'')}));
 }
 function archiveTrifectaOddsSnapshot(){
  if(!trifectaOddsState||!Array.isArray(trifectaOddsState.combinations))return false;
  const archive=readTrifectaOddsArchive();
  let race=archive.races.find(item=>item.key===trifectaOddsState.key);
  if(!race){
-  race={key:trifectaOddsState.key,date:trifectaOddsState.date||trifectaOddsState.key.split('|')[0],venue:trifectaOddsState.venue||trifectaOddsState.key.split('|')[1],raceNo:trifectaOddsState.raceNo||trifectaOddsState.key.split('|')[2],snapshots:[]};
+  race={key:trifectaOddsState.key,date:trifectaOddsState.date||trifectaOddsState.key.split('|')[0],venue:trifectaOddsState.venue||trifectaOddsState.key.split('|')[1],raceNo:trifectaOddsState.raceNo||trifectaOddsState.key.split('|')[2],raceName:trifectaOddsState.raceName||'',snapshots:[]};
   archive.races.push(race);
  }
+ if(trifectaOddsState.raceName)race.raceName=trifectaOddsState.raceName;
  const snapshot={
   fetchedAt:trifectaOddsState.fetchedAt||new Date().toISOString(),
   fieldSize:Number(trifectaOddsState.fieldSize||0),
@@ -662,47 +663,64 @@ function renderTrifectaArchiveSettlementPanel(){
  const evaluationTable=evaluationRows?'<p><b>保存済み買い目の実績</b></p><div style="overflow-x:auto"><table><thead><tr><th>オッズ取得時刻</th><th>的中組オッズ</th><th>結果</th><th>投資</th><th>払戻</th><th>回収率</th></tr></thead><tbody>'+evaluationRows+'</tbody></table></div>':'';
  return '<div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">'+
   '<b>レース結果の照合（確定後）</b>'+
-  '<p class="muted">保存済みのオッズ履歴からレースを選び、JRA公式の確定払戻を確認して入力します。結果は自動取得ではなく、手入力として記録します。</p>'+
+  '<p class="muted">保存済みのオッズ履歴からレースを選択し、JRA公式の確定結果・払戻金を自動取得します。JRA公式で結果が公開される前は、時間をおいて再取得してください。</p>'+
   '<label for="trifectaArchiveRace">対象レース</label><select id="trifectaArchiveRace" style="width:100%;margin:5px 0 10px">'+options+'</select>'+
-  '<label for="trifectaWinningCombinations">的中組番=確定払戻（100円）</label><input id="trifectaWinningCombinations" type="text" inputmode="text" style="width:100%" placeholder="3-7-9=7580; 3-7-10=12400" value="'+(result?esc((result.winningCombinations||[{numbers:result.winningNumbers,payoutPer100:result.payoutPer100}]).map(item=>item.numbers.join('-')+'='+item.payoutPer100).join('; ')):'')+'">'+
-  '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+
+  '<button type="button" id="fetchJraTrifectaResult" class="secondary" style="margin-top:8px">JRA公式の確定結果を自動取得</button>'+
   '<button type="button" id="exportTrifectaOddsArchive" class="secondary" style="margin-top:8px">検証用オッズ履歴をJSON保存</button>'+
-  '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(result?'記録済み：'+(result.winningCombinations||[{numbers:result.winningNumbers,payoutPer100:result.payoutPer100}]).map(item=>item.numbers.join('-')+'／'+Number(item.payoutPer100).toLocaleString('ja-JP')+'円').join('、')+'／各100円':'レース確定後に結果を入力してください。')+'</p>'+evaluationTable+
+  '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(result?'自動取得済み：'+(result.winningCombinations||[{numbers:result.winningNumbers,payoutPer100:result.payoutPer100}]).map(item=>item.numbers.join('-')+'／'+Number(item.payoutPer100).toLocaleString('ja-JP')+'円').join('、')+'／各100円':'レース確定後に自動取得できます。')+'</p>'+evaluationTable+
   '</div>';
 }
 function wireTrifectaArchiveSettlementPanel(){
  const exportButton=$('exportTrifectaOddsArchive');
  if(exportButton)exportButton.onclick=downloadTrifectaOddsArchive;
- const resultButton=$('saveTrifectaRaceResult');
- if(resultButton)resultButton.onclick=saveTrifectaRaceResult;
+ const resultButton=$('fetchJraTrifectaResult');
+ if(resultButton)resultButton.onclick=fetchJraOfficialTrifectaResult;
  const raceSelect=$('trifectaArchiveRace');
  if(raceSelect)raceSelect.onchange=()=>{
   const archive=readTrifectaOddsArchive();
   const race=archive.races.find(item=>item.key===raceSelect.value);
   const status=$('trifectaResultStatus');
-  if(status)status.textContent=race?.result?'記録済み：'+(race.result.winningCombinations||[{numbers:race.result.winningNumbers,payoutPer100:race.result.payoutPer100}]).map(item=>item.numbers.join('-')+'／'+Number(item.payoutPer100).toLocaleString('ja-JP')+'円').join('、')+'／各100円':'レース確定後に結果を入力してください。';
-  if($('trifectaWinningCombinations'))$('trifectaWinningCombinations').value=race?.result?(race.result.winningCombinations||[{numbers:race.result.winningNumbers,payoutPer100:race.result.payoutPer100}]).map(item=>item.numbers.join('-')+'='+item.payoutPer100).join('; '):'';
+  if(status)status.textContent=race?.result?'自動取得済み：'+(race.result.winningCombinations||[{numbers:race.result.winningNumbers,payoutPer100:race.result.payoutPer100}]).map(item=>item.numbers.join('-')+'／'+Number(item.payoutPer100).toLocaleString('ja-JP')+'円').join('、')+'／各100円':'JRA公式で結果が公開された後に自動取得できます。';
  };
 }
-function saveTrifectaRaceResult(){
- const status=$('trifectaResultStatus');
+async function fetchJraOfficialTrifectaResult(){
+ const status=$('trifectaResultStatus'),button=$('fetchJraTrifectaResult');
+ const archive=readTrifectaOddsArchive(),selectedKey=$('trifectaArchiveRace')?.value||'';
+ const race=archive.races.find(item=>item.key===selectedKey);
+ if(!race){if(status)status.textContent='対象レースのオッズ履歴が見つかりません。';return;}
+ const profileCnames=[...new Set((race.snapshots||[]).flatMap(snapshot=>(snapshot.horseScores||[]).map(h=>h.profileCname).filter(cname=>/^pw01dud[0-9A-Za-z/]+$/.test(cname||''))))];
+ if(!profileCnames.length){if(status)status.textContent='このレースの保存履歴にJRAプロフィール連携情報がありません。新しいオッズ取得時から自動照合に対応します。';return;}
+ if(!race.raceName){if(status)status.textContent='レース名を保存した履歴がありません。新しいオッズ取得時から自動照合に対応します。';return;}
+ if(button){button.disabled=true;button.textContent='JRA公式結果を確認中…';}
+ if(status)status.textContent='JRA公式の競走馬プロフィールを確認し、対象レースの結果ページを特定しています…';
  try{
-  const combinationsText=String($('trifectaWinningCombinations')?.value||'').trim();
-  const combinations=combinationsText.split(/[;；\n]+/).map(part=>{
-   const match=part.trim().match(/^(\d+)\s*[-‐‑‒–—−ー]\s*(\d+)\s*[-‐‑‒–—−ー]\s*(\d+)\s*[=:：]\s*(\d+)$/);
-   if(!match)throw new Error('入力形式を確認してください（例：3-7-9=7580）。同着は「;」で区切って複数入力できます。');
-   return {numbers:match.slice(1,4).map(Number),payoutPer100:Number(match[4])};
-  }).filter(Boolean);
-  const archive=readTrifectaOddsArchive();
-  const selectedKey=$('trifectaArchiveRace')?.value||'';
-  const race=archive.races.find(item=>item.key===selectedKey);
-  const result=applyTrifectaRaceResult(race,combinations,new Date().toISOString());
+  const profileQuery=new URLSearchParams({cname:profileCnames.join(',')});
+  const profileResponse=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+profileQuery.toString()+'&_='+Date.now(),{cache:'no-store'});
+  const profilePayload=await profileResponse.json();
+  if(!profileResponse.ok||!profilePayload.ok||!Array.isArray(profilePayload.data?.profiles))throw new Error(profilePayload.error||'JRA公式プロフィールを取得できませんでした。');
+  const dateMatch=String(race.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!dateMatch)throw new Error('保存された開催日が正しくありません。');
+  const expectedDate=dateMatch[1]+'年'+Number(dateMatch[2])+'月'+Number(dateMatch[3])+'日';
+  const matchingRuns=[];
+  profilePayload.data.profiles.filter(profile=>profile.ok&&Array.isArray(profile.runs)).forEach(profile=>{
+   profile.runs.forEach(run=>{
+    if(String(run.date||'')===expectedDate&&String(run.venue||'').includes(race.venue)&&String(run.raceName||'').trim()===String(race.raceName||'').trim()&&/^pw01sde[0-9A-Za-z/]+$/.test(run.raceCname||''))matchingRuns.push(run);
+   });
+  });
+  const cnames=[...new Set(matchingRuns.map(run=>run.raceCname))];
+  if(!cnames.length)throw new Error('JRA公式プロフィールに対象レースの確定成績がまだ掲載されていません。結果公開後にもう一度お試しください。');
+  if(cnames.length!==1)throw new Error('対象レースの公式結果ページを一意に特定できませんでした。安全のため保存していません。');
+  if(status)status.textContent='JRA公式の確定払戻を取得しています…';
+  const resultResponse=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/result?cname='+encodeURIComponent(cnames[0])+'&_='+Date.now(),{cache:'no-store'});
+  const resultPayload=await resultResponse.json();
+  if(!resultResponse.ok||!resultPayload.ok||!Array.isArray(resultPayload.data?.combinations))throw new Error(resultPayload.error||'JRA公式の確定払戻を取得できませんでした。');
+  const applied=applyTrifectaRaceResult(race,resultPayload.data.combinations,new Date().toISOString());
+  race.result.source='JRA公式自動取得';race.result.raceCname=cnames[0];
   localStorage.setItem(TRIFECTA_ODDS_ARCHIVE_KEY,JSON.stringify(archive));
-  if(trifectaOddsState?.key===selectedKey)trifectaOddsState.result=race.result;
-  const latest=race.snapshots.at(-1);
-  if(status)status.textContent='結果を記録しました。'+result.winningCombinations.map(item=>item.numbers.join('-')+'／'+item.payoutPer100.toLocaleString('ja-JP')+'円').join('、')+'。最新買い目 '+(latest?.resultEvaluation?.ticketHit===null?'未保存':latest?.resultEvaluation?.ticketHit?'的中':'不的中')+'。';
+  if(status)status.textContent='JRA公式の確定結果を自動取得しました：'+applied.winningCombinations.map(item=>item.numbers.join('-')+'／'+item.payoutPer100.toLocaleString('ja-JP')+'円').join('、')+'。買い目との照合も完了しました。';
   renderTrifectaOdds();
- }catch(error){if(status)status.textContent='記録できません：'+error.message;}
+ }catch(error){if(status)status.textContent='自動取得できませんでした：'+String(error.message||error);}
+ finally{if(button){button.disabled=false;button.textContent='JRA公式の確定結果を自動取得';}}
 }
 function renderTrifectaOdds(){
  const result=$('trifectaOddsResult');
@@ -728,14 +746,7 @@ function renderTrifectaOdds(){
   '<table><thead><tr><th>組合せ</th><th style="text-align:right">オッズ</th><th style="text-align:right">100円の払戻目安</th></tr></thead><tbody>'+rows+'</tbody></table>'+
   '<p class="muted">※払戻目安は表示オッズ×100円（購入額を含む概算）です。確定払戻ではありません。JRA公式オッズは現時点でUMA評価点・期待値・買い目選定には反映していません。</p>'+
   '<p class="muted">期待値検証用に、取得オッズ・取得時刻・取得時点のUMA評価点を端末内に保存しています（最大20レース・各2時点）。</p>'+
-  ''+
-  '<div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">'+
-   '<b>レース結果の照合（確定後）</b>'+
-   '<p class="muted">JRA公式の確定払戻を確認して、的中した3頭の馬番と100円あたりの払戻金を入力します。自動取得ではなく、入力値として記録します。</p>'+
-   '<label for="trifectaWinningCombinations">的中組番=確定払戻（100円）</label><input id="trifectaWinningCombinations" type="text" inputmode="text" style="width:100%" placeholder="3-7-9=7580; 3-7-10=12400" value="'+(trifectaOddsState.result?esc((trifectaOddsState.result.winningCombinations||[{numbers:trifectaOddsState.result.winningNumbers,payoutPer100:trifectaOddsState.result.payoutPer100}]).map(item=>item.numbers.join('-')+'='+item.payoutPer100).join('; ')):'')+'">'+
-   '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+
-   '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(trifectaOddsState.result?'記録済み：'+(trifectaOddsState.result.winningCombinations||[{numbers:trifectaOddsState.result.winningNumbers,payoutPer100:trifectaOddsState.result.payoutPer100}]).map(item=>item.numbers.join('-')+'／'+Number(item.payoutPer100).toLocaleString('ja-JP')+'円').join('、')+'／各100円':'レース確定後に結果を入力してください。')+'</p>'+
-  '</div>';
+  '<p class="muted">レース後は下の履歴一覧から対象レースを選び、JRA公式の確定結果を自動取得できます。</p>';
  result.innerHTML+=renderTrifectaArchiveSettlementPanel();
  const exportButton=$('exportTrifectaOddsArchive');
  if(exportButton)exportButton.onclick=downloadTrifectaOddsArchive;
@@ -760,7 +771,7 @@ $('fetchTrifectaOdds').onclick=async()=>{
   if(!response.ok||!payload.ok||!Array.isArray(payload.data?.combinations)){
    throw new Error(payload.error||'JRA公式オッズを取得できませんでした。');
   }
-  trifectaOddsState={key,date:race.date,venue:race.venue,raceNo:race.no,fieldSize:payload.data.fieldSize,combinations:payload.data.combinations,fetchedAt:payload.data.fetchedAt||new Date().toISOString()};
+  trifectaOddsState={key,date:race.date,venue:race.venue,raceNo:race.no,raceName:payload.data.raceName||race.name||'',fieldSize:payload.data.fieldSize,combinations:payload.data.combinations,fetchedAt:payload.data.fetchedAt||new Date().toISOString()};
   const archived=archiveTrifectaOddsSnapshot();
   $('trifectaOddsStatus').textContent=archived?'JRA公式3連複オッズを取得し、検証用履歴にも保存しました。':'JRA公式3連複オッズを取得しました（端末内履歴への保存はできませんでした）。';
   renderTrifectaOdds();
