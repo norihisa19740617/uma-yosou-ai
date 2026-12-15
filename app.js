@@ -541,6 +541,11 @@ function currentOddsRaceKey(){
  const race=currentRaceFormData();
  return [race.date,race.venue,race.no].join('|');
 }
+function trifectaPayoutEstimate(odds,stake=100){
+ const value=Number(odds),amount=Number(stake);
+ if(!Number.isFinite(value)||value<=0||!Number.isFinite(amount)||amount<=0)return null;
+ return Math.round(value*amount);
+}
 function renderTrifectaOdds(){
  const result=$('trifectaOddsResult');
  if(!result)return;
@@ -556,13 +561,14 @@ function renderTrifectaOdds(){
  const rows=selected.map(numbers=>{
   const key=numbers.slice().sort((a,b)=>a-b).join('-');
   const odds=oddsMap.get(key);
-  return '<tr><td>'+key.split('-').join(' - ')+'</td><td style="text-align:right">'+(odds===undefined?'未取得':odds.toLocaleString('ja-JP',{maximumFractionDigits:1}))+'倍</td></tr>';
+  const payout=trifectaPayoutEstimate(odds,100);
+  return '<tr><td>'+key.split('-').join(' - ')+'</td><td style="text-align:right">'+(odds===undefined?'未取得':odds.toLocaleString('ja-JP',{maximumFractionDigits:1}))+'倍</td><td style="text-align:right">'+(payout===null?'—':payout.toLocaleString('ja-JP')+'円')+'</td></tr>';
  }).join('');
  const heading=ticketMatchesRace?'作成した買い目のJRA公式オッズ':'オッズの低い組合せ（最大12組）';
  result.innerHTML='<p><b>'+heading+'</b></p>'+
   '<p class="muted">取得 '+trifectaOddsState.combinations.length+'組合せ／取得時刻 '+new Date(trifectaOddsState.fetchedAt).toLocaleString('ja-JP')+'</p>'+
-  '<table><thead><tr><th>組合せ</th><th style="text-align:right">3連複オッズ</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-  '<p class="muted">※JRA公式の表示オッズです。現時点ではUMA評価点・期待値・買い目選定には反映していません。</p>';
+  '<table><thead><tr><th>組合せ</th><th style="text-align:right">オッズ</th><th style="text-align:right">100円の払戻目安</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  '<p class="muted">※払戻目安は表示オッズ×100円（購入額を含む概算）です。確定払戻ではありません。JRA公式オッズは現時点でUMA評価点・期待値・買い目選定には反映していません。</p>';
 }
 $('fetchTrifectaOdds').onclick=async()=>{
  const race=currentRaceFormData();
