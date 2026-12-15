@@ -742,13 +742,13 @@ function parseJraTrifectaOdds(html, fieldSize) {
 }
 function parseJraTrifectaResult(html){
  const normalize=value=>String(value||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,",").replace(/[－−―‐]/g,"-");
- const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+ const rows=[...String(html||"").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
  const results=[];
  for(const row of rows){
-  const text=normalize(jraCellText(row)).replace(/\\s+/g," ").trim();
+  const text=normalize(jraCellText(row)).replace(/\s+/g," ").trim();
   if(!text.includes("3連複"))continue;
-  const combos=[...text.matchAll(/(\\d{1,2})\\s*[-]\\s*(\\d{1,2})\\s*[-]\\s*(\\d{1,2})/g)];
-  const payouts=[...text.matchAll(/([\\d,]+)\\s*円/g)].map(match=>Number(match[1].replace(/,/g,"")));
+  const combos=[...text.matchAll(/(\d{1,2})\s*[-]\s*(\d{1,2})\s*[-]\s*(\d{1,2})/g)];
+  const payouts=[...text.matchAll(/([\d,]+)\s*円/g)].map(match=>Number(match[1].replace(/,/g,"")));
   combos.forEach((match,index)=>{
    const numbers=match.slice(1,4).map(Number),payoutPer100=payouts[index];
    if(new Set(numbers).size===3&&numbers.every(n=>n>=1&&n<=18)&&Number.isInteger(payoutPer100)&&payoutPer100>0){
