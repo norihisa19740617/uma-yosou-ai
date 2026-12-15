@@ -90,14 +90,11 @@ async function getRaceInfo(date, venue, raceNo) {
   };
   async function postJraDb(cname) {
     const url = JRA_BASE + "/JRADB/accessD.html";
-    const response = await fetch(url, {
+    const response = await fetchJraWithRetry(url, {
       method:"POST",
       headers:{ ...headers, "Content-Type":"application/x-www-form-urlencoded" },
       body:"cname=" + encodeURIComponent(cname)
     });
-    if (!response.ok) {
-      throw new Error("JRA公式の出馬表ページを取得できません: HTTP " + response.status);
-    }
     const bytes = await response.arrayBuffer();
     return new TextDecoder("shift_jis").decode(bytes);
   }
