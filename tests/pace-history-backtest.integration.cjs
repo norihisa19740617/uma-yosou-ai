@@ -57,9 +57,15 @@ if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
   throw new Error("JRA Heian official result page did not resolve all 16 profile links: " +
     JSON.stringify(heianFieldPayload));
 }
-// JRA's result-page link for タイトニット can resolve to an alternate profile CNAME.
- // Keep this independently verified official profile as a fallback, then deduplicate by horse name below.
-const heianProfileCnames = [...new Set([...heianFieldPayload.data.profileCnames,"pw01dud102020102750/2A"])];
+// タイトニット has multiple official JRA desktop/mobile profile links.
+// Keep independently verified alternatives because the result-page link can resolve to a profile
+// variant that is intermittently unavailable; the horse is deduplicated by normalized name below.
+const heianProfileCnames = [...new Set([
+  ...heianFieldPayload.data.profileCnames,
+  "pw01dud102020102750/2A",
+  "pw01dud002020102750/43",
+  "sj01ude002020102750/B8"
+])];
 const asoProfileCnames = [
   "pw01dud102022104628/57",
   "pw01dud102021103987/5C",
@@ -722,7 +728,12 @@ flexibleScenarioCorrect:heianPredictions.length>=8&&heianActualStyles.length>=12
   historyDiagnostics:heianHistoryDiagnostics
 };
 if(heianProfiles.length!==16||heianPredictions.length<8||heianActualStyles.length<12){
-  throw new Error("Heian Stakes full-field backtest has insufficient verified coverage: "+JSON.stringify(heianFullFieldBacktest));
+  const missingHorseNames=heianHorseNames.filter(name=>!heianProfiles.some(profile=>normalizeName(profile.name)===normalizeName(name)));
+  const heianProfileAttempts=fetchedProfiles
+    .filter(profile=>heianProfileCnames.includes(profile.profileCname))
+    .map(profile=>({cname:profile.profileCname,name:profile.name||"",ok:Boolean(profile.ok),error:profile.error||profile.message||""}));
+  throw new Error("Heian Stakes full-field backtest has insufficient verified coverage: "+
+    JSON.stringify({backtest:heianFullFieldBacktest,missingHorseNames,heianProfileAttempts}));
 }
 
 // Independent full-field verification: 2026-07-12 Aso Stakes (Kokura, dirt 1700m).
