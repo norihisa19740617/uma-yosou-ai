@@ -562,28 +562,39 @@ async function fetchJraRaceMargins(cnames) {
   const results=new Map();
   const failures=new Map();
   const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
-  // JRA側への短時間の集中アクセスを避け、失敗時は間隔を空けて再試行する。
-  for(let i=0;i<unique.length;i+=2){
-    const batch=unique.slice(i,i+2);
-    const fetched=await Promise.all(batch.map(async cname=>{
-      let lastError="結果ページを解析できませんでした";
-      for(let attempt=0;attempt<3;attempt++){
-        try{
-          if(attempt>0)await new Promise(resolve=>setTimeout(resolve,400*attempt));
-          const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-            headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
-            cf:{cacheTtl:0,cacheEverything:false}
-          });
-          if(!response.ok){lastError="HTTP "+response.status;continue;}
-          const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-          const parsed=parseJraRaceMargins(html);
-          if(parsed.size)return [cname,parsed,""];
-          lastError="結果ページは取得できましたが着差表を解析できませんでした";
-        }catch(error){lastError=String(error?.message||error).slice(0,120);}
-      }
-      return [cname,null,lastError];
-    }));
-    fetched.forEach(([cname,map,error])=>{if(map)results.set(cname,map);else failures.set(cname,error);});
+  const fetchOne=async cname=>{
+    let lastError="結果ページを解析できませんでした";
+    try{
+      const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
+        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
+        cf:{cacheTtl:0,cacheEverything:false}
+      });
+      if(!response.ok)return {map:null,error:"HTTP "+response.status};
+      const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+      const parsed=parseJraRaceMargins(html);
+      return parsed.size?{map:parsed,error:""}:{map:null,error:"結果ページは取得できましたが着差表を解析できませんでした"};
+    }catch(error){return {map:null,error:String(error?.message||error).slice(0,120)};}
+  };
+  // First pass is strictly sequential with a pause between pages; do not fan out requests to JRA.
+  for(let i=0;i<unique.length;i++){
+    const cname=unique[i];
+    const outcome=await fetchOne(cname);
+    if(outcome.map)results.set(cname,outcome.map);
+    else failures.set(cname,outcome.error);
+    if(i+1<unique.length)await new Promise(resolve=>setTimeout(resolve,900));
+  }
+  // Retry only failed pages, with increasing cool-down periods. Successful pages are never fetched again.
+  for(const waitMs of [5000,15000]){
+    if(!failures.size)break;
+    await new Promise(resolve=>setTimeout(resolve,waitMs));
+    const pending=[...failures.keys()];
+    for(let i=0;i<pending.length;i++){
+      const cname=pending[i];
+      const outcome=await fetchOne(cname);
+      if(outcome.map){results.set(cname,outcome.map);failures.delete(cname);}
+      else failures.set(cname,outcome.error);
+      if(i+1<pending.length)await new Promise(resolve=>setTimeout(resolve,1200));
+    }
   }
   return {results,failures,requestedCount:unique.length};
 }
