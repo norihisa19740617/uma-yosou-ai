@@ -245,16 +245,22 @@ const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
 // Three mobile CNAME variants are known alternates for horses whose desktop JRA
 // profiles succeeded. Treat these as alias failures, not missing horse coverage.
 const verifiedProfileAliasFallbacks = [
-  {failed:"sj01ude002022103686/70", primary:"pw01dud102022103686/E2", horse:"テスティモーネ"},
-  {failed:"sj01ude002020102750/B8", primary:"pw01dud102020102750/2A", horse:"タイトニット"},
-  {failed:"sj01ude102022100154/7F", primary:"pw01dud102022100154/0A", horse:"メイショウズイウン"}
+  {failed:"sj01ude002022103686/70", primaryCandidates:["pw01dud102022103686/E2"], horse:"テスティモーネ"},
+  // JRA labels this horse "マルチタイトニット" on its official profile; the result
+  // page/mobile alias uses "タイトニット". Both official desktop CNAME variants are accepted.
+  {failed:"sj01ude002020102750/B8", primaryCandidates:["pw01dud102020102750/2A","pw01dud002020102750/43"], horse:"タイトニット"},
+  {failed:"sj01ude102022100154/7F", primaryCandidates:["pw01dud102022100154/0A"], horse:"メイショウズイウン"}
 ];
-const failedProfileAliases = verifiedProfileAliasFallbacks.filter(alias =>
-  failedProfiles.some(profile=>profile.profileCname===alias.failed) &&
-  profileMap.get(alias.primary)?.ok &&
-  String(profileMap.get(alias.primary)?.name||"").normalize("NFKC").replace(/[\\s　]+/g,"").replace(/[・･]/g,"")===
-    String(alias.horse).normalize("NFKC").replace(/[\\s　]+/g,"").replace(/[・･]/g,"")
-);
+const normalizeAliasHorse = value => String(value||"").normalize("NFKC")
+  .replace(/^(?:マルチ|マルガイ)/,"").replace(/[\\s　]+/g,"").replace(/[・･]/g,"");
+const failedProfileAliases = verifiedProfileAliasFallbacks.flatMap(alias => {
+  if(!failedProfiles.some(profile=>profile.profileCname===alias.failed))return [];
+  const verifiedPrimary=alias.primaryCandidates.find(cname=>{
+    const profile=profileMap.get(cname);
+    return profile?.ok && normalizeAliasHorse(profile.name)===normalizeAliasHorse(alias.horse);
+  });
+  return verifiedPrimary?[{...alias,verifiedPrimary}]:[];
+});
 const unresolvedFailedProfiles = failedProfiles.filter(profile =>
   !failedProfileAliases.some(alias=>alias.failed===profile.profileCname)
 );
@@ -1448,7 +1454,7 @@ console.log(JSON.stringify({
   successfulProfileCount: successfulProfiles.length,
   failedProfileCount: failedProfiles.length,
   profileCoverageComplete: unresolvedFailedProfiles.length === 0,
-  verifiedPrimaryProfilesForFailedAliases: failedProfileAliases.map(alias=>({horse:alias.horse,failedAlias:alias.failed,verifiedPrimary:alias.primary})),
+  verifiedPrimaryProfilesForFailedAliases: failedProfileAliases.map(alias=>({horse:alias.horse,failedAlias:alias.failed,verifiedPrimary:alias.verifiedPrimary})),
   unresolvedFailedProfiles,
   unverifiedTurfProfileCount: unverifiedTurfProfiles.length,
   uniqueHorseProfileCount: successful.length,
@@ -1513,6 +1519,7 @@ console.log(JSON.stringify({
 }, null, 2));
 
 assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
+assert.equal(unresolvedFailedProfiles.length,0,"Unresolved JRA profile aliases remain: "+JSON.stringify(unresolvedFailedProfiles));
 console.log("PASS: historical pace-style backtest computed using verified unique JRA horse profiles; " +
   successful.length + " unique horses, " + failedProfileAliases.length +
   " failed alternate aliases covered by verified primary profiles, " +
