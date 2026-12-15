@@ -649,7 +649,8 @@ function renderTrifectaArchiveSettlementPanel(){
   '<p class="muted">保存済みのオッズ履歴からレースを選び、JRA公式の確定払戻を確認して入力します。結果は自動取得ではなく、手入力として記録します。</p>'+
   '<label for="trifectaArchiveRace">対象レース</label><select id="trifectaArchiveRace" style="width:100%;margin:5px 0 10px">'+options+'</select>'+
   '<div class="row"><div><label for="trifectaWinningNumbers">的中組番（例：3-7-9）</label><input id="trifectaWinningNumbers" type="text" inputmode="numeric" placeholder="3-7-9" value="'+(result?esc(result.winningNumbers.join('-')):'')+'"></div><div><label for="trifectaWinningPayout">確定払戻（100円）</label><input id="trifectaWinningPayout" type="number" min="1" step="1" placeholder="7580" value="'+(result?esc(result.payoutPer100):'')+'"></div></div>'+
-  '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+\n  '<button type="button" id="exportTrifectaOddsArchive" class="secondary" style="margin-top:8px">検証用オッズ履歴をJSON保存</button>'+
+  '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+
+  '<button type="button" id="exportTrifectaOddsArchive" class="secondary" style="margin-top:8px">検証用オッズ履歴をJSON保存</button>'+
   '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(result?'記録済み：'+result.winningNumbers.join('-')+'／払戻 '+Number(result.payoutPer100).toLocaleString('ja-JP')+'円／100円':'レース確定後に結果を入力してください。')+'</p>'+
   '</div>';
 }
