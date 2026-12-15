@@ -595,6 +595,19 @@ function downloadTrifectaOddsArchive(){
  document.body.appendChild(link);link.click();link.remove();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function normalizeTrifectaOddsArchive(value){
+ if(value===undefined||value===null)return {version:1,races:[]};
+ if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.races))throw new Error('三連複オッズ履歴の形式が正しくありません。');
+ if(value.races.length>TRIFECTA_ODDS_ARCHIVE_MAX_RACES)throw new Error('三連複オッズ履歴の保存レース数が上限を超えています。');
+ for(const race of value.races){
+  if(!race||typeof race!=='object'||typeof race.key!=='string'||!Array.isArray(race.snapshots)||race.snapshots.length>TRIFECTA_ODDS_ARCHIVE_MAX_SNAPSHOTS)throw new Error('三連複オッズ履歴に不正なレース情報があります。');
+  for(const snapshot of race.snapshots){
+   if(!snapshot||typeof snapshot!=='object'||!Array.isArray(snapshot.combinations)||!Array.isArray(snapshot.horseScores))throw new Error('三連複オッズ履歴に不正な取得データがあります。');
+   if(snapshot.combinations.some(item=>!item||!Array.isArray(item.numbers)||item.numbers.length!==3||!Number.isFinite(Number(item.odds))||Number(item.odds)<=0))throw new Error('三連複オッズ履歴の組合せデータが正しくありません。');
+  }
+ }
+ return {version:1,races:value.races};
+}
 function trifectaPayoutEstimate(odds,stake=100){
  const value=Number(odds),amount=Number(stake);
  if(!Number.isFinite(value)||value<=0||!Number.isFinite(amount)||amount<=0)return null;
@@ -2089,7 +2102,7 @@ if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceIn
 
 // 端末内データのバックアップ／復元（D1移行前の保全用）
 (()=>{
- const keys=['uma_horses','uma_race','uma_track_conditions_v1','uma_margin_backtest_archive_v1'];
+ const keys=['uma_horses','uma_race','uma_track_conditions_v1','uma_margin_backtest_archive_v1','uma_trifecta_odds_archive_v1'];
  const status=document.getElementById('backupStatus');
  const fileInput=document.getElementById('backupFile');
  const setStatus=message=>{if(status)status.textContent=message;};
@@ -2101,14 +2114,14 @@ if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceIn
  document.getElementById('exportBackup')?.addEventListener('click',()=>{
   try{
    const data={};
-   keys.forEach(key=>{data[key]=readJson(key,key==='uma_horses'||key==='uma_margin_backtest_archive_v1'?[]:{});});
+   keys.forEach(key=>{data[key]=readJson(key,key==='uma_horses'||key==='uma_margin_backtest_archive_v1'?[]:key==='uma_trifecta_odds_archive_v1'?{version:1,races:[]}:{});});
    const backup={format:'UMA-YOSOU-AI-BACKUP',version:1,createdAt:new Date().toISOString(),data,
-    counts:{horses:data.uma_horses.length,archivedHorses:data.uma_margin_backtest_archive_v1.length,trackDays:Object.keys(data.uma_track_conditions_v1).length}};
+    counts:{horses:data.uma_horses.length,archivedHorses:data.uma_margin_backtest_archive_v1.length,trackDays:Object.keys(data.uma_track_conditions_v1).length,oddsRaces:data.uma_trifecta_odds_archive_v1.races.length}};
    const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
    const url=URL.createObjectURL(blob),link=document.createElement('a');
    link.href=url;link.download='uma-yosou-ai-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   setStatus('バックアップを作成しました。登録馬 '+backup.counts.horses+'頭／検証履歴 '+backup.counts.archivedHorses+'頭／馬場情報 '+backup.counts.trackDays+'開催分。ファイルが端末に保存されたことを確認してください。');
+   setStatus('バックアップを作成しました。登録馬 '+backup.counts.horses+'頭／検証履歴 '+backup.counts.archivedHorses+'頭／馬場情報 '+backup.counts.trackDays+'開催分／三連複オッズ履歴 '+backup.counts.oddsRaces+'レース。ファイルが端末に保存されたことを確認してください。');
   }catch(error){setStatus('バックアップに失敗しました：'+error.message);}
  });
  document.getElementById('chooseBackup')?.addEventListener('click',()=>fileInput?.click());
@@ -2125,7 +2138,9 @@ if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceIn
       d.uma_horses.some(x=>!x||typeof x!=='object')||d.uma_margin_backtest_archive_v1.some(x=>!x||typeof x!=='object')){
     throw new Error('バックアップ内のデータ形式が正しくありません。現在のデータは変更していません。');
    }
-   const summary='作成日時：'+(backup.createdAt||'不明')+'\n登録馬：'+d.uma_horses.length+'頭\n検証履歴：'+d.uma_margin_backtest_archive_v1.length+'頭\n馬場情報：'+Object.keys(d.uma_track_conditions_v1).length+'開催分\n\n現在の端末データ4種類をこの内容で置き換えます。復元しますか？';
+   // 旧形式（オッズ履歴項目がないバックアップ）も復元できるよう空履歴で補完する。
+   d.uma_trifecta_odds_archive_v1=normalizeTrifectaOddsArchive(d.uma_trifecta_odds_archive_v1);
+   const summary='作成日時：'+(backup.createdAt||'不明')+'\n登録馬：'+d.uma_horses.length+'頭\n検証履歴：'+d.uma_margin_backtest_archive_v1.length+'頭\n馬場情報：'+Object.keys(d.uma_track_conditions_v1).length+'開催分\n三連複オッズ履歴：'+d.uma_trifecta_odds_archive_v1.races.length+'レース\n\n現在の端末データ5種類をこの内容で置き換えます。復元しますか？';
    if(!confirm(summary))return;
    const previous={};keys.forEach(key=>{previous[key]=localStorage.getItem(key);});
    try{keys.forEach(key=>localStorage.setItem(key,JSON.stringify(d[key])));}
