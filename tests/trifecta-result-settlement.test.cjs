@@ -23,4 +23,22 @@ assert.equal(race.snapshots[1].resultEvaluation.payout,0);
 assert.throws(()=>context.applyTrifectaRaceResult(race,[1,1,3],100),"duplicate numbers rejected");
 assert.throws(()=>context.applyTrifectaRaceResult(race,[1,2,17],100),"out-of-field numbers rejected");
 assert.throws(()=>context.applyTrifectaRaceResult(race,[1,2,3],0),"invalid payout rejected");
+
+const panelStart=source.indexOf("function renderTrifectaArchiveSettlementPanel()");
+const panelEnd=source.indexOf("function wireTrifectaArchiveSettlementPanel()",panelStart);
+assert.ok(panelStart>=0&&panelEnd>panelStart,"archived-race result panel exists");
+const panelContext=vm.createContext({
+ Array,Number,Set,Error,Date,
+ readTrifectaOddsArchive:()=>({races:[{key:"2026-12-14|中山|11R",date:"2026-12-14",venue:"中山",raceNo:"11R",result:{winningNumbers:[3,7,9],payoutPer100:7580},snapshots:[{fieldSize:16,combinations:[],horseScores:[]}]}]}),
+ currentOddsRaceKey:()=>"2026-12-15|中山|11R",
+ esc:value=>String(value)
+});
+vm.runInContext(source.slice(panelStart,panelEnd),panelContext);
+const panel=panelContext.renderTrifectaArchiveSettlementPanel();
+assert.match(panel,/trifectaArchiveRace/);
+assert.match(panel,/2026-12-14/);
+assert.match(panel,/3-7-9/);
+assert.match(panel,/7580/);
+assert.match(panel,/exportTrifectaOddsArchive/);
+
 console.log("PASS: trifecta result settlement validates official-result input and evaluates each archived ticket snapshot.");
