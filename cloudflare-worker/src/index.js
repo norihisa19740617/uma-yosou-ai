@@ -745,14 +745,24 @@ function parseJraTrifectaOdds(html, fieldSize) {
 }
 async function getJraTrifectaOdds(date,venue,raceNo) {
   const race=await getRaceInfo(date,venue,raceNo);
-  const homeResponse=await fetchJraWithRetry(JRA_BASE+"/",{
-    headers:{"User-Agent":"Mozilla/5.0 (compatible; UMA-Yosou-AI/1.0)","Accept":"text/html,application/xhtml+xml"}
-  });
+  let homeResponse;
+  try {
+    homeResponse=await fetchJraWithRetry(JRA_BASE+"/",{
+      headers:{
+        "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+        "Referer":JRA_BASE+"/"
+      }
+    });
+  } catch(error) { throw new Error("JRA公式トップページ取得失敗："+error.message); }
   const homeHtml=new TextDecoder("shift_jis").decode(await homeResponse.arrayBuffer());
   const oddsAnchor=[...homeHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
     .find(match=>htmlText(match[2]).includes("オッズ")&&extractJraOddsCname(match[1]));
   if(!oddsAnchor)throw new Error("JRA公式トップページからオッズ入口を確認できませんでした。");
-  const oddsTopHtml=await postJraOdds(extractJraOddsCname(oddsAnchor[1]));
+  let oddsTopHtml;
+  try { oddsTopHtml=await postJraOdds(extractJraOddsCname(oddsAnchor[1])); }
+  catch(error) { throw new Error("JRA公式オッズ入口の取得失敗："+error.message); }
   const month=Number(date.slice(5,7)),day=Number(date.slice(8,10));
   const dateLabel=month+"月"+day+"日";
   const oddsMeetingLinks=[...oddsTopHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
@@ -767,7 +777,9 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
       return decoded&&decoded[1]===wantedVenueCode&&decoded[2]===wantedCompactDate;
     });
   if(!meetingAnchor)throw new Error("JRA公式オッズ開催一覧で"+date+"の"+venue+"開催を確認できませんでした。リンク候補："+JSON.stringify(oddsMeetingLinks.slice(0,16)));
-  const meetingHtml=await postJraOdds(extractJraOddsCname(meetingAnchor[1]));
+  let meetingHtml;
+  try { meetingHtml=await postJraOdds(extractJraOddsCname(meetingAnchor[1])); }
+  catch(error) { throw new Error("JRA公式オッズ開催ページの取得失敗："+error.message); }
   const wantedNo=Number(raceNo.replace("R",""));
   const raceRows=[...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const targetRow=raceRows.find(row=>{
@@ -781,7 +793,9 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   if(!targetRow)throw new Error("JRA公式オッズ開催一覧で"+raceNo+"の3連複リンクを確認できませんでした。");
   const trifectaAnchor=[...targetRow.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
     .find(match=>htmlText(match[2]).includes("3連複")&&extractJraOddsCname(match[1]));
-  const oddsHtml=await postJraOdds(extractJraOddsCname(trifectaAnchor[1]));
+  let oddsHtml;
+  try { oddsHtml=await postJraOdds(extractJraOddsCname(trifectaAnchor[1])); }
+  catch(error) { throw new Error("JRA公式3連複オッズページの取得失敗："+error.message); }
   const combinations=parseJraTrifectaOdds(oddsHtml,Number(race.fieldSize));
   if(!combinations.length)throw new Error("JRA公式3連複ページから有効な組合せオッズを取得できませんでした。");
   return {
