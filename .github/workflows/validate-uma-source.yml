@@ -34,6 +34,8 @@ jobs:
         run: node tests/jra-jockey-compatibility.test.cjs
       - name: Test JRA historical body weight retention
         run: node tests/jra-bodyweight-archive.test.cjs
+      - name: Test trifecta payout estimate
+        run: node tests/trifecta-payout-estimate.test.cjs
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
