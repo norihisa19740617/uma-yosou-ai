@@ -41,9 +41,7 @@ const additionalProfileCnames = [
   "pw01dud102021104094/49",
   "pw01dud102021106610/01",
   "pw01dud002021106610/1A", // バスタードサフラン: verified JRA profile CNAME
-  "sj01ude102022103686/57", // テスティモーネ: alternate official JRA profile link
-  "pw01dud002023107036/CD", // ショウナンバンライ: alternate official JRA profile CNAME
-  "sj01ude002023107036/42" // ショウナンバンライ: official JRA mobile profile CNAME
+  "pw01dud002023107036/CD" // ショウナンバンライ: alternate official JRA profile CNAME
 ];
 const heianRaceCname = "pw01sde1008202603091120260523/78";
 // Resolve the 2026 Heian Stakes' complete field directly from the official
