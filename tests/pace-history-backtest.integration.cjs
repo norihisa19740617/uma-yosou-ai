@@ -310,13 +310,14 @@ const fetchRacePages=async cnames=>{
   // test requests while preserving the Worker-side JRA throttling and retries.
   for(let index=0;index<unique.length;index+=12){
     const batch=unique.slice(index,index+12);
+    if(index>0)await new Promise(resolve=>setTimeout(resolve,1500));
     console.log("JRA result pages: "+Math.min(index+batch.length,unique.length)+"/"+unique.length+" requested");
     const query=new URLSearchParams({cname:batch.join(",")});
     let payload=null,lastError="";
     for(let attempt=0;attempt<2;attempt++){
       try{
-        if(attempt)await new Promise(resolve=>setTimeout(resolve,2500*attempt));
-        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(60000)});
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,10000*attempt));
+        const response=await fetch(worker+"/margins?"+query,{signal:AbortSignal.timeout(180000)});
         if(!response.ok){lastError="Worker margins HTTP "+response.status;continue;}
         const parsed=await response.json();
         if(!parsed.ok){lastError="Worker margins failed: "+JSON.stringify(parsed);continue;}
@@ -336,7 +337,14 @@ await fetchRacePages(allRaceCnames);
 // One bounded fetch pass only; HTTP 403 pages are recorded and excluded, not hammered.
 let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
 if(unresolvedRacePages.length){
-  console.warn("WARN: Some JRA result pages remained unavailable after one bounded fetch pass; missing runs are excluded, not inferred: "+
+  console.warn("JRA result pages still unavailable after paced first pass: "+unresolvedRacePages.length);
+  // One delayed recovery wave: retry only the unresolved IDs after a longer cool-down.
+  await new Promise(resolve=>setTimeout(resolve,30000));
+  await fetchRacePages(unresolvedRacePages);
+  unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
+}
+if(unresolvedRacePages.length){
+  console.warn("WARN: Some JRA result pages remained unavailable after paced retries; missing runs are excluded, not inferred: "+
     (allRaceCnames.length-unresolvedRacePages.length)+"/"+allRaceCnames.length+" fetched; unresolved="+JSON.stringify(unresolvedRacePages)+
     " failures="+JSON.stringify(marginFailures.filter(([cname])=>unresolvedRacePages.includes(cname))));
 }
