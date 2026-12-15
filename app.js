@@ -608,10 +608,51 @@ function normalizeTrifectaOddsArchive(value){
  }
  return {version:1,races:value.races};
 }
+function applyTrifectaRaceResult(race,winningNumbers,payoutPer100,recordedAt){
+ if(!race||!Array.isArray(race.snapshots))throw new Error('対象レースのオッズ履歴がありません。');
+ const fieldSize=Number(race.snapshots.find(item=>Number(item.fieldSize)>0)?.fieldSize||0);
+ const numbers=winningNumbers.map(Number).sort((a,b)=>a-b);
+ if(numbers.length!==3||new Set(numbers).size!==3||numbers.some(n=>!Number.isInteger(n)||n<1||(fieldSize&&n>fieldSize)))throw new Error('的中組番は出走頭数の範囲内で異なる馬番3つを指定してください。');
+ const payout=Number(payoutPer100);
+ if(!Number.isInteger(payout)||payout<=0)throw new Error('確定払戻は100円あたりの正の整数で入力してください。');
+ const key=numbers.join('-');
+ race.result={winningNumbers:numbers,payoutPer100:payout,recordedAt:recordedAt||new Date().toISOString(),source:'JRA公式結果を確認して手入力'};
+ race.snapshots.forEach(snapshot=>{
+  const odds=(snapshot.combinations||[]).find(item=>item.numbers.slice().sort((a,b)=>a-b).join('-')===key)?.odds??null;
+  const ticket=snapshot.ticket;
+  if(!ticket||!Array.isArray(ticket.combinations)){
+   snapshot.resultEvaluation={winningOdds:odds,ticketHit:null,stake:null,payout:null,returnRate:null};
+   return;
+  }
+  const hit=ticket.combinations.some(combo=>combo.slice().sort((a,b)=>a-b).join('-')===key);
+  const unit=Number(ticket.unit)||100;
+  const stake=ticket.combinations.length*unit;
+  const returned=hit?payout*unit/100:0;
+  snapshot.resultEvaluation={winningOdds:odds,ticketHit:hit,stake,payout:returned,returnRate:stake>0?Number((returned/stake*100).toFixed(2)):0};
+ });
+ return {winningNumbers:numbers,payoutPer100:payout,snapshotCount:race.snapshots.length};
+}
 function trifectaPayoutEstimate(odds,stake=100){
  const value=Number(odds),amount=Number(stake);
  if(!Number.isFinite(value)||value<=0||!Number.isFinite(amount)||amount<=0)return null;
  return Math.round(value*amount);
+}
+function saveTrifectaRaceResult(){
+ const status=$('trifectaResultStatus');
+ try{
+  const numbersText=String($('trifectaWinningNumbers')?.value||'').trim();
+  const numbers=(numbersText.match(/\d+/g)||[]).map(Number);
+  if(numbersText.replace(/[\d\s,，.・\-‐‑‒–—−ー]/g,'').length)throw new Error('的中組番は馬番3つを数字で入力してください。');
+  const payout=Number($('trifectaWinningPayout')?.value);
+  const archive=readTrifectaOddsArchive();
+  const race=archive.races.find(item=>item.key===trifectaOddsState?.key);
+  const result=applyTrifectaRaceResult(race,numbers,payout,new Date().toISOString());
+  localStorage.setItem(TRIFECTA_ODDS_ARCHIVE_KEY,JSON.stringify(archive));
+  const latest=race.snapshots.at(-1);
+  trifectaOddsState.result=race.result;
+  if(status)status.textContent='結果を記録しました。'+result.winningNumbers.join('-')+'／払戻 '+result.payoutPer100.toLocaleString('ja-JP')+'円。買い目 '+(latest?.resultEvaluation?.ticketHit===null?'未保存':latest?.resultEvaluation?.ticketHit?'的中':'不的中')+'。';
+  renderTrifectaOdds();
+ }catch(error){if(status)status.textContent='記録できません：'+error.message;}
 }
 function renderTrifectaOdds(){
  const result=$('trifectaOddsResult');
@@ -637,9 +678,18 @@ function renderTrifectaOdds(){
   '<table><thead><tr><th>組合せ</th><th style="text-align:right">オッズ</th><th style="text-align:right">100円の払戻目安</th></tr></thead><tbody>'+rows+'</tbody></table>'+
   '<p class="muted">※払戻目安は表示オッズ×100円（購入額を含む概算）です。確定払戻ではありません。JRA公式オッズは現時点でUMA評価点・期待値・買い目選定には反映していません。</p>'+
   '<p class="muted">期待値検証用に、取得オッズ・取得時刻・取得時点のUMA評価点を端末内に保存しています（最大20レース・各2時点）。</p>'+
-  '<button type="button" id="exportTrifectaOddsArchive" class="secondary">検証用オッズ履歴をJSON保存</button>';
+  '<button type="button" id="exportTrifectaOddsArchive" class="secondary">検証用オッズ履歴をJSON保存</button>'+
+  '<div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">'+
+   '<b>レース結果の照合（確定後）</b>'+
+   '<p class="muted">JRA公式の確定払戻を確認して、的中した3頭の馬番と100円あたりの払戻金を入力します。自動取得ではなく、入力値として記録します。</p>'+
+   '<div class="row"><div><label for="trifectaWinningNumbers">的中組番（例：3-7-9）</label><input id="trifectaWinningNumbers" type="text" inputmode="numeric" placeholder="3-7-9"></div><div><label for="trifectaWinningPayout">確定払戻（100円）</label><input id="trifectaWinningPayout" type="number" min="1" step="1" placeholder="7580"></div></div>'+
+   '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+
+   '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(trifectaOddsState.result?'記録済み：'+trifectaOddsState.result.winningNumbers.join('-')+'／払戻 '+Number(trifectaOddsState.result.payoutPer100).toLocaleString('ja-JP')+'円／100円':'レース確定後に結果を入力してください。')+'</p>'+
+  '</div>';
  const exportButton=$('exportTrifectaOddsArchive');
  if(exportButton)exportButton.onclick=downloadTrifectaOddsArchive;
+ const resultButton=$('saveTrifectaRaceResult');
+ if(resultButton)resultButton.onclick=saveTrifectaRaceResult;
 }
 $('fetchTrifectaOdds').onclick=async()=>{
  const race=currentRaceFormData();
