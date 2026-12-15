@@ -24,6 +24,22 @@ jobs:
           workingDirectory: cloudflare-worker
           command: deploy
 
+      - name: Verify JRA official trifecta odds retrieval
+        run: |
+          node --input-type=module <<'NODE'
+          const query = new URLSearchParams({ date: "2026-12-13", venue: "阪神", no: "11R" });
+          const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/odds?" + query, { signal: AbortSignal.timeout(90000) });
+          const body = await response.text();
+          if (!response.ok) throw new Error("JRA trifecta odds API HTTP " + response.status + ": " + body);
+          const payload = JSON.parse(body);
+          const combinations = payload.data?.combinations || [];
+          if (!payload.ok || !combinations.length) throw new Error("JRA trifecta odds were not returned: " + body);
+          const invalid = combinations.filter(item => !Array.isArray(item.numbers) || item.numbers.length !== 3 ||
+            !(item.numbers[0] < item.numbers[1] && item.numbers[1] < item.numbers[2]) ||
+            item.numbers.some(no => no < 1 || no > 18) || !Number.isFinite(item.odds) || item.odds <= 0);
+          if (invalid.length) throw new Error("Invalid JRA trifecta combinations: " + JSON.stringify(invalid.slice(0, 5)));
+          console.log("PASS: JRA official trifecta odds returned " + combinations.length + " combinations for Hanshin 11R.");
+          NODE
       - name: Verify JRA official pre-ratings from the entry table
         run: |
           node --input-type=module <<'NODE'
