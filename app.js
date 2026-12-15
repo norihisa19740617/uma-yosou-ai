@@ -541,6 +541,60 @@ function currentOddsRaceKey(){
  const race=currentRaceFormData();
  return [race.date,race.venue,race.no].join('|');
 }
+const TRIFECTA_ODDS_ARCHIVE_KEY='uma_trifecta_odds_archive_v1';
+const TRIFECTA_ODDS_ARCHIVE_MAX_RACES=20;
+const TRIFECTA_ODDS_ARCHIVE_MAX_SNAPSHOTS=2;
+function readTrifectaOddsArchive(){
+ const value=readStoredJson(TRIFECTA_ODDS_ARCHIVE_KEY,{version:1,races:[]});
+ return value&&Array.isArray(value.races)?value:{version:1,races:[]};
+}
+function currentHorseScoreSnapshot(){
+ return horses.map(h=>({no:String(h.no),name:String(h.name||''),score:Number(score(h).toFixed(2)),rawScore:Number(rawScore(h).toFixed(2))}));
+}
+function archiveTrifectaOddsSnapshot(){
+ if(!trifectaOddsState||!Array.isArray(trifectaOddsState.combinations))return false;
+ const archive=readTrifectaOddsArchive();
+ let race=archive.races.find(item=>item.key===trifectaOddsState.key);
+ if(!race){
+  race={key:trifectaOddsState.key,date:trifectaOddsState.date||trifectaOddsState.key.split('|')[0],venue:trifectaOddsState.venue||trifectaOddsState.key.split('|')[1],raceNo:trifectaOddsState.raceNo||trifectaOddsState.key.split('|')[2],snapshots:[]};
+  archive.races.push(race);
+ }
+ const snapshot={
+  fetchedAt:trifectaOddsState.fetchedAt||new Date().toISOString(),
+  fieldSize:Number(trifectaOddsState.fieldSize||0),
+  combinations:trifectaOddsState.combinations.map(item=>({numbers:item.numbers.map(Number),odds:Number(item.odds)})).filter(item=>item.numbers.length===3&&Number.isFinite(item.odds)&&item.odds>0),
+  horseScores:currentHorseScoreSnapshot(),
+  ticket:lastTicketRaceKey===trifectaOddsState.key?{combinations:lastTicketNumbers.map(numbers=>numbers.slice()),unit:Number($('unit')?.value||100)}:null
+ };
+ const existing=race.snapshots.findIndex(item=>item.fetchedAt===snapshot.fetchedAt);
+ if(existing>=0)race.snapshots[existing]=snapshot;else race.snapshots.push(snapshot);
+ race.snapshots.sort((a,b)=>String(a.fetchedAt).localeCompare(String(b.fetchedAt)));
+ if(race.snapshots.length>TRIFECTA_ODDS_ARCHIVE_MAX_SNAPSHOTS){
+  race.snapshots=[race.snapshots[0],race.snapshots[race.snapshots.length-1]];
+ }
+ archive.races.sort((a,b)=>String(a.snapshots.at(-1)?.fetchedAt||'').localeCompare(String(b.snapshots.at(-1)?.fetchedAt||'')));
+ archive.races=archive.races.slice(-TRIFECTA_ODDS_ARCHIVE_MAX_RACES);
+ try{localStorage.setItem(TRIFECTA_ODDS_ARCHIVE_KEY,JSON.stringify(archive));return true;}catch(error){return false;}
+}
+function attachTicketToTrifectaOddsArchive(){
+ if(!lastTicketNumbers.length||!lastTicketRaceKey)return false;
+ const archive=readTrifectaOddsArchive();
+ const race=archive.races.find(item=>item.key===lastTicketRaceKey);
+ const snapshot=race?.snapshots?.at(-1);
+ if(!snapshot)return false;
+ snapshot.ticket={combinations:lastTicketNumbers.map(numbers=>numbers.slice()),unit:Number($('unit')?.value||100)};
+ snapshot.horseScores=currentHorseScoreSnapshot();
+ try{localStorage.setItem(TRIFECTA_ODDS_ARCHIVE_KEY,JSON.stringify(archive));return true;}catch(error){return false;}
+}
+function downloadTrifectaOddsArchive(){
+ const archive=readTrifectaOddsArchive();
+ const blob=new Blob([JSON.stringify(archive,null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;link.download='uma-trifecta-odds-archive.json';
+ document.body.appendChild(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function trifectaPayoutEstimate(odds,stake=100){
  const value=Number(odds),amount=Number(stake);
  if(!Number.isFinite(value)||value<=0||!Number.isFinite(amount)||amount<=0)return null;
@@ -568,7 +622,11 @@ function renderTrifectaOdds(){
  result.innerHTML='<p><b>'+heading+'</b></p>'+
   '<p class="muted">取得 '+trifectaOddsState.combinations.length+'組合せ／取得時刻 '+new Date(trifectaOddsState.fetchedAt).toLocaleString('ja-JP')+'</p>'+
   '<table><thead><tr><th>組合せ</th><th style="text-align:right">オッズ</th><th style="text-align:right">100円の払戻目安</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-  '<p class="muted">※払戻目安は表示オッズ×100円（購入額を含む概算）です。確定払戻ではありません。JRA公式オッズは現時点でUMA評価点・期待値・買い目選定には反映していません。</p>';
+  '<p class="muted">※払戻目安は表示オッズ×100円（購入額を含む概算）です。確定払戻ではありません。JRA公式オッズは現時点でUMA評価点・期待値・買い目選定には反映していません。</p>'+
+  '<p class="muted">期待値検証用に、取得オッズ・取得時刻・取得時点のUMA評価点を端末内に保存しています（最大20レース・各2時点）。</p>'+
+  '<button type="button" id="exportTrifectaOddsArchive" class="secondary">検証用オッズ履歴をJSON保存</button>';
+ const exportButton=$('exportTrifectaOddsArchive');
+ if(exportButton)exportButton.onclick=downloadTrifectaOddsArchive;
 }
 $('fetchTrifectaOdds').onclick=async()=>{
  const race=currentRaceFormData();
@@ -589,8 +647,9 @@ $('fetchTrifectaOdds').onclick=async()=>{
   if(!response.ok||!payload.ok||!Array.isArray(payload.data?.combinations)){
    throw new Error(payload.error||'JRA公式オッズを取得できませんでした。');
   }
-  trifectaOddsState={key,combinations:payload.data.combinations,fetchedAt:payload.data.fetchedAt||new Date().toISOString()};
-  $('trifectaOddsStatus').textContent='JRA公式3連複オッズを取得しました。';
+  trifectaOddsState={key,date:race.date,venue:race.venue,raceNo:race.no,fieldSize:payload.data.fieldSize,combinations:payload.data.combinations,fetchedAt:payload.data.fetchedAt||new Date().toISOString()};
+  const archived=archiveTrifectaOddsSnapshot();
+  $('trifectaOddsStatus').textContent=archived?'JRA公式3連複オッズを取得し、検証用履歴にも保存しました。':'JRA公式3連複オッズを取得しました（端末内履歴への保存はできませんでした）。';
   renderTrifectaOdds();
  }catch(error){
   const message=String(error.message||error);
@@ -623,6 +682,7 @@ $('makeTicket').onclick=()=>{
  const cs=combos(others),unit=Math.max(100,Number($('unit').value)||100);
  lastTicketNumbers=cs.map(c=>[key,...c].map(h=>Number(h.no)).sort((a,b)=>a-b));
  lastTicketRaceKey=currentOddsRaceKey();
+ attachTicketToTrifectaOddsArchive();
  const ticket=$('ticket');
  const opponentCards=others.map(h=>'<div style="min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:12px;font-weight:650;line-height:1.4">'+esc(h.no)+'番 '+esc(h.name)+'</div>').join('');
  const ticketCards=lastTicketNumbers.map((numbers,index)=>'<div style="padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;display:flex;align-items:center;gap:7px;min-width:0"><span style="color:var(--muted);font-size:10px;min-width:18px;font-variant-numeric:tabular-nums">'+String(index+1).padStart(2,'0')+'</span><strong style="font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums">'+numbers.join(' - ')+'</strong></div>').join('');
