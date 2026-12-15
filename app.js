@@ -654,6 +654,8 @@ function renderTrifectaArchiveSettlementPanel(){
   '</div>';
 }
 function wireTrifectaArchiveSettlementPanel(){
+ const exportButton=$('exportTrifectaOddsArchive');
+ if(exportButton)exportButton.onclick=downloadTrifectaOddsArchive;
  const resultButton=$('saveTrifectaRaceResult');
  if(resultButton)resultButton.onclick=saveTrifectaRaceResult;
  const raceSelect=$('trifectaArchiveRace');
