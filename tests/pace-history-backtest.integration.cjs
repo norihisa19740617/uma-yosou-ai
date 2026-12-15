@@ -134,7 +134,20 @@ const turfProfileEntries = [
 ];
 const turfProfileCnames = turfProfileEntries.map(([cname]) => cname);
 const expectedTurfProfileNames = new Map(turfProfileEntries);
-const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames])];
+// Add a recent, independent 16-runner dirt G1 field (2026 Champions Cup).
+// The complete runner list is resolved from the official JRA result page, not manually inferred.
+const championsCupRaceCname = "pw01sde1007202604021120261206/64";
+const championsCupFieldResponse = await fetch(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:championsCupRaceCname}), {signal:AbortSignal.timeout(90000)});
+if (!championsCupFieldResponse.ok) throw new Error("JRA Champions Cup field-profile lookup HTTP " + championsCupFieldResponse.status);
+const championsCupFieldPayload = await championsCupFieldResponse.json();
+if (!championsCupFieldPayload.ok || championsCupFieldPayload.data?.entrantCount !== 16 ||
+    championsCupFieldPayload.data?.profileCnames?.length !== 16) {
+  throw new Error("JRA Champions Cup official result page did not resolve all 16 profile links: " +
+    JSON.stringify(championsCupFieldPayload));
+}
+const championsCupProfileCnames = [...new Set(championsCupFieldPayload.data.profileCnames)];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames, ...championsCupProfileCnames])];
 
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
@@ -229,6 +242,21 @@ for (let attempt=0; attempt<5; attempt++) {
 console.log("JRA profile cohort: "+profileMap.size+" profile links checked");
 const fetchedProfiles = [...profileMap.values()];
 const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
+// Three mobile CNAME variants are known alternates for horses whose desktop JRA
+// profiles succeeded. Treat these as alias failures, not missing horse coverage.
+const verifiedProfileAliasFallbacks = [
+  {failed:"sj01ude002022103686/70", primary:"pw01dud102022103686/E2", horse:"テスティモーネ"},
+  {failed:"sj01ude002020102750/B8", primary:"pw01dud102020102750/2A", horse:"タイトニット"},
+  {failed:"sj01ude102022100154/7F", primary:"pw01dud102022100154/0A", horse:"メイショウズイウン"}
+];
+const failedProfileAliases = verifiedProfileAliasFallbacks.filter(alias =>
+  failedProfiles.some(profile=>profile.profileCname===alias.failed) &&
+  profileMap.get(alias.primary)?.ok &&
+  normalizeName(profileMap.get(alias.primary)?.name)===normalizeName(alias.horse)
+);
+const unresolvedFailedProfiles = failedProfiles.filter(profile =>
+  !failedProfileAliases.some(alias=>alias.failed===profile.profileCname)
+);
 const successfulProfiles = fetchedProfiles.filter(profile => profile.ok);
 // JRA may temporarily return HTTP 403 to a subset of automated requests. Keep those
 // profiles explicitly excluded and report coverage; never label a partial cohort complete.
@@ -863,20 +891,131 @@ if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length
  const kokura7ActualByName=new Map(kokura7ActualStyles.map(x=>[normalizeName(x.horse),x.actualStyle]));
  const kokura7Comparisons=kokura7Predictions.map(x=>{const a=kokura7ActualByName.get(normalizeName(x.horse))||null;return {horse:x.horse,predictedStyle:x.predictedStyle,actualStyle:a,correct:a===null?null:x.predictedStyle===a};});
  const kokura7Matched=kokura7Comparisons.filter(x=>x.correct!==null);
- const kokura7FullFieldBacktest={raceCname:kokura7RaceCname,expectedRunners:15,profilesFound:kokura7Profiles.length,predictedRunners:kokura7Predictions.length,actualFirstCornerRunners:kokura7ActualStyles.length,predictedScenario:scenarioFor(kokura7Predictions.map(x=>x.predictedStyle)),
+ const kokura7FullFieldBacktest={raceCname:kokura7RaceCname,expectedRunners:15,profilesFound:kokura7Profiles.length,predictedRunners:kokura7Predictions.length,predictionCoveragePercent:Number((kokura7Predictions.length/15*100).toFixed(1)),insufficientHistoryRunners:kokura7HistoryDiagnostics.filter(row=>row.validFirstCornerRuns<3).map(row=>({horse:row.horse,validFirstCornerRuns:row.validFirstCornerRuns,required:3})),actualFirstCornerRunners:kokura7ActualStyles.length,predictedScenario:scenarioFor(kokura7Predictions.map(x=>x.predictedStyle)),
 flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(expectedStyleCounts(kokura7Predictions)).map(([style,value])=>[style,Number(value.toFixed(2))])),
 flexibleExpectedScenario:scenarioForExpectedCounts(expectedStyleCounts(kokura7Predictions)),
 flexibleScenarioCorrect:kokura7Predictions.length>=8&&kokura7ActualStyles.length>=11?scenarioForExpectedCounts(expectedStyleCounts(kokura7Predictions))===scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)):null,actualScenario:scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)),scenarioCorrect:kokura7Predictions.length>=8&&kokura7ActualStyles.length>=11?scenarioFor(kokura7Predictions.map(x=>x.predictedStyle))===scenarioFor(kokura7ActualStyles.map(x=>x.actualStyle)):null,predictedStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(k=>[k,kokura7Predictions.filter(x=>x.predictedStyle===k).length])),actualStyleCounts:Object.fromEntries(["escape","front","stalker","closer"].map(k=>[k,kokura7ActualStyles.filter(x=>x.actualStyle===k).length])),individualStyleComparison:{matched:kokura7Matched.length,correct:kokura7Matched.filter(x=>x.correct).length,accuracyPercent:kokura7Matched.length?Number((kokura7Matched.filter(x=>x.correct).length/kokura7Matched.length*100).toFixed(1)):null},styleComparisons:kokura7Comparisons,predictionDetails:kokura7Predictions,historyDiagnostics:kokura7HistoryDiagnostics};
  if(kokura7Profiles.length!==15||kokura7Predictions.length<8)throw new Error("Kokura 7R full-field backtest has insufficient profile/prediction coverage: "+JSON.stringify(kokura7FullFieldBacktest));
- // Official first-corner positions are unavailable for this race in the fetched result rows.
- // Keep the case in diagnostics, but exclude it from scenario-accuracy scoring (correctness remains null).
+ // All 15 official first-corner positions are available. A horse with fewer than three
+ // verified prior runs remains unclassified rather than receiving a guessed style.
+
+// Independent full-field verification: 2026-12-06 Champions Cup (dirt 1800m, G1).
+// Only each runner's JRA results before the target date are used for style prediction.
+const championsCupTargetDate = 20261206;
+const championsCupHorseNames = [
+  "ミッキーファイト","ウィルソンテソーロ","パイロマンサー","ラムジェット",
+  "ロードクロンヌ","シルバーレシオ","ドンインザムード","テンカジョウ",
+  "ペリエール","ムルソー","カズタンジャー","ヴァルツァーシャル",
+  "ダブルハートボンド","ハピ","バトルクライ","ルヴァレドクール"
+];
+const championsCupNameSet = new Set(championsCupHorseNames.map(normalizeName));
+const championsCupProfiles = [...new Map(fetchedProfiles
+  .filter(profile=>championsCupProfileCnames.includes(profile.profileCname) &&
+    championsCupNameSet.has(normalizeName(profile.name)))
+  .map(profile=>[normalizeName(profile.name),profile])).values()];
+if (championsCupProfiles.length !== 16) {
+  throw new Error("Champions Cup JRA profile coverage incomplete: " +
+    championsCupProfiles.length + "/16; found=" +
+    JSON.stringify(championsCupProfiles.map(profile=>profile.name)));
+}
+const championsCupPriorRuns = championsCupProfiles.flatMap(profile =>
+  (profile.runs||[])
+    .filter(run=>dateKey(run.date)<championsCupTargetDate && run.raceCname)
+    .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
+    .slice(0,5)
+    .map(run=>({...run,profileName:profile.name}))
+);
+const championsCupNeededRaceCnames = [...new Set([
+  championsCupRaceCname,...championsCupPriorRuns.map(run=>run.raceCname)
+])];
+await fetchRacePages(championsCupNeededRaceCnames.filter(cname=>!resultByRace.has(cname)));
+const championsCupPredictions = [];
+const championsCupHistoryDiagnostics = [];
+for (const profile of championsCupProfiles) {
+  const priorRuns = championsCupPriorRuns.filter(run=>
+    normalizeName(run.profileName)===normalizeName(profile.name));
+  const validPrior = priorRuns.map(run=>{
+    const rows=resultByRace.get(run.raceCname)||{};
+    const match=Object.entries(rows).find(([name])=>
+      normalizeName(name)===normalizeName(profile.name));
+    return match?{...run,...match[1]}:run;
+  }).filter(run=>validPositionRun(run)&&positionRate(run,"first")!==null).slice(0,5);
+  championsCupHistoryDiagnostics.push({
+    horse:profile.name,priorStarts:priorRuns.length,validFirstCornerRuns:validPrior.length
+  });
+  if(validPrior.length>=3) {
+    championsCupPredictions.push({
+      horse:profile.name,
+      predictedStyle:styleFromRate(median(validPrior.map(run=>positionRate(run,"first")))),
+      styleProbabilities:styleProbabilitiesFromRates(validPrior.map(run=>positionRate(run,"first"))),
+      validPriorRuns:validPrior.length
+    });
+  }
+}
+const championsCupActualRows=resultByRace.get(championsCupRaceCname)||{};
+const championsCupActualByHorseNo=new Map();
+for(const [name,value] of Object.entries(championsCupActualRows)) {
+  const horseNo=Number(value.horseNo);
+  const firstCornerPosition=firstRecordedPosition(value)??NaN;
+  if(horseNo>0&&horseNo<=16&&firstCornerPosition>0&&firstCornerPosition<=16) {
+    championsCupActualByHorseNo.set(horseNo,{
+      horseNo,horse:name,actualStyle:styleFromRate(firstCornerPosition/16)
+    });
+  }
+}
+const championsCupActualStyles=[...championsCupActualByHorseNo.values()];
+const championsCupActualByName=new Map(championsCupActualStyles.map(row=>
+  [normalizeName(row.horse),row.actualStyle]));
+const championsCupComparisons=championsCupPredictions.map(row=>{
+  const actualStyle=championsCupActualByName.get(normalizeName(row.horse))||null;
+  return {horse:row.horse,predictedStyle:row.predictedStyle,actualStyle,
+    correct:actualStyle===null?null:row.predictedStyle===actualStyle};
+});
+const championsCupMatched=championsCupComparisons.filter(row=>row.correct!==null);
+const championsCupFullFieldBacktest={
+  raceCname:championsCupRaceCname,
+  expectedRunners:16,
+  profilesFound:championsCupProfiles.length,
+  predictedRunners:championsCupPredictions.length,
+  predictionCoveragePercent:Number((championsCupPredictions.length/16*100).toFixed(1)),
+  insufficientHistoryRunners:championsCupHistoryDiagnostics
+    .filter(row=>row.validFirstCornerRuns<3)
+    .map(row=>({horse:row.horse,validFirstCornerRuns:row.validFirstCornerRuns,required:3})),
+  actualFirstCornerRunners:championsCupActualStyles.length,
+  predictedScenario:scenarioFor(championsCupPredictions.map(row=>row.predictedStyle)),
+  flexibleExpectedStyleCounts:Object.fromEntries(Object.entries(expectedStyleCounts(championsCupPredictions))
+    .map(([style,value])=>[style,Number(value.toFixed(2))])),
+  flexibleExpectedScenario:scenarioForExpectedCounts(expectedStyleCounts(championsCupPredictions)),
+  flexibleScenarioCorrect:championsCupPredictions.length>=8&&championsCupActualStyles.length>=12
+    ?scenarioForExpectedCounts(expectedStyleCounts(championsCupPredictions))===
+      scenarioFor(championsCupActualStyles.map(row=>row.actualStyle)):null,
+  actualScenario:scenarioFor(championsCupActualStyles.map(row=>row.actualStyle)),
+  scenarioCorrect:championsCupPredictions.length>=8&&championsCupActualStyles.length>=12
+    ?scenarioFor(championsCupPredictions.map(row=>row.predictedStyle))===
+      scenarioFor(championsCupActualStyles.map(row=>row.actualStyle)):null,
+  individualStyleComparison:{
+    matched:championsCupMatched.length,
+    correct:championsCupMatched.filter(row=>row.correct).length,
+    accuracyPercent:championsCupMatched.length
+      ?Number((championsCupMatched.filter(row=>row.correct).length/championsCupMatched.length*100).toFixed(1)):null
+  },
+  styleComparisons:championsCupComparisons,
+  predictionDetails:championsCupPredictions,
+  historyDiagnostics:championsCupHistoryDiagnostics
+};
+if(championsCupProfiles.length!==16||championsCupActualStyles.length!==16||
+   championsCupPredictions.length<8) {
+  throw new Error("Champions Cup full-field backtest has insufficient verified coverage: "+
+    JSON.stringify(championsCupFullFieldBacktest));
+}
 
 // Sensitivity check: confirm full-field scenario outcomes do not depend on one smoothing constant.
 const fullFieldScenarioCases = [
   miyakoFullFieldBacktest,
   heianFullFieldBacktest,
   asoFullFieldBacktest,
-  kokura7FullFieldBacktest
+  kokura7FullFieldBacktest,
+  championsCupFullFieldBacktest
 ];
 const fullFieldScenarioSensitivity = [0,0.25,0.5,1,2].map(alpha=>{
   const eligible=fullFieldScenarioCases.filter(item=>item.flexibleScenarioCorrect!==null);
@@ -1307,7 +1446,9 @@ console.log(JSON.stringify({
   requestedProfileCount: allProfileCnames.length,
   successfulProfileCount: successfulProfiles.length,
   failedProfileCount: failedProfiles.length,
-  profileCoverageComplete: failedProfiles.length === 0,
+  profileCoverageComplete: unresolvedFailedProfiles.length === 0,
+  verifiedPrimaryProfilesForFailedAliases: failedProfileAliases.map(alias=>({horse:alias.horse,failedAlias:alias.failed,verifiedPrimary:alias.primary})),
+  unresolvedFailedProfiles,
   unverifiedTurfProfileCount: unverifiedTurfProfiles.length,
   uniqueHorseProfileCount: successful.length,
   paceBacktestProfileCount: expandedProfiles.length,
@@ -1363,6 +1504,7 @@ console.log(JSON.stringify({
   heianFullFieldBacktest,
   asoFullFieldBacktest,
   kokura7FullFieldBacktest,
+  championsCupFullFieldBacktest,
   fullFieldFixedScenarioAccuracy,
   fullFieldScenarioSensitivity,
   noFutureData: true,
@@ -1370,9 +1512,9 @@ console.log(JSON.stringify({
 }, null, 2));
 
 assert.ok(count >= 20, "Insufficient historical out-of-sample observations: " + count);
-console.log("PASS: historical pace-style backtest computed using successful JRA profiles only; profile coverage is " +
-  successfulProfiles.length + "/" + allProfileCnames.length +
-  (failedProfiles.length ? " (partial; failed profiles excluded)." : " (complete).") +
-  " No target/future results were used.");
+console.log("PASS: historical pace-style backtest computed using verified unique JRA horse profiles; " +
+  successful.length + " unique horses, " + failedProfileAliases.length +
+  " failed alternate aliases covered by verified primary profiles, " +
+  unresolvedFailedProfiles.length + " unresolved profiles. No target/future results were used.");
 
 })().catch(error => { console.error(error); process.exitCode = 1; });
