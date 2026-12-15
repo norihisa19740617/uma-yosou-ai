@@ -755,9 +755,12 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   const oddsTopHtml=await postJraOdds(extractJraOddsCname(oddsAnchor[1]));
   const month=Number(date.slice(5,7)),day=Number(date.slice(8,10));
   const dateLabel=month+"月"+day+"日";
+  const oddsMeetingLinks=[...oddsTopHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .map(match=>({text:htmlText(match[2]),cname:extractJraOddsCname(match[1])}))
+    .filter(item=>item.cname);
   const meetingAnchor=[...oddsTopHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
     .find(match=>htmlText(match[2]).includes(dateLabel)&&extractJraOddsCname(match[1]));
-  if(!meetingAnchor)throw new Error("JRA公式オッズ開催一覧で"+dateLabel+"の開催を確認できませんでした。");
+  if(!meetingAnchor)throw new Error("JRA公式オッズ開催一覧で"+dateLabel+"の開催を確認できませんでした。リンク候補："+JSON.stringify(oddsMeetingLinks.slice(0,16)));
   const meetingHtml=await postJraOdds(extractJraOddsCname(meetingAnchor[1]));
   const wantedNo=Number(raceNo.replace("R",""));
   const raceRows=[...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
