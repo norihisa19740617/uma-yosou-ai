@@ -688,7 +688,9 @@ async function fetchJraOfficialTrifectaResult(){
  const archive=readTrifectaOddsArchive(),selectedKey=$('trifectaArchiveRace')?.value||'';
  const race=archive.races.find(item=>item.key===selectedKey);
  if(!race){if(status)status.textContent='対象レースのオッズ履歴が見つかりません。';return;}
- const profileCnames=[...new Set((race.snapshots||[]).flatMap(snapshot=>(snapshot.horseScores||[]).map(h=>h.profileCname).filter(cname=>/^pw01dud[0-9A-Za-z/]+$/.test(cname||''))))];
+ const archivedCnames=(race.snapshots||[]).flatMap(snapshot=>(snapshot.horseScores||[]).map(h=>h.profileCname));
+ const currentCnames=race.key===currentOddsRaceKey()?horses.map(h=>h.jraProfileCname):[];
+ const profileCnames=[...new Set([...archivedCnames,...currentCnames].filter(cname=>/^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname||'')))];
  if(!profileCnames.length){if(status)status.textContent='このレースの保存履歴にJRAプロフィール連携情報がありません。新しいオッズ取得時から自動照合に対応します。';return;}
  if(!race.raceName){if(status)status.textContent='レース名を保存した履歴がありません。新しいオッズ取得時から自動照合に対応します。';return;}
  if(button){button.disabled=true;button.textContent='JRA公式結果を確認中…';}
