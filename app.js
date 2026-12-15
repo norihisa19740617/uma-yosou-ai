@@ -703,10 +703,11 @@ async function fetchJraOfficialTrifectaResult(){
   const dateMatch=String(race.date||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if(!dateMatch)throw new Error('保存された開催日が正しくありません。');
   const expectedDate=dateMatch[1]+'年'+Number(dateMatch[2])+'月'+Number(dateMatch[3])+'日';
+  const normalizeRaceName=value=>String(value||'').normalize('NFKC').replace(/[\\s　]+/g,'').trim();
   const matchingRuns=[];
   profilePayload.data.profiles.filter(profile=>profile.ok&&Array.isArray(profile.runs)).forEach(profile=>{
    profile.runs.forEach(run=>{
-    if(String(run.date||'')===expectedDate&&String(run.venue||'').includes(race.venue)&&String(run.raceName||'').trim()===String(race.raceName||'').trim()&&/^pw01sde[0-9A-Za-z/]+$/.test(run.raceCname||''))matchingRuns.push(run);
+    if(String(run.date||'')===expectedDate&&String(run.venue||'').includes(race.venue)&&normalizeRaceName(run.raceName)===normalizeRaceName(race.raceName)&&/^pw01sde[0-9A-Za-z/]+$/.test(run.raceCname||''))matchingRuns.push(run);
    });
   });
   const cnames=[...new Set(matchingRuns.map(run=>run.raceCname))];
