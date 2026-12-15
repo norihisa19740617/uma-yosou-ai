@@ -649,7 +649,7 @@ function renderTrifectaArchiveSettlementPanel(){
   '<p class="muted">保存済みのオッズ履歴からレースを選び、JRA公式の確定払戻を確認して入力します。結果は自動取得ではなく、手入力として記録します。</p>'+
   '<label for="trifectaArchiveRace">対象レース</label><select id="trifectaArchiveRace" style="width:100%;margin:5px 0 10px">'+options+'</select>'+
   '<div class="row"><div><label for="trifectaWinningNumbers">的中組番（例：3-7-9）</label><input id="trifectaWinningNumbers" type="text" inputmode="numeric" placeholder="3-7-9" value="'+(result?esc(result.winningNumbers.join('-')):'')+'"></div><div><label for="trifectaWinningPayout">確定払戻（100円）</label><input id="trifectaWinningPayout" type="number" min="1" step="1" placeholder="7580" value="'+(result?esc(result.payoutPer100):'')+'"></div></div>'+
-  '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+
+  '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+\n  '<button type="button" id="exportTrifectaOddsArchive" class="secondary" style="margin-top:8px">検証用オッズ履歴をJSON保存</button>'+
   '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(result?'記録済み：'+result.winningNumbers.join('-')+'／払戻 '+Number(result.payoutPer100).toLocaleString('ja-JP')+'円／100円':'レース確定後に結果を入力してください。')+'</p>'+
   '</div>';
 }
@@ -708,7 +708,7 @@ function renderTrifectaOdds(){
   '<table><thead><tr><th>組合せ</th><th style="text-align:right">オッズ</th><th style="text-align:right">100円の払戻目安</th></tr></thead><tbody>'+rows+'</tbody></table>'+
   '<p class="muted">※払戻目安は表示オッズ×100円（購入額を含む概算）です。確定払戻ではありません。JRA公式オッズは現時点でUMA評価点・期待値・買い目選定には反映していません。</p>'+
   '<p class="muted">期待値検証用に、取得オッズ・取得時刻・取得時点のUMA評価点を端末内に保存しています（最大20レース・各2時点）。</p>'+
-  '<button type="button" id="exportTrifectaOddsArchive" class="secondary">検証用オッズ履歴をJSON保存</button>'+
+  ''+
   '<div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">'+
    '<b>レース結果の照合（確定後）</b>'+
    '<p class="muted">JRA公式の確定払戻を確認して、的中した3頭の馬番と100円あたりの払戻金を入力します。自動取得ではなく、入力値として記録します。</p>'+
