@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict");
+const vm=require("node:vm");
+const fs=require("node:fs");
+const source=fs.readFileSync("cloudflare-worker/src/index.js","utf8");
+const cellStart=source.indexOf("function jraCellText("),cellEnd=source.indexOf("function parseJraRaceProfileCnames(",cellStart);
+const parserStart=source.indexOf("function parseJraTrifectaResult("),parserEnd=source.indexOf("async function getJraTrifectaResult(",parserStart);
+assert.ok(cellStart>=0&&cellEnd>cellStart&&parserStart>=0&&parserEnd>parserStart);
+const context=vm.createContext({String,Number,Map,Set});
+vm.runInContext(source.slice(cellStart,cellEnd)+source.slice(parserStart,parserEnd),context);
+const standard='<table><tr><th>3連複</th><td>2-5-7</td><td>3,910円</td><td>13番人気</td></tr></table>';
+assert.deepEqual(JSON.parse(JSON.stringify(context.parseJraTrifectaResult(standard))),[{numbers:[2,5,7],payoutPer100:3910}]);
+const deadHeat='<table><tr><th>3連複</th><td>2－5－7</td><td>3，910円</td></tr><tr><th>3連複</th><td>2－5－8</td><td>4，210円</td></tr></table>';
+assert.deepEqual(JSON.parse(JSON.stringify(context.parseJraTrifectaResult(deadHeat))),[{numbers:[2,5,7],payoutPer100:3910},{numbers:[2,5,8],payoutPer100:4210}]);
+assert.deepEqual(JSON.parse(JSON.stringify(context.parseJraTrifectaResult('<tr><th>馬連</th><td>2-5</td><td>100円</td></tr>'))),[]);
+console.log("PASS: JRA trifecta result parser standard, full-width and multiple payout fixtures.");
