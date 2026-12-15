@@ -599,7 +599,19 @@ $('makeTicket').onclick=()=>{
  if(others.length<2){$('ticket').textContent='相手馬が不足しています。';return;}
  const cs=combos(others),unit=Math.max(100,Number($('unit').value)||100);
  lastTicketNumbers=cs.map(c=>[key,...c].map(h=>Number(h.no)).sort((a,b)=>a-b));
- $('ticket').textContent=\`【暫定 三連複 1頭軸流し】\n軸：\${key.no}番 \${key.name}\n相手：\${others.map(h=>h.no+'番 '+h.name).join('／')}\n\n組み合わせ：\${cs.length}点\n1点 \${unit.toLocaleString()}円\n合計 \${(cs.length*unit).toLocaleString()}円\n\n\${lastTicketNumbers.map(numbers=>numbers.join(' - ')).join('\n')}\n\n※JRA公式オッズは別途取得して表示します。オッズは現在、UMA評価点・期待値の計算には使用していません。購入前に必ず最新情報を確認してください。\`;
+ $('ticket').textContent=[
+  '【暫定 三連複 1頭軸流し】',
+  '軸：'+key.no+'番 '+key.name,
+  '相手：'+others.map(h=>h.no+'番 '+h.name).join('／'),
+  '',
+  '組み合わせ：'+cs.length+'点',
+  '1点 '+unit.toLocaleString()+'円',
+  '合計 '+(cs.length*unit).toLocaleString()+'円',
+  '',
+  lastTicketNumbers.map(numbers=>numbers.join(' - ')).join('\\n'),
+  '',
+  '※JRA公式オッズは別途取得して表示します。オッズは現在、UMA評価点・期待値の計算には使用していません。購入前に必ず最新情報を確認してください。'
+ ].join('\\n');
  renderTrifectaOdds();
 };
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
