@@ -13,7 +13,7 @@ const context = vm.createContext({
   readStoredJson(key,fallback){try{return JSON.parse(store.get(key)||"null")||fallback;}catch{return fallback;}},
   horses:[{no:1,name:"Horse A"},{no:2,name:"Horse B"},{no:3,name:"Horse C"}],
   score(h){return h.no*10+0.25;}, rawScore(h){return h.no*8;},
-  $("id"){return {value:"200"};},
+  $(id){return {value:"200"};},
   trifectaOddsState:null,lastTicketNumbers:[],lastTicketRaceKey:""
 });
 vm.runInContext(source.slice(start,end),context);
