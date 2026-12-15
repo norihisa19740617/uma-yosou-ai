@@ -42,6 +42,8 @@ jobs:
         run: node tests/backup-odds-archive.test.cjs
       - name: Test trifecta result settlement
         run: node tests/trifecta-result-settlement.test.cjs
+      - name: Test JRA official trifecta result parser
+        run: node tests/jra-trifecta-result-parser.test.cjs
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
