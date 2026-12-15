@@ -534,6 +534,63 @@ $('runSimulation').onclick=()=>{
 };
 
 function combos(arr){const out=[];for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++)out.push([arr[i],arr[j]]);return out;}
+let lastTicketNumbers=[];
+let trifectaOddsState=null;
+function currentOddsRaceKey(){
+ const race=currentRaceFormData();
+ return [race.date,race.venue,race.no].join('|');
+}
+function renderTrifectaOdds(){
+ const result=$('trifectaOddsResult');
+ if(!result)return;
+ if(!trifectaOddsState){result.innerHTML='';return;}
+ if(trifectaOddsState.key!==currentOddsRaceKey()){
+  result.innerHTML='<p class="muted">レース条件が変わりました。新しいレースのオッズを取得してください。</p>';
+  return;
+ }
+ const oddsMap=new Map(trifectaOddsState.combinations.map(item=>[item.numbers.join('-'),item.odds]));
+ const selected=lastTicketNumbers.length?lastTicketNumbers:trifectaOddsState.combinations
+  .slice().sort((a,b)=>a.odds-b.odds).slice(0,12).map(item=>item.numbers);
+ const rows=selected.map(numbers=>{
+  const key=numbers.slice().sort((a,b)=>a-b).join('-');
+  const odds=oddsMap.get(key);
+  return '<tr><td>'+key.split('-').join(' - ')+'</td><td style="text-align:right">'+(odds===undefined?'未取得':odds.toLocaleString('ja-JP',{maximumFractionDigits:1}))+'倍</td></tr>';
+ }).join('');
+ const heading=lastTicketNumbers.length?'作成した買い目のJRA公式オッズ':'オッズの低い組合せ（最大12組）';
+ result.innerHTML='<p><b>'+heading+'</b></p>'+
+  '<p class="muted">取得 '+trifectaOddsState.combinations.length+'組合せ／取得時刻 '+new Date(trifectaOddsState.fetchedAt).toLocaleString('ja-JP')+'</p>'+
+  '<table><thead><tr><th>組合せ</th><th style="text-align:right">3連複オッズ</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  '<p class="muted">※JRA公式の表示オッズです。現時点ではUMA評価点・期待値・買い目選定には反映していません。</p>';
+}
+$('fetchTrifectaOdds').onclick=async()=>{
+ const race=currentRaceFormData();
+ if(!race.date||!race.venue||!race.no){
+  $('trifectaOddsStatus').textContent='開催日・競馬場・レース番号を先に設定してください。';
+  return;
+ }
+ const key=[race.date,race.venue,race.no].join('|');
+ const button=$('fetchTrifectaOdds');
+ button.disabled=true;
+ button.textContent='JRA公式オッズ取得中…';
+ $('trifectaOddsStatus').textContent='JRA公式の開催情報と3連複オッズを照合しています…';
+ try{
+  const query=new URLSearchParams({date:race.date,venue:race.venue,no:race.no});
+  const response=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/odds?'+query.toString(),{cache:'no-store'});
+  const payload=await response.json();
+  if(key!==currentOddsRaceKey())return;
+  if(!response.ok||!payload.ok||!Array.isArray(payload.data?.combinations)){
+   throw new Error(payload.error||'JRA公式オッズを取得できませんでした。');
+  }
+  trifectaOddsState={key,combinations:payload.data.combinations,fetchedAt:payload.data.fetchedAt||new Date().toISOString()};
+  $('trifectaOddsStatus').textContent='JRA公式3連複オッズを取得しました。';
+  renderTrifectaOdds();
+ }catch(error){
+  $('trifectaOddsStatus').textContent='取得できませんでした：'+String(error.message||error);
+ }finally{
+  button.disabled=false;
+  button.textContent='JRA公式の3連複オッズを取得';
+ }
+};
 $('makeTicket').onclick=()=>{
  if(horses.length<3){$('ticket').textContent='買い目作成には3頭以上の登録が必要です。';return;}
  const sorted=[...horses].sort((a,b)=>score(b)-score(a));
@@ -541,7 +598,9 @@ $('makeTicket').onclick=()=>{
  const others=sorted.filter(h=>h.id!==key.id).slice(0,5);
  if(others.length<2){$('ticket').textContent='相手馬が不足しています。';return;}
  const cs=combos(others),unit=Math.max(100,Number($('unit').value)||100);
- $('ticket').textContent=`【暫定 三連複 1頭軸流し】\n軸：${key.no}番 ${key.name}\n相手：${others.map(h=>h.no+'番 '+h.name).join('／')}\n\n組み合わせ：${cs.length}点\n1点 ${unit.toLocaleString()}円\n合計 ${(cs.length*unit).toLocaleString()}円\n\n${cs.map(c=>[key,...c].map(h=>h.no).sort((a,b)=>a-b).join(' - ')).join('\n')}\n\n※クラス実績補正は能力・過去成績15点の範囲内で適用する試作ルールです。JRAレーティング換算も仮ルールです。実際の馬場・調教・オッズ等が未反映の場合があります。購入前に必ず確認してください。`;
+ lastTicketNumbers=cs.map(c=>[key,...c].map(h=>Number(h.no)).sort((a,b)=>a-b));
+ $('ticket').textContent=\`【暫定 三連複 1頭軸流し】\n軸：\${key.no}番 \${key.name}\n相手：\${others.map(h=>h.no+'番 '+h.name).join('／')}\n\n組み合わせ：\${cs.length}点\n1点 \${unit.toLocaleString()}円\n合計 \${(cs.length*unit).toLocaleString()}円\n\n\${lastTicketNumbers.map(numbers=>numbers.join(' - ')).join('\n')}\n\n※JRA公式オッズは別途取得して表示します。オッズは現在、UMA評価点・期待値の計算には使用していません。購入前に必ず最新情報を確認してください。\`;
+ renderTrifectaOdds();
 };
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 render();
