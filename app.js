@@ -732,9 +732,9 @@ function renderTrifectaOdds(){
   '<div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">'+
    '<b>レース結果の照合（確定後）</b>'+
    '<p class="muted">JRA公式の確定払戻を確認して、的中した3頭の馬番と100円あたりの払戻金を入力します。自動取得ではなく、入力値として記録します。</p>'+
-   '<div class="row"><div><label for="trifectaWinningNumbers">的中組番（例：3-7-9）</label><input id="trifectaWinningNumbers" type="text" inputmode="numeric" placeholder="3-7-9"></div><div><label for="trifectaWinningPayout">確定払戻（100円）</label><input id="trifectaWinningPayout" type="number" min="1" step="1" placeholder="7580"></div></div>'+
+   '<label for="trifectaWinningCombinations">的中組番=確定払戻（100円）</label><input id="trifectaWinningCombinations" type="text" inputmode="text" style="width:100%" placeholder="3-7-9=7580; 3-7-10=12400" value="'+(trifectaOddsState.result?esc((trifectaOddsState.result.winningCombinations||[{numbers:trifectaOddsState.result.winningNumbers,payoutPer100:trifectaOddsState.result.payoutPer100}]).map(item=>item.numbers.join('-')+'='+item.payoutPer100).join('; ')):'')+'">'+
    '<button type="button" id="saveTrifectaRaceResult" class="secondary" style="margin-top:9px">結果を履歴に記録</button>'+
-   '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(trifectaOddsState.result?'記録済み：'+trifectaOddsState.result.winningNumbers.join('-')+'／払戻 '+Number(trifectaOddsState.result.payoutPer100).toLocaleString('ja-JP')+'円／100円':'レース確定後に結果を入力してください。')+'</p>'+
+   '<p id="trifectaResultStatus" class="muted" aria-live="polite" style="margin:8px 0 0">'+(trifectaOddsState.result?'記録済み：'+(trifectaOddsState.result.winningCombinations||[{numbers:trifectaOddsState.result.winningNumbers,payoutPer100:trifectaOddsState.result.payoutPer100}]).map(item=>item.numbers.join('-')+'／'+Number(item.payoutPer100).toLocaleString('ja-JP')+'円').join('、')+'／各100円':'レース確定後に結果を入力してください。')+'</p>'+
   '</div>';
  result.innerHTML+=renderTrifectaArchiveSettlementPanel();
  const exportButton=$('exportTrifectaOddsArchive');
