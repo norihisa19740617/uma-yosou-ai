@@ -740,6 +740,49 @@ function parseJraTrifectaOdds(html, fieldSize) {
   return [...unique.values()].sort((a,b)=>
     a.numbers[0]-b.numbers[0]||a.numbers[1]-b.numbers[1]||a.numbers[2]-b.numbers[2]);
 }
+function parseJraTrifectaResult(html){
+ const normalize=value=>String(value||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[，]/g,",").replace(/[－−―‐]/g,"-");
+ const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+ const results=[];
+ for(const row of rows){
+  const text=normalize(jraCellText(row)).replace(/\\s+/g," ").trim();
+  if(!text.includes("3連複"))continue;
+  const combos=[...text.matchAll(/(\\d{1,2})\\s*[-]\\s*(\\d{1,2})\\s*[-]\\s*(\\d{1,2})/g)];
+  const payouts=[...text.matchAll(/([\\d,]+)\\s*円/g)].map(match=>Number(match[1].replace(/,/g,"")));
+  combos.forEach((match,index)=>{
+   const numbers=match.slice(1,4).map(Number),payoutPer100=payouts[index];
+   if(new Set(numbers).size===3&&numbers.every(n=>n>=1&&n<=18)&&Number.isInteger(payoutPer100)&&payoutPer100>0){
+    results.push({numbers:numbers.sort((a,b)=>a-b),payoutPer100});
+   }
+  });
+ }
+ const unique=new Map(results.map(item=>[item.numbers.join("-"),item]));
+ return [...unique.values()];
+}
+async function getJraTrifectaResult(raceCname){
+ if(!/^pw01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レース結果IDが不正です。");
+ let lastError="JRA公式レース結果を取得できませんでした",html="";
+ for(let attempt=0;attempt<4;attempt++){
+  try{
+   if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
+   const response=await fetchJraWithRetry(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+    headers:{
+     "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+     "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+     "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+     "Referer":JRA_BASE+"/"
+    }
+   });
+   if(!response.ok){lastError="JRA公式結果ページ取得 HTTP "+response.status;continue;}
+   html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+   break;
+  }catch(error){lastError=String(error?.message||error).slice(0,120);}
+ }
+ if(!html)throw new Error(lastError);
+ const combinations=parseJraTrifectaResult(html);
+ if(!combinations.length)throw new Error("JRA公式ページは取得できましたが、確定した3連複払戻を確認できません。結果発表前、またはページ形式変更の可能性があります。");
+ return {raceCname,combinations,fetchedAt:new Date().toISOString(),source:"JRA公式レース結果・払戻金"};
+}
 async function getJraTrifectaOdds(date,venue,raceNo) {
   const race=await getRaceInfo(date,venue,raceNo);
   let homeResponse;
@@ -855,6 +898,15 @@ export default {
       }
     }
 
+    if (url.pathname === "/result") {
+      const raceCname=url.searchParams.get("cname")||"";
+      try {
+        const data=await getJraTrifectaResult(raceCname);
+        return Response.json({ok:true,data},{headers:cors});
+      } catch(error) {
+        return Response.json({ok:false,error:error.message},{status:502,headers:cors});
+      }
+    }
     if (url.pathname === "/odds") {
       const date=url.searchParams.get("date")||"";
       const venue=url.searchParams.get("venue")||"";
