@@ -617,19 +617,23 @@ $('makeTicket').onclick=()=>{
  const cs=combos(others),unit=Math.max(100,Number($('unit').value)||100);
  lastTicketNumbers=cs.map(c=>[key,...c].map(h=>Number(h.no)).sort((a,b)=>a-b));
  lastTicketRaceKey=currentOddsRaceKey();
- $('ticket').textContent=[
-  '【暫定 三連複 1頭軸流し】',
-  '軸：'+key.no+'番 '+key.name,
-  '相手：'+others.map(h=>h.no+'番 '+h.name).join('／'),
-  '',
-  '組み合わせ：'+cs.length+'点',
-  '1点 '+unit.toLocaleString()+'円',
-  '合計 '+(cs.length*unit).toLocaleString()+'円',
-  '',
-  lastTicketNumbers.map(numbers=>numbers.join(' - ')).join('\\n'),
-  '',
-  '※JRA公式オッズは別途取得して表示します。オッズは現在、UMA評価点・期待値の計算には使用していません。購入前に必ず最新情報を確認してください。'
- ].join('\\n');
+ const ticket=$('ticket');
+ const opponentCards=others.map(h=>'<div style="min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:12px;font-weight:650;line-height:1.4">'+esc(h.no)+'番 '+esc(h.name)+'</div>').join('');
+ const ticketCards=lastTicketNumbers.map((numbers,index)=>'<div style="padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;display:flex;align-items:center;gap:7px;min-width:0"><span style="color:var(--muted);font-size:10px;min-width:18px;font-variant-numeric:tabular-nums">'+String(index+1).padStart(2,'0')+'</span><strong style="font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums">'+numbers.join(' - ')+'</strong></div>').join('');
+ ticket.style.whiteSpace='normal';
+ ticket.style.background='transparent';
+ ticket.style.padding='0';
+ ticket.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px"><strong style="font-size:15px">暫定 三連複 1頭軸流し</strong><span class="pill">'+cs.length+'点</span></div>'+
+  '<div style="padding:12px;border:1px solid #cfe2d3;border-radius:12px;background:#edf5ef;margin-bottom:12px"><div style="font-size:11px;color:var(--muted);margin-bottom:3px">軸馬</div><div style="font-size:18px;font-weight:800;color:var(--green);line-height:1.4">'+esc(key.no)+'番 '+esc(key.name)+'</div></div>'+
+  '<div style="font-size:12px;font-weight:700;margin:0 0 7px">相手 '+others.length+'頭</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:14px">'+opponentCards+'</div>'+
+  '<div style="font-size:12px;font-weight:700;margin:0 0 7px">買い目一覧</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:13px">'+ticketCards+'</div>'+
+  '<div style="border-top:1px solid var(--line);padding-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+   '<div><div style="font-size:11px;color:var(--muted)">1点あたり</div><strong style="font-size:15px">'+unit.toLocaleString('ja-JP')+'円</strong></div>'+
+   '<div style="text-align:right"><div style="font-size:11px;color:var(--muted)">購入合計</div><strong style="font-size:22px;color:var(--green);font-variant-numeric:tabular-nums">'+(cs.length*unit).toLocaleString('ja-JP')+'円</strong></div>'+
+  '</div>'+
+  '<p class="muted" style="margin:10px 0 0;line-height:1.6">※JRA公式オッズは下の欄で別途確認できます。オッズは現在、UMA評価点・期待値・買い目選定には使用していません。購入前に最新情報を確認してください。</p>';
  renderTrifectaOdds();
 };
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
