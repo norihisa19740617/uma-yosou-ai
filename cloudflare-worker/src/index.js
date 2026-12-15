@@ -758,9 +758,15 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   const oddsMeetingLinks=[...oddsTopHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
     .map(match=>({text:htmlText(match[2]),cname:extractJraOddsCname(match[1])}))
     .filter(item=>item.cname);
+  const wantedVenueCode=VENUE_CODES[venue];
+  const wantedCompactDate=date.replace(/-/g,"");
   const meetingAnchor=[...oddsTopHtml.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
-    .find(match=>htmlText(match[2]).includes(dateLabel)&&extractJraOddsCname(match[1]));
-  if(!meetingAnchor)throw new Error("JRA公式オッズ開催一覧で"+dateLabel+"の開催を確認できませんでした。リンク候補："+JSON.stringify(oddsMeetingLinks.slice(0,16)));
+    .find(match=>{
+      const cname=extractJraOddsCname(match[1]);
+      const decoded=cname.match(/^pw15orl\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//i);
+      return decoded&&decoded[1]===wantedVenueCode&&decoded[2]===wantedCompactDate;
+    });
+  if(!meetingAnchor)throw new Error("JRA公式オッズ開催一覧で"+date+"の"+venue+"開催を確認できませんでした。リンク候補："+JSON.stringify(oddsMeetingLinks.slice(0,16)));
   const meetingHtml=await postJraOdds(extractJraOddsCname(meetingAnchor[1]));
   const wantedNo=Number(raceNo.replace("R",""));
   const raceRows=[...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
