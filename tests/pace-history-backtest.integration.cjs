@@ -747,8 +747,24 @@ const asoHorseNames = [
   "モンブランミノル","サンライズアリオン","メルキオル"
 ];
 const asoNameSet = new Set(asoHorseNames.map(normalizeName));
+// Resolve the target field from the JRA official result page at runtime. This avoids
+// silently losing a runner when a hand-maintained profile CNAME is stale or variant-specific.
+const asoOfficialFieldCname = "pw01sde0110202602061120260712/C7";
+const asoFieldResponse = await fetch(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:asoOfficialFieldCname}), {signal:AbortSignal.timeout(90000)});
+if (!asoFieldResponse.ok) throw new Error("JRA Aso field-profile lookup HTTP " + asoFieldResponse.status);
+const asoFieldPayload = await asoFieldResponse.json();
+if (!asoFieldPayload.ok || asoFieldPayload.data?.entrantCount !== 11 ||
+    asoFieldPayload.data?.profileCnames?.length !== 11) {
+  throw new Error("JRA Aso official result page did not resolve all 11 profile links: " +
+    JSON.stringify(asoFieldPayload));
+}
+const asoResolvedProfileCnames = [...new Set([
+  ...asoProfileCnames,
+  ...asoFieldPayload.data.profileCnames
+])];
 const asoProfiles = fetchedProfiles.filter(profile =>
-  asoProfileCnames.includes(profile.profileCname) && asoNameSet.has(normalizeName(profile.name))
+  asoResolvedProfileCnames.includes(profile.profileCname) && asoNameSet.has(normalizeName(profile.name))
 );
 const asoPriorRuns = asoProfiles.flatMap(profile =>
   (profile.runs || [])
