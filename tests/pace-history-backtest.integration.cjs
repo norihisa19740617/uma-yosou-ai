@@ -57,7 +57,9 @@ if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
   throw new Error("JRA Heian official result page did not resolve all 16 profile links: " +
     JSON.stringify(heianFieldPayload));
 }
-const heianProfileCnames = heianFieldPayload.data.profileCnames;
+// JRA's result-page link for タイトニット can resolve to an alternate profile CNAME.
+ // Keep this independently verified official profile as a fallback, then deduplicate by horse name below.
+const heianProfileCnames = [...new Set([...heianFieldPayload.data.profileCnames,"pw01dud102020102750/2A"])];
 const asoProfileCnames = [
   "pw01dud102022104628/57",
   "pw01dud102021103987/5C",
@@ -649,7 +651,9 @@ const heianHorseNames = [
   "チュウワクリスエス","アクションプラン","キョウキランブ","ハグ"
 ];
 const heianNameSet=new Set(heianHorseNames.map(normalizeName));
-const heianProfiles=fetchedProfiles.filter(profile=>heianProfileCnames.includes(profile.profileCname)&&heianNameSet.has(normalizeName(profile.name)));
+const heianProfiles=[...new Map(fetchedProfiles
+  .filter(profile=>heianProfileCnames.includes(profile.profileCname)&&heianNameSet.has(normalizeName(profile.name)))
+  .map(profile=>[normalizeName(profile.name),profile])).values()];
 const heianPriorRuns=heianProfiles.flatMap(profile=>
   (profile.runs||[])
     .filter(run=>dateKey(run.date)<heianTargetDate&&run.raceCname)
