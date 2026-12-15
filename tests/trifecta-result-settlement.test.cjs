@@ -38,7 +38,9 @@ const panel=panelContext.renderTrifectaArchiveSettlementPanel();
 assert.match(panel,/trifectaArchiveRace/);
 assert.match(panel,/2026-12-14/);
 assert.match(panel,/3-7-9/);
-assert.match(panel,/7580/);\nassert.match(panel,/回収率/);\nassert.match(panel,/3,790/);
+assert.match(panel,/7580/);
+assert.match(panel,/回収率/);
+assert.match(panel,/3,790/);
 assert.match(panel,/exportTrifectaOddsArchive/);
 
 console.log("PASS: trifecta result settlement validates official-result input and evaluates each archived ticket snapshot.");
