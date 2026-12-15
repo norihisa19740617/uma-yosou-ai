@@ -29,7 +29,7 @@ const panelEnd=source.indexOf("function wireTrifectaArchiveSettlementPanel()",pa
 assert.ok(panelStart>=0&&panelEnd>panelStart,"archived-race result panel exists");
 const panelContext=vm.createContext({
  Array,Number,Set,Error,Date,
- readTrifectaOddsArchive:()=>({races:[{key:"2026-12-14|中山|11R",date:"2026-12-14",venue:"中山",raceNo:"11R",result:{winningNumbers:[3,7,9],payoutPer100:7580},snapshots:[{fieldSize:16,combinations:[],horseScores:[]}]}]}),
+ readTrifectaOddsArchive:()=>({races:[{key:"2026-12-14|中山|11R",date:"2026-12-14",venue:"中山",raceNo:"11R",result:{winningNumbers:[3,7,9],payoutPer100:7580},snapshots:[{fieldSize:16,combinations:[],horseScores:[],resultEvaluation:{winningOdds:15.2,ticketHit:true,stake:200,payout:7580,returnRate:3790}}]}]}),
  currentOddsRaceKey:()=>"2026-12-15|中山|11R",
  esc:value=>String(value)
 });
@@ -38,7 +38,7 @@ const panel=panelContext.renderTrifectaArchiveSettlementPanel();
 assert.match(panel,/trifectaArchiveRace/);
 assert.match(panel,/2026-12-14/);
 assert.match(panel,/3-7-9/);
-assert.match(panel,/7580/);
+assert.match(panel,/7580/);\nassert.match(panel,/回収率/);\nassert.match(panel,/3,790/);
 assert.match(panel,/exportTrifectaOddsArchive/);
 
 console.log("PASS: trifecta result settlement validates official-result input and evaluates each archived ticket snapshot.");
