@@ -535,6 +535,7 @@ $('runSimulation').onclick=()=>{
 
 function combos(arr){const out=[];for(let i=0;i<arr.length;i++)for(let j=i+1;j<arr.length;j++)out.push([arr[i],arr[j]]);return out;}
 let lastTicketNumbers=[];
+let lastTicketRaceKey='';
 let trifectaOddsState=null;
 function currentOddsRaceKey(){
  const race=currentRaceFormData();
@@ -549,14 +550,15 @@ function renderTrifectaOdds(){
   return;
  }
  const oddsMap=new Map(trifectaOddsState.combinations.map(item=>[item.numbers.join('-'),item.odds]));
- const selected=lastTicketNumbers.length?lastTicketNumbers:trifectaOddsState.combinations
+ const ticketMatchesRace=lastTicketNumbers.length>0&&lastTicketRaceKey===trifectaOddsState.key;
+ const selected=ticketMatchesRace?lastTicketNumbers:trifectaOddsState.combinations
   .slice().sort((a,b)=>a.odds-b.odds).slice(0,12).map(item=>item.numbers);
  const rows=selected.map(numbers=>{
   const key=numbers.slice().sort((a,b)=>a-b).join('-');
   const odds=oddsMap.get(key);
   return '<tr><td>'+key.split('-').join(' - ')+'</td><td style="text-align:right">'+(odds===undefined?'未取得':odds.toLocaleString('ja-JP',{maximumFractionDigits:1}))+'倍</td></tr>';
  }).join('');
- const heading=lastTicketNumbers.length?'作成した買い目のJRA公式オッズ':'オッズの低い組合せ（最大12組）';
+ const heading=ticketMatchesRace?'作成した買い目のJRA公式オッズ':'オッズの低い組合せ（最大12組）';
  result.innerHTML='<p><b>'+heading+'</b></p>'+
   '<p class="muted">取得 '+trifectaOddsState.combinations.length+'組合せ／取得時刻 '+new Date(trifectaOddsState.fetchedAt).toLocaleString('ja-JP')+'</p>'+
   '<table><thead><tr><th>組合せ</th><th style="text-align:right">3連複オッズ</th></tr></thead><tbody>'+rows+'</tbody></table>'+
@@ -599,6 +601,7 @@ $('makeTicket').onclick=()=>{
  if(others.length<2){$('ticket').textContent='相手馬が不足しています。';return;}
  const cs=combos(others),unit=Math.max(100,Number($('unit').value)||100);
  lastTicketNumbers=cs.map(c=>[key,...c].map(h=>Number(h.no)).sort((a,b)=>a-b));
+ lastTicketRaceKey=currentOddsRaceKey();
  $('ticket').textContent=[
   '【暫定 三連複 1頭軸流し】',
   '軸：'+key.no+'番 '+key.name,
