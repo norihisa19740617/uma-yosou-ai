@@ -79,6 +79,19 @@ const asoProfileCnames = [
   "pw01dud102019103419/D2",
   "pw01dud102022104796/12"
 ];
+// Resolve Aso's complete field before the bulk profile fetch so every official
+// result-page profile link is included in the request cohort, not merely discovered later.
+const asoOfficialFieldCname = "pw01sde0110202602061120260712/C7";
+const asoFieldResponse = await fetch(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:asoOfficialFieldCname}), {signal:AbortSignal.timeout(90000)});
+if (!asoFieldResponse.ok) throw new Error("JRA Aso field-profile lookup HTTP " + asoFieldResponse.status);
+const asoFieldPayload = await asoFieldResponse.json();
+if (!asoFieldPayload.ok || asoFieldPayload.data?.entrantCount !== 11 ||
+    asoFieldPayload.data?.profileCnames?.length !== 11) {
+  throw new Error("JRA Aso official result page did not resolve all 11 profile links: " +
+    JSON.stringify(asoFieldPayload));
+}
+asoProfileCnames.push(...asoFieldPayload.data.profileCnames);
 const kokura7ProfileCnames = [
   "pw01dud102023103919/EA",
   "pw01dud102023110043/B0",
@@ -747,22 +760,8 @@ const asoHorseNames = [
   "モンブランミノル","サンライズアリオン","メルキオル"
 ];
 const asoNameSet = new Set(asoHorseNames.map(normalizeName));
-// Resolve the target field from the JRA official result page at runtime. This avoids
-// silently losing a runner when a hand-maintained profile CNAME is stale or variant-specific.
-const asoOfficialFieldCname = "pw01sde0110202602061120260712/C7";
-const asoFieldResponse = await fetch(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:asoOfficialFieldCname}), {signal:AbortSignal.timeout(90000)});
-if (!asoFieldResponse.ok) throw new Error("JRA Aso field-profile lookup HTTP " + asoFieldResponse.status);
-const asoFieldPayload = await asoFieldResponse.json();
-if (!asoFieldPayload.ok || asoFieldPayload.data?.entrantCount !== 11 ||
-    asoFieldPayload.data?.profileCnames?.length !== 11) {
-  throw new Error("JRA Aso official result page did not resolve all 11 profile links: " +
-    JSON.stringify(asoFieldPayload));
-}
-const asoResolvedProfileCnames = [...new Set([
-  ...asoProfileCnames,
-  ...asoFieldPayload.data.profileCnames
-])];
+// Use the official JRA result-page links resolved before the bulk profile fetch.
+const asoResolvedProfileCnames = [...new Set(asoProfileCnames)];
 const asoProfiles = fetchedProfiles.filter(profile =>
   asoResolvedProfileCnames.includes(profile.profileCname) && asoNameSet.has(normalizeName(profile.name))
 );
