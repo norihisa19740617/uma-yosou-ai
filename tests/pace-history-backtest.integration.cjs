@@ -252,7 +252,8 @@ const verifiedProfileAliasFallbacks = [
 const failedProfileAliases = verifiedProfileAliasFallbacks.filter(alias =>
   failedProfiles.some(profile=>profile.profileCname===alias.failed) &&
   profileMap.get(alias.primary)?.ok &&
-  normalizeName(profileMap.get(alias.primary)?.name)===normalizeName(alias.horse)
+  String(profileMap.get(alias.primary)?.name||"").normalize("NFKC").replace(/[\\s　]+/g,"").replace(/[・･]/g,"")===
+    String(alias.horse).normalize("NFKC").replace(/[\\s　]+/g,"").replace(/[・･]/g,"")
 );
 const unresolvedFailedProfiles = failedProfiles.filter(profile =>
   !failedProfileAliases.some(alias=>alias.failed===profile.profileCname)
