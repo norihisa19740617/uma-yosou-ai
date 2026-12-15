@@ -36,6 +36,8 @@ jobs:
         run: node tests/jra-bodyweight-archive.test.cjs
       - name: Test trifecta payout estimate
         run: node tests/trifecta-payout-estimate.test.cjs
+      - name: Test trifecta odds archive
+        run: node tests/trifecta-odds-archive.test.cjs
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
