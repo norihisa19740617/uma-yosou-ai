@@ -403,10 +403,10 @@ async function getRaceEntries(date, venue, raceNo) {
 
 
 function parseJraHorseProfile(html) {
-  const rows=[...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+  const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const runs=[];
   for(const row of rows){
-    const rawCells=[...row.matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(match=>match[1]);
+    const rawCells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>match[1]);
     const cells=rawCells.map(jraCellText);
 
     // JRA's official mobile profile uses a two-cell layout:
@@ -414,22 +414,22 @@ function parseJraHorseProfile(html) {
     // finish/popularity/time/weight/jockey. Do not apply the desktop 12-cell offsets.
     if(rawCells.length===2){
       const first=cells[0]||"",second=cells[1]||"";
-      const dateVenue=first.match(/^(\\d{4}年\\d{1,2}月\\d{1,2}日)\\s*([^\\s]+)/);
+      const dateVenue=first.match(/^(\d{4}年\d{1,2}月\d{1,2}日)\s*([^\s]+)/);
       if(!dateVenue)continue;
-      const distanceMatch=first.match(/(芝|ダ|障害)\\s*([0-9,]+)m?\\s*(不良|稍重|重|良)?\\s*(\\d+)頭/);
+      const distanceMatch=first.match(/(芝|ダ|障害)\s*([0-9,]+)m?\s*(不良|稍重|重|良)?\s*(\d+)頭/);
       if(!distanceMatch)continue;
-      const raceAnchor=rawCells[0].match(/<a\\b[^>]*href=[\"'][^\"']*accessS\\.html[^\"']*[?&]CNAME=([^&\"']+)[^\"']*[\"'][^>]*>([\\s\\S]*?)<\\/a>/i);
+      const raceAnchor=rawCells[0].match(/<a\b[^>]*href=[\"'][^\"']*accessS\.html[^\"']*[?&]CNAME=([^&\"']+)[^\"']*[\"'][^>]*>([\s\S]*?)<\/a>/i);
       const raceCname=raceAnchor?raceAnchor[1].replace(/&amp;/g,"&"):"";
-      const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\\s+(?:芝|ダ|障害)/)[0].trim();
-      const finishMatch=second.match(/(\\d+)着/);
-      const popularityMatch=second.match(/(\\d+)人気/);
-      const timeMatch=second.match(/\\b(\\d+:\\d+(?:\\.\\d+)?)\\b/);
-      const bodyWeightMatch=second.match(/(\\d+)kg/);
-      const ratingBlock=rawCells[1].match(/class=[\"'][^\"']*\\bsyussoRating\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)<\\/span>/i);
+      const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\s+(?:芝|ダ|障害)/)[0].trim();
+      const finishMatch=second.match(/(\d+)着/);
+      const popularityMatch=second.match(/(\d+)人気/);
+      const timeMatch=second.match(/\b(\d+:\d+(?:\.\d+)?)\b/);
+      const bodyWeightMatch=second.match(/(\d+)kg/);
+      const ratingBlock=rawCells[1].match(/class=[\"'][^\"']*\bsyussoRating\b[^\"']*[\"'][^>]*>([\s\S]*?)<\/span>/i);
       const ratingText=ratingBlock?jraCellText(ratingBlock[1]):"";
-      const jockeyAnchor=rawCells[1].match(/<a\\b[^>]*>([\\s\\S]*?)<\\/a>/i);
+      const jockeyAnchor=rawCells[1].match(/<a\b[^>]*>([\s\S]*?)<\/a>/i);
       const jockey=jockeyAnchor?jraCellText(jockeyAnchor[1]):"";
-      const weightMatch=second.match(/(\\d{2}(?:\\.\\d+)?)\\s*$/);
+      const weightMatch=second.match(/(\d{2}(?:\.\d+)?)\s*$/);
       let decodedRaceCname=raceCname;
       try{decodedRaceCname=decodeURIComponent(raceCname);}catch{}
       const winnerStart=first.indexOf(distanceMatch[0])+distanceMatch[0].length;
@@ -446,9 +446,9 @@ function parseJraHorseProfile(html) {
       continue;
     }
 
-    if(cells.length<12||!/^\\d{4}年\\d{1,2}月\\d{1,2}日$/.test(cells[0]||""))continue;
-    const distance=(cells[3]||"").match(/(芝|ダ|障害)?\\s*([0-9,]+)m?/);
-    const raceHref=row.replace(/&amp;/g,"&").match(/accessS\\.html[^\"'<>]*[?&]CNAME=([^\"'&<>]+)/i);
+    if(cells.length<12||!/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0]||""))continue;
+    const distance=(cells[3]||"").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
+    const raceHref=row.replace(/&amp;/g,"&").match(/accessS\.html[^\"'<>]*[?&]CNAME=([^\"'&<>]+)/i);
     let raceCname="";
     if(raceHref){try{raceCname=decodeURIComponent(raceHref[1]);}catch{raceCname=raceHref[1];}}
     runs.push({
@@ -463,11 +463,11 @@ function parseJraHorseProfile(html) {
     });
   }
   const dateKey=value=>{
-    const match=String(value||"").match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日$/);
+    const match=String(value||"").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
     return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
   };
   runs.sort((a,b)=>dateKey(b.date)-dateKey(a.date));
-  const headings=[...html.matchAll(/<h[1-6]\\b[^>]*>([\\s\\S]*?)<\\/h[1-6]>/gi)].map(match=>jraCellText(match[1]));
+  const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)].map(match=>jraCellText(match[1]));
   const horseHeading=headings.find(value=>value.includes("競走馬情報"))||"";
   const rawName=horseHeading.includes("競走馬情報")?horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim():"";
   const japaneseName=rawName.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/);
