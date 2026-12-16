@@ -525,8 +525,9 @@ async function getJraRaceFieldProfiles(raceCname) {
   for(let attempt=0;attempt<5;attempt++){
     try{
       if(attempt>0)await new Promise(resolve=>setTimeout(resolve,1500*attempt));
-      const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
-        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
+      const raceBase=raceCname.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
+      const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
         cf:{cacheTtl:0,cacheEverything:false}
       });
       if(!response.ok){lastError="JRA公式結果ページ取得 HTTP "+response.status;continue;}
@@ -604,8 +605,9 @@ async function fetchJraRaceMargins(cnames) {
   const fetchOne=async cname=>{
     let lastError="結果ページを解析できませんでした";
     try{
-      const response=await fetch(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":JRA_BASE+"/"},
+      const raceBase=cname.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
+      const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
+        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
         cf:{cacheTtl:0,cacheEverything:false}
       });
       if(!response.ok)return {map:null,error:"HTTP "+response.status};
