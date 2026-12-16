@@ -414,13 +414,24 @@ jobs:
             if (!candidateRaces.length) break;
             candidateRaces.forEach(cname => expandedRaceCache.add(cname));
             const discovered = new Set();
+            const blockedRaceFields = [];
             for (const cname of candidateRaces) {
               const query = new URLSearchParams({ cname });
               const response = await fetch(worker + "/race-field-profiles?" + query);
               const payload = await response.json();
               const ids = payload.data?.profileCnames || [];
-              if (!response.ok || !payload.ok || ids.length < 3) throw new Error("Historical field lookup failed for " + cname + ": " + JSON.stringify(payload));
+              if (!response.ok || !payload.ok || ids.length < 3) {
+                if (response.status === 502 && /HTTP 403/.test(String(payload.error || ""))) {
+                  blockedRaceFields.push(cname);
+                  continue;
+                }
+                throw new Error("Historical field lookup failed for " + cname + ": " + JSON.stringify(payload));
+              }
               ids.forEach(id => discovered.add(id));
+            }
+            if (blockedRaceFields.length) {
+              console.warn("JRA official race-field pages returned 403 and were excluded without repeated requests: " +
+                JSON.stringify(blockedRaceFields));
             }
             const missing = [...discovered].filter(cname => !known.has(cname));
             const passProfiles = [];
@@ -433,7 +444,7 @@ jobs:
               if (offset+18<missing.length) await new Promise(resolve=>setTimeout(resolve,1000));
             }
             for (let index=0; index<passProfiles.length; index++) {
-              if (passProfiles[index].ok) continue;
+              if (passProfiles[index].ok || /HTTP 403/.test(String(passProfiles[index].error || ""))) continue;
               await new Promise(resolve=>setTimeout(resolve,1800));
               const retryQuery = new URLSearchParams({ cname: passProfiles[index].profileCname });
               const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });

@@ -247,12 +247,13 @@ for (let offset=0; offset<allProfileCnames.length; offset+=18) {
   if (!payload.ok) throw new Error("Worker profile request failed: " + JSON.stringify(payload));
   for (const profile of payload.data?.profiles || []) profileMap.set(profile.profileCname, profile);
 }
-// JRA intermittently returns HTTP 403 under request bursts. Retry failed profile IDs
-// with increasing pauses, one at a time; never substitute another horse or infer missing data.
+// Retry only transient non-403 profile errors. A 403 is not hammered repeatedly;
+// verified official aliases are handled by the Worker, otherwise the run remains unconfirmed.
 for (let attempt=0; attempt<5; attempt++) {
   const failed = [...profileMap.values()].filter(profile => !profile.ok);
   if (!failed.length) break;
   for (const profile of failed) {
+    if (/HTTP 403/.test(String(profile.error || ""))) continue;
     await new Promise(resolve => setTimeout(resolve, 2500 * (attempt + 1)));
     const retryQuery = new URLSearchParams({ cname: profile.profileCname });
     const retryResponse = await fetch(worker + "/profiles?" + retryQuery, { signal: AbortSignal.timeout(90000) });

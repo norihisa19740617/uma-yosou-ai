@@ -530,7 +530,11 @@ async function getJraRaceFieldProfiles(raceCname) {
         headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
         cf:{cacheTtl:0,cacheEverything:false}
       });
-      if(!response.ok){lastError="JRA公式結果ページ取得 HTTP "+response.status;continue;}
+      if(!response.ok){
+        lastError="JRA公式結果ページ取得 HTTP "+response.status;
+        if(response.status===403)break;
+        continue;
+      }
       html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
       break;
     }catch(error){lastError=String(error?.message||error).slice(0,120);}
@@ -760,7 +764,7 @@ async function getJraHorseProfiles(cnames) {
               lastError="JRA公式プロフィール取得 HTTP "+response.status;
               // A verified alternate is a different official endpoint, not a reason to
               // repeat the same blocked desktop URL.
-              if(response.status===403&&candidateIndex+1<candidates.length)break;
+              if(response.status===403)break;
               continue;
             }
             const bytes=await response.arrayBuffer();
