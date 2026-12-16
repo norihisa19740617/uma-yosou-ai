@@ -845,9 +845,13 @@ const asoHorseNames = [
 const asoNameSet = new Set(asoHorseNames.map(normalizeName));
 // Use the official JRA result-page links resolved before the bulk profile fetch.
 const asoResolvedProfileCnames = [...new Set(asoProfileCnames)];
-const asoProfiles = fetchedProfiles.filter(profile =>
-  asoNameSet.has(normalizeName(profile.name))
-);
+const asoProfiles = [...new Map(fetchedProfiles
+  .filter(profile =>
+    asoResolvedProfileCnames.includes(profile.profileCname) &&
+    asoNameSet.has(normalizeName(profile.name))
+  )
+  .map(profile => [normalizeName(profile.name), profile])
+).values()];
 const asoPriorRuns = asoProfiles.flatMap(profile =>
   (profile.runs || [])
     .filter(run => dateKey(run.date) < asoTargetDate && run.raceCname)
