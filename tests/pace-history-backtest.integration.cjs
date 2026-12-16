@@ -337,6 +337,7 @@ const allRaceCnames = [...new Set(recentRunsByProfile.flatMap(profile =>
 ))];
 const resultByRace = new Map();
 const marginFailures = [];
+const blockedRacePages = new Set();
 const fetchRacePages=async cnames=>{
   const unique=[...new Set(cnames)];
   // The Worker endpoint accepts up to 12 race IDs and performs bounded two-page
@@ -362,20 +363,24 @@ const fetchRacePages=async cnames=>{
     if(!payload)throw new Error("Worker margins request failed after retries for "+batch.join(",")+": "+lastError);
     for(const [raceCname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(raceCname,rows);
     console.log("JRA result pages received: "+resultByRace.size+"/"+unique.length+" in current history batch");
-    marginFailures.push(...Object.entries(payload.data?.failures||{}));
+    for(const [failedCname,reason] of Object.entries(payload.data?.failures||{})){
+      marginFailures.push([failedCname,reason]);
+      if(/HTTP 403/.test(String(reason)))blockedRacePages.add(failedCname);
+    }
   }
 };
 // Fetch the independent Kokura target result before the larger history batch to avoid JRA throttling.
 await fetchRacePages(["pw01sde0110202602060720260712/B3"]);
 await fetchRacePages(allRaceCnames);
-// One bounded fetch pass only; HTTP 403 pages are recorded and excluded, not hammered.
-let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
+// HTTP 403 pages are explicitly excluded from recovery; only other transient failures
+// receive one delayed retry, so blocked official URLs are not repeatedly requested.
+if(blockedRacePages.size)console.warn("JRA result pages returning HTTP 403 were excluded without retry: "+JSON.stringify([...blockedRacePages]));
+let unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname)&&!blockedRacePages.has(cname));
 if(unresolvedRacePages.length){
   console.warn("JRA result pages still unavailable after paced first pass: "+unresolvedRacePages.length);
-  // One delayed recovery wave: retry only the unresolved IDs after a longer cool-down.
   await new Promise(resolve=>setTimeout(resolve,30000));
   await fetchRacePages(unresolvedRacePages);
-  unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname));
+  unresolvedRacePages=allRaceCnames.filter(cname=>!resultByRace.has(cname)&&!blockedRacePages.has(cname));
 }
 if(unresolvedRacePages.length){
   console.warn("WARN: Some JRA result pages remained unavailable after paced retries; missing runs are excluded, not inferred: "+

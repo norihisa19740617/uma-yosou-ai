@@ -7,6 +7,10 @@ on:
   workflow_run:
     workflows: ["Deploy Cloudflare Worker"]
     types: [completed]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
