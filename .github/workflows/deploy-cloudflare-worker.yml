@@ -80,6 +80,13 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const cname = "pw01dud102021104873/3E";
+          const mobileCname = "sj01ude102021104873/B3";
+          const upstreamUrl = "https://sp.jra.jp/JRADB/accessU.html?CNAME=" + encodeURIComponent(mobileCname);
+          const upstream = await fetch(upstreamUrl, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "ja,en-US;q=0.9,en;q=0.8" } });
+          const html = new TextDecoder("shift_jis").decode(await upstream.arrayBuffer());
+          const dateIndex = html.indexOf("2026年5月23日");
+          const sampleRows = [...html.matchAll(/<tr\\b[^>]*>[\\s\\S]*?<\\/tr>/gi)].slice(0, 8).map(match => match[0].slice(0, 900));
+          console.log("JRA mobile raw page diagnostic: " + JSON.stringify({status:upstream.status,url:upstream.url,contentType:upstream.headers.get("content-type"),htmlLength:html.length,h1:[...html.matchAll(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/gi)].slice(0,4).map(x=>x[1]),trCount:[...html.matchAll(/<tr\\b/gi)].length,tdCount:[...html.matchAll(/<td\\b/gi)].length,dateIndex,dateSnippet:dateIndex>=0?html.slice(Math.max(0,dateIndex-700),dateIndex+2200):"",sampleRows}));
           const query = new URLSearchParams({ cname });
           const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/profiles?" + query, { signal: AbortSignal.timeout(90000) });
           const body = await response.text();
