@@ -665,12 +665,15 @@ async function getJraHorseProfiles(cnames) {
       for(let attempt=0;attempt<4;attempt++){
         try{
           if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
-          const response = await fetch(JRA_BASE + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
+          // JRA mobile CNAMEs (sj01ude...) are served on sp.jra.jp.
+          // Sending them to www.jra.go.jp can return an empty profile or HTTP 403.
+          const profileBase = cname.startsWith("sj01ude") ? "https://sp.jra.jp" : JRA_BASE;
+          const response = await fetch(profileBase + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
             headers: {
               "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
               "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
               "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-              "Referer":JRA_BASE + "/"
+              "Referer":profileBase + "/"
             },
             cf:{cacheTtl:0,cacheEverything:false}
           });
