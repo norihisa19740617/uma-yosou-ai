@@ -654,6 +654,11 @@ async function enrichJraHorseMargins(profiles) {
     profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
 }
+const JRA_PROFILE_ALTERNATES = new Map([
+  // The desktop result link is intermittently unavailable; JRA's official mobile profile
+  // is independently verified and contains the complete past-performance table.
+  ["pw01dud102021104873/3E", ["sj01ude102021104873/B3"]]
+]);
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
   if (!valid.length || valid.length !== cnames.length) throw new Error("競走馬プロフィール連携情報が不正です。");
@@ -662,32 +667,47 @@ async function getJraHorseProfiles(cnames) {
     const batch = valid.slice(i,i+4);
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
-      for(let attempt=0;attempt<4;attempt++){
-        try{
-          if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
-          // JRA mobile CNAMEs (sj01ude...) are served on sp.jra.jp.
-          // Sending them to www.jra.go.jp can return an empty profile or HTTP 403.
-          const profileBase = cname.startsWith("sj01ude") ? "https://sp.jra.jp" : JRA_BASE;
-          const response = await fetch(profileBase + "/JRADB/accessU.html?CNAME=" + encodeURIComponent(cname), {
-            headers: {
-              "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-              "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-              "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-              "Referer":profileBase + "/"
-            },
-            cf:{cacheTtl:0,cacheEverything:false}
-          });
-          if (!response.ok){lastError="JRA公式プロフィール取得 HTTP "+response.status;continue;}
-          const bytes = await response.arrayBuffer();
-          const html = new TextDecoder("shift_jis").decode(bytes);
-          const parsed = parseJraHorseProfile(html);
-          if (!parsed.runs.length){lastError="過去成績テーブルを確認できませんでした";continue;}
-          return { ok:true, profileCname:cname, name:parsed.name, runs:parsed.runs, count:parsed.runs.length };
-        } catch (error) {
-          lastError=String(error?.message||error).slice(0,120);
+      const candidates=[cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[])];
+      for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
+        const candidate=candidates[candidateIndex];
+        const profileBase=candidate.startsWith("sj01ude")?"https://sp.jra.jp":JRA_BASE;
+        for(let attempt=0;attempt<4;attempt++){
+          try{
+            if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
+            const response=await fetch(profileBase+"/JRADB/accessU.html?CNAME="+encodeURIComponent(candidate),{
+              headers:{
+                "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+                "Referer":profileBase+"/"
+              },
+              cf:{cacheTtl:0,cacheEverything:false}
+            });
+            if(!response.ok){
+              lastError="JRA公式プロフィール取得 HTTP "+response.status;
+              // A verified alternate is a different official endpoint, not a reason to
+              // repeat the same blocked desktop URL.
+              if(response.status===403&&candidateIndex+1<candidates.length)break;
+              continue;
+            }
+            const bytes=await response.arrayBuffer();
+            const html=new TextDecoder("shift_jis").decode(bytes);
+            const parsed=parseJraHorseProfile(html);
+            if(!parsed.runs.length){
+              lastError="過去成績テーブルを確認できませんでした";
+              if(candidateIndex+1<candidates.length)break;
+              continue;
+            }
+            return {
+              ok:true,profileCname:cname,resolvedProfileCname:candidate,
+              name:parsed.name,runs:parsed.runs,count:parsed.runs.length
+            };
+          }catch(error){
+            lastError=String(error?.message||error).slice(0,120);
+          }
         }
       }
-      return { ok:false, profileCname:cname, error:lastError };
+      return {ok:false,profileCname:cname,error:lastError};
     }));
     results.push(...fetched);
     if(i+4<valid.length)await new Promise(resolve=>setTimeout(resolve,800));
