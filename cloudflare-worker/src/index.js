@@ -559,6 +559,38 @@ function parseJraRaceMargins(html) {
   let cumulative=0;
   for(const row of rows){
     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
+    if(cells.length===4){
+      const finishCell=(cells[0]||"").trim();
+      const mobileHorseText=cells[3]||"";
+      const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
+      const horseName=nameMatch?.[1]?.trim()||"";
+      const finish=Number(finishCell);
+      const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+      if(!/^\d+$/.test(finishCell)||!horseName||!Number.isFinite(finish))continue;
+      const timeMatch=mobileHorseText.match(/\d+:\d+\.\d+/);
+      const afterTime=timeMatch?mobileHorseText.slice(timeMatch.index+timeMatch[0].length):"";
+      const marginText=(afterTime.split("/")[0]||"").trim();
+      const gap=finish===1?0:jraMarginLengths(marginText);
+      if(gap===null)continue;
+      cumulative=finish===1?0:cumulative+gap;
+      const last3FMatch=afterTime.match(/\/\s*(\d+(?:\.\d+)?)/);
+      const ratingMatch=afterTime.match(/\/\s*\d+(?:\.\d+)?\s*\/\s*(\d+)\s*$/);
+      const bodyWeightMatch=mobileHorseText.match(/(\d+)kg/);
+      const popularityMatch=mobileHorseText.match(/(\d+)番人気/);
+      const last3F=last3FMatch?Number(last3FMatch[1]):null;
+      const paceFetched=lapTimes.length>0||last3F!==null;
+      const value={
+        finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
+        horseNo,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
+        bodyWeight:Number(bodyWeightMatch?.[1])||null,
+        popularity:Number(popularityMatch?.[1])||null,
+        rating:Number(ratingMatch?.[1])||null,
+        cornerOrderText:cornerSection
+      };
+      result.set(horseName,value);
+      result.set(normalizeJraHorseName(horseName),value);
+      continue;
+    }
     if(cells.length<9)continue;
     const finishCell=(cells[0]||"").trim();
     const finishText=finishCell.replace(/[^0-9]/g,"");
