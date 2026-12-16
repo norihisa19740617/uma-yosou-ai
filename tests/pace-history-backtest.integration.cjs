@@ -1018,10 +1018,16 @@ const championsCupFullFieldBacktest={
   predictionDetails:championsCupPredictions,
   historyDiagnostics:championsCupHistoryDiagnostics
 };
-if(championsCupProfiles.length!==16||championsCupActualStyles.length!==16||
-   championsCupPredictions.length<8) {
-  throw new Error("Champions Cup full-field backtest has insufficient verified coverage: "+
+if(championsCupProfiles.length!==16||championsCupPredictions.length<8) {
+  throw new Error("Champions Cup prediction/profile coverage is insufficient: "+
     JSON.stringify(championsCupFullFieldBacktest));
+}
+// A prediction cohort can be complete while JRA blocks the target result page (HTTP 403).
+// Keep that race explicitly unevaluated; never infer actual positions or count it as a pass.
+if(championsCupActualStyles.length!==16) {
+  console.warn("Champions Cup outcome comparison excluded: verified target result coverage "+
+    championsCupActualStyles.length+"/16; prediction coverage remains "+
+    championsCupPredictions.length+"/16. Missing official outcomes are not inferred.");
 }
 
 // Sensitivity check: confirm full-field scenario outcomes do not depend on one smoothing constant.
