@@ -280,7 +280,9 @@ const failedProfileAliases = verifiedProfileAliasFallbacks.flatMap(alias => {
   const verifiedPrimary=alias.primaryCandidates.find(cname=>{
     const profile=profileMap.get(cname);
     return profile?.ok && normalizeAliasHorse(profile.name)===normalizeAliasHorse(alias.horse);
-  });
+  }) || successfulProfiles.find(profile=>
+    normalizeAliasHorse(profile.name)===normalizeAliasHorse(alias.horse)
+  )?.profileCname;
   return verifiedPrimary?[{...alias,verifiedPrimary}]:[];
 });
 const unresolvedFailedProfiles = failedProfiles.filter(profile =>
