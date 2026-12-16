@@ -264,6 +264,7 @@ for (let attempt=0; attempt<5; attempt++) {
 console.log("JRA profile cohort: "+profileMap.size+" profile links checked");
 const fetchedProfiles = [...profileMap.values()];
 const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
+const successfulProfiles = fetchedProfiles.filter(profile => profile.ok);
 // Three mobile CNAME variants are known alternates for horses whose desktop JRA
 // profiles succeeded. Treat these as alias failures, not missing horse coverage.
 const verifiedProfileAliasFallbacks = [
@@ -288,7 +289,6 @@ const failedProfileAliases = verifiedProfileAliasFallbacks.flatMap(alias => {
 const unresolvedFailedProfiles = failedProfiles.filter(profile =>
   !failedProfileAliases.some(alias=>alias.failed===profile.profileCname)
 );
-const successfulProfiles = fetchedProfiles.filter(profile => profile.ok);
 // JRA may temporarily return HTTP 403 to a subset of automated requests. Keep those
 // profiles explicitly excluded and report coverage; never label a partial cohort complete.
 if (successfulProfiles.length < 60) {
