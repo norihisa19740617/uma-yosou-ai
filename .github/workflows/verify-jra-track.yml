@@ -17,7 +17,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const base = "https://www.jra.go.jp";
-          const worker = "https://uma-baba-api.norihisa19740617.workers.dev";
+          const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
           const indexResponse = await fetch(base + "/keiba/baba/");
           if (!indexResponse.ok) throw new Error("JRA track index HTTP " + indexResponse.status);
           const indexHtml = new TextDecoder("shift_jis").decode(await indexResponse.arrayBuffer());
