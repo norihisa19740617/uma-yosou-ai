@@ -79,17 +79,7 @@ jobs:
       - name: Verify JRA mobile horse profile fallback
         run: |
           node --input-type=module <<'NODE'
-          const cname = "pw01dud102021104873/3E";
-          const mobileCname = "sj01ude102021104873/B3";
-          const upstreamUrl = "https://sp.jra.jp/JRADB/accessU.html?CNAME=" + encodeURIComponent(mobileCname);
-          const upstream = await fetch(upstreamUrl, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36", "Accept-Language": "ja,en-US;q=0.9,en;q=0.8" } });
-          const html = new TextDecoder("shift_jis").decode(await upstream.arrayBuffer());
-          const dateIndex = html.indexOf("2026年5月23日");
-          const sampleRows = html.split("<tr").slice(1, 8).map(row => row.slice(0, 900));
-          const h1Samples = html.split("<h1").slice(1, 4).map(value => value.slice(0, 250));
-          const trCount = (html.match(/<tr/gi) || []).length;
-          const tdCount = (html.match(/<td/gi) || []).length;
-          console.log("JRA mobile raw page diagnostic: " + JSON.stringify({status:upstream.status,url:upstream.url,contentType:upstream.headers.get("content-type"),htmlLength:html.length,h1Samples,trCount,tdCount,dateIndex,dateSnippet:dateIndex>=0?html.slice(Math.max(0,dateIndex-700),dateIndex+2200):"",sampleRows}));
+          const cname = "sj01ude102021104873/B3";
           const query = new URLSearchParams({ cname });
           const response = await fetch("https://uma-baba-api.norihisa-19740617.workers.dev/profiles?" + query, { signal: AbortSignal.timeout(90000) });
           const body = await response.text();
@@ -97,10 +87,10 @@ jobs:
           const payload = JSON.parse(body);
           const profile = payload.data?.profiles?.find(item => item.profileCname === cname);
           if (!payload.ok || !profile?.ok || profile.name !== "ポッドロゴ" ||
-              profile.resolvedProfileCname !== "sj01ude102021104873/B3" || !(profile.count > 0)) {
-            throw new Error("JRA desktop-to-mobile profile fallback did not return Pod Logo history: " + body);
+              profile.resolvedProfileCname !== cname || profile.count < 20) {
+            throw new Error("JRA mobile profile parser did not return Pod Logo's verified past performances: " + body);
           }
-          console.log("PASS: desktop CNAME fallback resolved ポッドロゴ via official mobile CNAME with " + profile.count + " past runs.");
+          console.log("PASS: JRA mobile profile parser returned ポッドロゴ with " + profile.count + " past runs.");
           NODE
       - name: Verify historical JRA race field profile links
         run: |

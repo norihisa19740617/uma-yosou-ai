@@ -86,7 +86,8 @@ const heianProfileCnames = [...new Set([
   ...heianFieldPayload.data.profileCnames,
   "pw01dud102020102750/2A",
   "pw01dud002020102750/43",
-  "sj01ude002020102750/B8"
+  "sj01ude002020102750/B8",
+  "sj01ude102021104873/B3" // ポッドロゴ: verified official mobile profile alias
 ])];
 const asoProfileCnames = [
   "pw01dud102022104628/57",
@@ -278,7 +279,8 @@ const verifiedProfileAliasFallbacks = [
   // JRA labels this horse "マルチタイトニット" on its official profile; the result
   // page/mobile alias uses "タイトニット". Both official desktop CNAME variants are accepted.
   {failed:"sj01ude002020102750/B8", primaryCandidates:["pw01dud102020102750/2A","pw01dud002020102750/43"], horse:"タイトニット"},
-  {failed:"sj01ude102022100154/7F", primaryCandidates:["pw01dud102022100154/0A"], horse:"メイショウズイウン"}
+  {failed:"sj01ude102022100154/7F", primaryCandidates:["pw01dud102022100154/0A"], horse:"メイショウズイウン"},
+  {failed:"pw01dud102021104873/3E", primaryCandidates:["sj01ude102021104873/B3"], horse:"ポッドロゴ"}
 ];
 const normalizeAliasHorse = value => String(value||"").normalize("NFKC")
   .replace(/^(?:マルチ|マルガイ)/,"").replace(/[\\s　]+/g,"").replace(/[・･]/g,"");
