@@ -2,6 +2,28 @@
 const assert = require("node:assert/strict");
 
 const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
+
+// Retry only transient gateway/rate-limit responses from the data Worker.
+// Persistent failures remain hard failures; missing race data is never inferred.
+const fetchTransientRetry = async (url, options = {}, label = "Worker request") => {
+  const delays = [0, 5000, 15000];
+  let lastResponse = null;
+  let lastError = null;
+  for (let attempt = 0; attempt < delays.length; attempt++) {
+    if (delays[attempt]) await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+    try {
+      const response = await fetch(url, { ...options, signal: AbortSignal.timeout(90000) });
+      if (![429, 502, 503, 504].includes(response.status)) return response;
+      lastResponse = response;
+      lastError = null;
+    } catch (error) {
+      lastError = error;
+      lastResponse = null;
+    }
+  }
+  if (lastResponse) return lastResponse;
+  throw new Error(label + " failed after transient retries: " + String(lastError));
+};
 const profileCnames = [
   "pw01dud002019102437/36",
   "pw01dud002022106942/4F",
@@ -48,8 +70,8 @@ const additionalProfileCnames = [
 const heianRaceCname = "pw01sde1008202603091120260523/78";
 // Resolve the 2026 Heian Stakes' complete field directly from the official
 // result-page horse links instead of relying on a hand-maintained CNAME list.
-const heianFieldResponse = await fetch(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:heianRaceCname}), {signal:AbortSignal.timeout(90000)});
+const heianFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:heianRaceCname}), {}, "JRA Heian field-profile lookup");
 if (!heianFieldResponse.ok) throw new Error("JRA Heian field-profile lookup HTTP " + heianFieldResponse.status);
 const heianFieldPayload = await heianFieldResponse.json();
 if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
@@ -83,8 +105,8 @@ const asoProfileCnames = [
 // Resolve Aso's complete field before the bulk profile fetch so every official
 // result-page profile link is included in the request cohort, not merely discovered later.
 const asoOfficialFieldCname = "pw01sde0110202602061120260712/C7";
-const asoFieldResponse = await fetch(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:asoOfficialFieldCname}), {signal:AbortSignal.timeout(90000)});
+const asoFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:asoOfficialFieldCname}), {}, "JRA Aso field-profile lookup");
 if (!asoFieldResponse.ok) throw new Error("JRA Aso field-profile lookup HTTP " + asoFieldResponse.status);
 const asoFieldPayload = await asoFieldResponse.json();
 if (!asoFieldPayload.ok || asoFieldPayload.data?.entrantCount !== 11 ||
@@ -137,8 +159,8 @@ const expectedTurfProfileNames = new Map(turfProfileEntries);
 // Add a recent, independent 16-runner dirt G1 field (2026 Champions Cup).
 // The complete runner list is resolved from the official JRA result page, not manually inferred.
 const championsCupRaceCname = "pw01sde1007202604021120261206/64";
-const championsCupFieldResponse = await fetch(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:championsCupRaceCname}), {signal:AbortSignal.timeout(90000)});
+const championsCupFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:championsCupRaceCname}), {}, "JRA Champions Cup field-profile lookup");
 if (!championsCupFieldResponse.ok) throw new Error("JRA Champions Cup field-profile lookup HTTP " + championsCupFieldResponse.status);
 const championsCupFieldPayload = await championsCupFieldResponse.json();
 if (!championsCupFieldPayload.ok || championsCupFieldPayload.data?.entrantCount !== 16 ||
