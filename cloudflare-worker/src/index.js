@@ -762,9 +762,6 @@ async function getJraHorseProfiles(cnames) {
             });
             if(!response.ok){
               lastError="JRA公式プロフィール取得 HTTP "+response.status;
-              // A verified alternate is a different official endpoint, not a reason to
-              // repeat the same blocked desktop URL.
-              if(response.status===403)break;
               continue;
             }
             const bytes=await response.arrayBuffer();
