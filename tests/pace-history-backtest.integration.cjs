@@ -265,10 +265,11 @@ for (let attempt=0; attempt<5; attempt++) {
 console.log("JRA profile cohort: "+profileMap.size+" profile links checked");
 const podLogoProfile=profileMap.get("pw01dud102021104873/3E");
 if(!podLogoProfile?.ok||podLogoProfile.name!=="ポッドロゴ"||
-   podLogoProfile.resolvedProfileCname!=="sj01ude102021104873/B3"||!(podLogoProfile.count>0)){
-  throw new Error("Pod Logo official mobile profile fallback was not resolved: "+JSON.stringify(podLogoProfile));
+   !["pw01dud102021104873/3E","sj01ude102021104873/B3"].includes(podLogoProfile.resolvedProfileCname)||
+   !(podLogoProfile.count>=20)){
+  throw new Error("Pod Logo official profile (desktop or verified mobile fallback) was not resolved: "+JSON.stringify(podLogoProfile));
 }
-console.log("PASS: ポッドロゴ profile resolved through verified JRA mobile CNAME with "+podLogoProfile.count+" past runs.");
+console.log("PASS: ポッドロゴ profile resolved through official CNAME "+podLogoProfile.resolvedProfileCname+" with "+podLogoProfile.count+" past runs.");
 const fetchedProfiles = [...profileMap.values()];
 const failedProfiles = fetchedProfiles.filter(profile => !profile.ok);
 const successfulProfiles = fetchedProfiles.filter(profile => profile.ok);
