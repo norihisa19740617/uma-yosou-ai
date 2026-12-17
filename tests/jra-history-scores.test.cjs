@@ -8,7 +8,7 @@ const scoreStart = source.indexOf("function jraHistoryScores(h){");
 const scoreEnd = source.indexOf("function firstRecordedCornerRate(run){", scoreStart);
 const classStart = source.indexOf("function normalizeClassName(value){");
 const classEnd = source.indexOf("const NAR_VENUES=");
-assert(classStart >= 0 && classEnd > classStart && helperStart >= 0 && scoreStart > helperStart && scoreEnd > scoreStart,
+assert(classStart >= 0 && classEnd > classStart && helperStart >= 0 && scoreStart > helperStart && scoreEnd > scoreStart && goingStart > scoreEnd && goingEnd > goingStart,
   "JRA performance and history score helpers exist");
 
 const dom = {
@@ -18,7 +18,7 @@ const dom = {
   raceClass: { value: "1勝クラス" }
 };
 const context = vm.createContext({ Math, Number, Object, String, Array, adjustments: {g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1}, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
-vm.runInContext(source.slice(classStart, classEnd) + source.slice(helperStart, scoreEnd), context);
+vm.runInContext(source.slice(classStart, classEnd) + source.slice(helperStart, scoreEnd) + source.slice(goingStart, goingEnd), context);
 
 const run = (surface, distance, finish = 2) => ({
   surface, distance, finish, fieldSize: 12, popularity: 3,
