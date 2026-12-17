@@ -21,14 +21,6 @@ on:
       - "cloudflare-worker/src/index.js"
       - "tests/**"
       - ".github/workflows/validate-uma-source.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "app.js"
-      - "cloudflare-worker/src/index.js"
-      - "tests/**"
-      - ".github/workflows/validate-uma-source.yml"
   workflow_dispatch:
 
 concurrency:
