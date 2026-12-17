@@ -58,7 +58,7 @@ function normalizeClassName(value){
  const grade=text.match(/(?:JPN|G)\s*([123])/);
  if(grade){
   const number=grade[1]||({'Ⅰ':'1','Ⅱ':'2','Ⅲ':'3'}[grade[2]]||'');
-  if(number)return {type:'graded',grade:Number(number),rank:6+Number(number)};
+  if(number)return {type:'graded',grade:Number(number),rank:10-Number(number)};
  }
  const flat=text.match(/新馬|未勝利|([123])勝クラス|オープン|OPEN|OP|リステッド/);
  if(!flat)return null;
