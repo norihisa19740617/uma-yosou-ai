@@ -99,15 +99,28 @@ async function getRaceInfo(date, venue, raceNo) {
     return new TextDecoder("shift_jis").decode(bytes);
   }
 
-  // JRAの開催選択画面から、指定日・競馬場の公式遷移キーを取得する
-  const selectionHtml = await postJraDb("pw01dli00/F3");
-  const selectionCnames = [...selectionHtml.matchAll(
-    /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
-  )].map(match => match[1]);
-  const meetingCname = selectionCnames.find(cname => {
-    const match = cname.match(/^pw01drl\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//);
-    return match && match[1] === wantedVenue && match[2] === compactDate;
-  });
+  // 現行JRAは sw01d...、旧ページは pw01d... のCNAMEを使用する。
+  // 先に現行の開催選択画面を確認し、旧画面は互換用の予備として扱う。
+  let meetingCname = "";
+  for (const selectorCname of ["sw01dli00/F3", "pw01dli00/F3"]) {
+    let selectionHtml = "";
+    try {
+      selectionHtml = await postJraDb(selectorCname);
+    } catch (error) {
+      continue;
+    }
+    const selectionCnames = [
+      ...[...selectionHtml.matchAll(
+        /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
+      )].map(match => match[1]),
+      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01drl[^&"'<>\s]+)/gi)].map(match => match[1])
+    ];
+    meetingCname = selectionCnames.find(cname => {
+      const match = cname.match(/^(?:sw|pw)01drl\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//);
+      return match && match[1] === wantedVenue && match[2] === compactDate;
+    }) || "";
+    if (meetingCname) break;
+  }
   if (!meetingCname) {
     throw new Error("JRA公式の開催選択画面で" + date + "の" + venue + "開催を確認できませんでした。");
   }
@@ -115,7 +128,7 @@ async function getRaceInfo(date, venue, raceNo) {
   const meetingHtml = await postJraDb(meetingCname);
   const rows = [...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
     .map(match => match[1])
-    .filter(row => /class=["'][^"']*\brace_num\b/i.test(row) && /CNAME=pw01dde/i.test(row));
+    .filter(row => /class=["'][^"']*\brace_num\b/i.test(row) && /CNAME=(?:sw|pw)01dde/i.test(row));
   function cellText(row, className) {
     const match = row.match(new RegExp(
       '<td\\b[^>]*class="[^"]*\\b' + className + '\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/td>', "i"
@@ -123,9 +136,9 @@ async function getRaceInfo(date, venue, raceNo) {
     return match ? htmlText(match[1]) : "";
   }
   const selectedRow = rows.find(row => {
-    const cardMatch = row.match(/CNAME=(pw01dde[^&"']+)/i);
+    const cardMatch = row.match(/CNAME=((?:sw|pw)01dde[^&"']+)/i);
     if (!cardMatch) return false;
-    const numberMatch = cardMatch[1].match(/^pw01dde\d{2}\d{2}\d{4}\d{2}\d{2}(\d{2})\d{8}\//);
+    const numberMatch = cardMatch[1].match(/^(?:sw|pw)01dde\d{2}\d{2}\d{4}\d{2}\d{2}(\d{2})\d{8}\//);
     const altMatch = row.match(/alt=["']\s*(\d+)\s*レース/i);
     const number = altMatch ? altMatch[1].padStart(2, "0") : numberMatch ? numberMatch[1] : "";
     return number === wantedNumber;
@@ -134,7 +147,7 @@ async function getRaceInfo(date, venue, raceNo) {
     throw new Error("JRA公式の" + venue + "開催一覧で" + raceNo + "を確認できませんでした。");
   }
 
-  const cardMatch = selectedRow.match(/CNAME=(pw01dde[^&"']+)/i);
+  const cardMatch = selectedRow.match(/CNAME=((?:sw|pw)01dde[^&"']+)/i);
   const cardCname = cardMatch ? cardMatch[1] : "";
   const title = cellText(selectedRow, "race_name");
   const raceData = cellText(selectedRow, "dist");
