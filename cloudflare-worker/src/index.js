@@ -99,8 +99,7 @@ async function getRaceInfo(date, venue, raceNo) {
     return new TextDecoder("shift_jis").decode(bytes);
   }
 
-  // 現行JRAは sw01d...、旧ページは pw01d... のCNAMEを使用する。
-  // 先に現行の開催選択画面を確認し、旧画面は互換用の予備として扱う。
+  // JRA公式では sw/pw の両接頭辞が使われる。開催選択ページのCNAME種別は ddd。
   let meetingCname = "";
   for (const selectorCname of ["sw01dli00/F3", "pw01dli00/F3"]) {
     let selectionHtml = "";
@@ -113,10 +112,10 @@ async function getRaceInfo(date, venue, raceNo) {
       ...[...selectionHtml.matchAll(
         /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
       )].map(match => match[1]),
-      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01drl[^&"'<>\s]+)/gi)].map(match => match[1])
+      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01ddd[^&"'<>\s]+)/gi)].map(match => match[1])
     ];
     meetingCname = selectionCnames.find(cname => {
-      const match = cname.match(/^(?:sw|pw)01drl\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//);
+      const match = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//);
       return match && match[1] === wantedVenue && match[2] === compactDate;
     }) || "";
     if (meetingCname) break;
