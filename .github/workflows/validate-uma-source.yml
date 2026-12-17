@@ -44,6 +44,8 @@ jobs:
         run: node --check cloudflare-worker/src/index.js
       - name: Test historical pace inference
         run: node tests/pace-simulation.test.cjs
+      - name: Test JRA current and legacy race CNAME formats
+        run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
       - name: Test JRA jockey compatibility sample safeguards
