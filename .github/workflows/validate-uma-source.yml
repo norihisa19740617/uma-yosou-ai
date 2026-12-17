@@ -16,6 +16,8 @@ on:
       - main
     paths:
       - "app.js"
+      - "index.html"
+      - "sw.js"
       - "cloudflare-worker/src/index.js"
       - "tests/**"
       - ".github/workflows/validate-uma-source.yml"
