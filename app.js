@@ -54,8 +54,8 @@ function updateRecordOptions(selected=''){
  $('recordHelp').textContent=type==='重賞'?'重賞実績を選択します。補正は能力・過去成績15点の枠内に収めます。':type==='平場'?'同クラス実績・昇級状況を選択します。補正は能力・過去成績15点の枠内に収めます。':'レース区分を選ぶと、該当する実績項目が表示されます。';
 }
 function normalizeClassName(value){
- const text=String(value||'').normalize('NFKC').replace(/[\s　]/g,'').toUpperCase();
- const grade=text.match(/(?:JPN|G)\s*([123])|(?:JPN|G)\s*([ⅠⅡⅢ])/);
+ const text=String(value||'').replace(/Ⅰ/g,'1').replace(/Ⅱ/g,'2').replace(/Ⅲ/g,'3').normalize('NFKC').replace(/[\s　]/g,'').toUpperCase();
+ const grade=text.match(/(?:JPN|G)\s*([123])/);
  if(grade){
   const number=grade[1]||({'Ⅰ':'1','Ⅱ':'2','Ⅲ':'3'}[grade[2]]||'');
   if(number)return {type:'graded',grade:Number(number),rank:6+Number(number)};
