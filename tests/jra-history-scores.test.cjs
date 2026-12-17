@@ -6,15 +6,19 @@ const source = fs.readFileSync("app.js", "utf8");
 const helperStart = source.indexOf("const NAR_VENUES=");
 const scoreStart = source.indexOf("function jraHistoryScores(h){");
 const scoreEnd = source.indexOf("function firstRecordedCornerRate(run){", scoreStart);
-assert(helperStart >= 0 && scoreStart > helperStart && scoreEnd > scoreStart,
+const classStart = source.indexOf("function normalizeClassName(value){");
+const classEnd = source.indexOf("const NAR_VENUES=");
+assert(classStart >= 0 && classEnd > classStart && helperStart >= 0 && scoreStart > helperStart && scoreEnd > scoreStart,
   "JRA performance and history score helpers exist");
 
 const dom = {
   raceSurface: { value: "芝" },
-  raceDistance: { value: "1800m" }
+  raceDistance: { value: "1800m" },
+  raceType: { value: "平場" },
+  raceClass: { value: "1勝クラス" }
 };
-const context = vm.createContext({ Math, Number, Object, String, Array, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
-vm.runInContext(source.slice(helperStart, scoreEnd), context);
+const context = vm.createContext({ Math, Number, Object, String, Array, adjustments: {g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1}, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
+vm.runInContext(source.slice(classStart, classEnd) + source.slice(helperStart, scoreEnd), context);
 
 const run = (surface, distance, finish = 2) => ({
   surface, distance, finish, fieldSize: 12, popularity: 3,
@@ -112,4 +116,45 @@ assert.equal(context.effectiveHistoryField(legacyImportedHorse, "form"), legacyI
 assert.equal(context.effectiveHistoryField(legacyImportedHorse, "course"), legacyImportedScores.course,
   "legacy bulk-import zero placeholders must yield to same-surface JRA course history");
 
-console.log("PASS: JRA course aptitude uses matching surface only; opposite-surface history is excluded.");
+
+const classRun = (raceName, finish) => ({...run("芝",1800,finish),raceName});
+const inferredClassHorse = {jraPastRuns:[classRun("1勝クラス",4),classRun("1勝クラス",1),classRun("未勝利",1)]};
+assert.equal(context.autoClassRecord(inferredClassHorse).key,"same_win",
+  "officially parsed same-class win should infer the same-class-win record");
+assert.equal(context.classAdjustment(inferredClassHorse),2,
+  "automatically inferred class record should enter the existing ability bucket");
+assert.equal(context.classAdjustment({...inferredClassHorse,classRecord:"same_good"}),1,
+  "manual class record must override automatic inference");
+assert.equal(context.autoClassRecord({jraPastRuns:[classRun("特別競走",2)]}),null,
+  "unclassifiable race names must remain unconfirmed rather than guessed");
+
+dom.raceType.value="重賞";
+dom.raceClass.value="G1";
+const gradedHorse={jraPastRuns:[classRun("GⅠ競走",2),classRun("GⅡ競走",4)]};
+assert.equal(context.autoClassRecord(gradedHorse).key,"g1_good",
+  "explicit G1 history should infer G1 performance");
+dom.raceType.value="平場";
+dom.raceClass.value="1勝クラス";
+
+const goingRuns=[
+ {...run("芝",1800,1),going:"良"},
+ {...run("芝",1800,1),going:"良"},
+ {...run("芝",1800,2),going:"良"},
+ {...run("芝",1800,10),going:"重"},
+ {...run("芝",1800,11),going:"重"}
+];
+const goingHorse={jraPastRuns:goingRuns};
+const wetAssessment=context.autoGoingFitAssessment(goingHorse,"芝","重");
+assert.ok(wetAssessment&&wetAssessment.value<0,
+  "two or more poor same-surface wet runs should produce a bounded negative going adjustment");
+assert.equal(wetAssessment.count,2,"automatic going assessment should report its sample count");
+assert.equal(context.autoGoingFitAssessment({jraPastRuns:goingRuns.slice(0,4)},"芝","重"),null,
+  "one matching-going run must remain unconfirmed");
+context.currentTrackData=()=>({turf:"重",dirt:"重"});
+dom.raceSurface.value="芝";
+assert.equal(context.goingFitAdjustment({...goingHorse,goingFit:"firm"}),-0.5,
+  "manual going preference must override automatic history assessment");
+assert.equal(context.goingFitAdjustment({...goingHorse,goingFit:"unknown"}),wetAssessment.value,
+  "unknown manual setting should fall back to automatic JRA going history");
+
+console.log("PASS: JRA history scoring, automatic going suitability, class inference, and manual overrides.");
