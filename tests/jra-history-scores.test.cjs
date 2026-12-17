@@ -125,6 +125,8 @@ assert.equal(context.classAdjustment(inferredClassHorse),2,
   "automatically inferred class record should enter the existing ability bucket");
 assert.equal(context.classAdjustment({...inferredClassHorse,classRecord:"same_good"}),1,
   "manual class record must override automatic inference");
+assert.equal(context.autoClassRecord({jraPastRuns:[classRun("未勝利",1)]}).key,"class_up_first",
+  "lower-class history should identify a first attempt at the selected higher class");
 assert.equal(context.autoClassRecord({jraPastRuns:[classRun("特別競走",2)]}),null,
   "unclassifiable race names must remain unconfirmed rather than guessed");
 
