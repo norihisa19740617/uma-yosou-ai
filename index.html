@@ -69,7 +69,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 <div class="row"><div><label>馬番</label><input id="horseNo" type="number" min="1" placeholder="例：5"></div><div><label>馬名</label><input id="horseName" placeholder="例：サンプルホース"></div></div>
 <div class="row"><div><label>騎手</label><input id="jockey" placeholder="騎手名"></div><div><label>JRA公式レーティング</label><input id="rating" type="number" min="0" max="150" placeholder="未確認なら空欄"></div></div>
 <label>脚質</label><select id="runningStyle"><option value="unknown">未確認</option><option value="escape">逃げ</option><option value="front">先行</option><option value="stalker">差し</option><option value="closer">追込</option><option value="自在">自在</option></select>
-<div class="info">JRA公式レーティングの数値と、UMA独自の100点評価は別々に保存します。レーティングからの換算点（0〜15点）は試作版の仮ルールです。公式の採点方法ではありません。</div>
+<div class="info">JRA公式レーティングは参考情報として保存・表示します。UMA独自評価の合計点には加算しません。</div>
 <label>今回の馬場状態への適性（過去の同条件実績を基準に選択）</label>
 <select id="trackFit"><option value="">未確認（補正なし）</option><option value="strong">得意（＋1.5点）</option><option value="slightGood">やや得意（＋0.75点）</option><option value="neutral">普通（補正なし）</option><option value="slightPoor">やや苦手（−0.75点）</option><option value="poor">苦手（−1.5点）</option></select>
 <div class="info">この補正は、開催日・競馬場・芝/ダートを設定し、JRA公式の当日馬場情報が保存されている場合だけ適用します。実績が不明な場合は「未確認」のままにしてください。</div>
@@ -88,7 +88,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <section class="card">
 <div class="horse-top"><h2>③ 登録馬・評価一覧</h2><span class="pill" id="horseCount">0頭</span></div>
-<p class="sub">UMA独自評価85点分＋JRAレーティング換算15点分＝100点。レーティング未入力の場合は独自評価を85点満点で表示します。</p>
+<p class="sub">UMA独自評価を100点換算で表示します。JRA公式レーティングは参考情報として別表示し、合計点には加算しません。</p>
 <div id="factorOverview" class="info" style="margin:10px 0">出馬表と過去成績を登録すると、予想に反映中の項目と未反映項目を表示します。</div>
 <div id="horseList"><p class="muted">まだ馬が登録されていません。</p></div>
 <div class="actions"><button class="btn secondary" id="fetchJraProfiles" type="button">JRA公式から全頭の過去成績を取得</button></div>
@@ -132,5 +132,5 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </section>
 <footer>UMA予想AI 試作版 v0.8 · 入力データはこの端末内に保存されます</footer>
 </main>
-<script src="app.js?v=138"></script>
+<script src="app.js?v=139"></script>
 </body></html>
