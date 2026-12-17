@@ -6,6 +6,8 @@ const source = fs.readFileSync("app.js", "utf8");
 const helperStart = source.indexOf("const NAR_VENUES=");
 const scoreStart = source.indexOf("function jraHistoryScores(h){");
 const scoreEnd = source.indexOf("function firstRecordedCornerRate(run){", scoreStart);
+const goingStart = source.indexOf("function currentTrackData(){");
+const goingEnd = source.indexOf("function effectiveDraw(h){", goingStart);
 const classStart = source.indexOf("function normalizeClassName(value){");
 const classEnd = source.indexOf("const NAR_VENUES=");
 assert(classStart >= 0 && classEnd > classStart && helperStart >= 0 && scoreStart > helperStart && scoreEnd > scoreStart && goingStart > scoreEnd && goingEnd > goingStart,
