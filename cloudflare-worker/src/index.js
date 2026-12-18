@@ -1041,7 +1041,8 @@ export default {
             "Referer":JRA_BASE + "/"
           }
         });
-        const indexHtml = await indexResponse.text();
+        // JRA公式の開催場別出馬表一覧は Shift_JIS。text() のUTF-8誤読では「中山」等を照合できない。
+        const indexHtml = new TextDecoder("shift_jis").decode(await indexResponse.arrayBuffer());
         const pdfUrl = findJraArchivePdf(indexHtml, date, venue);
         const pdfResponse = await fetchJraWithRetry(pdfUrl, {
           headers: {
