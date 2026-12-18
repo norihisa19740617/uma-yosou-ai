@@ -48,6 +48,25 @@ jobs:
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA 2-week archive PDF lookup
         run: node tests/jra-archive-pdf-lookup.test.cjs
+      - name: Live-smoke test JRA two-week archive PDF preview
+        run: |
+          node --input-type=module <<'NODE'
+          const worker = "https://e50af3c4-uma-baba-api.norihisa-19740617.workers.dev";
+          for (const target of [
+            { date: "2026-12-13", venue: "中山" },
+            { date: "2026-12-06", venue: "中山" }
+          ]) {
+            const query = new URLSearchParams(target);
+            const response = await fetch(worker + "/archive-pdf?" + query.toString());
+            if (!response.ok) throw new Error(target.date + " PDF取得失敗: HTTP " + response.status + " " + await response.text());
+            const type = (response.headers.get("content-type") || "").toLowerCase();
+            if (!type.includes("application/pdf")) throw new Error("PDF以外の応答: " + type);
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (String.fromCharCode(...bytes.slice(0, 5)) !== "%PDF-") throw new Error("PDF署名が不正: " + target.date);
+            if (bytes.length < 100000 || bytes.length > 20 * 1024 * 1024) throw new Error("PDFサイズが範囲外: " + bytes.length);
+            console.log("PASS " + target.date + " " + target.venue + " bytes=" + bytes.length);
+          }
+          NODE
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
       - name: Test JRA jockey compatibility sample safeguards
