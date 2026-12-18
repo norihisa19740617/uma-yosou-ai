@@ -101,11 +101,13 @@ async function getRaceInfo(date, venue, raceNo) {
 
   // JRA公式では sw/pw の両接頭辞が使われる。開催選択ページのCNAME種別は ddd。
   let meetingCname = "";
+  const selectionDiagnostics = [];
   for (const selectorCname of ["sw01dli00/F3", "pw01dli00/F3"]) {
     let selectionHtml = "";
     try {
       selectionHtml = await postJraDb(selectorCname);
     } catch (error) {
+      selectionDiagnostics.push({ selectorCname, fetchError: String(error.message || error) });
       continue;
     }
     const selectionCnames = [
@@ -114,14 +116,25 @@ async function getRaceInfo(date, venue, raceNo) {
       )].map(match => match[1]),
       ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01ddd[^&"'<>\s]+)/gi)].map(match => match[1])
     ];
-    meetingCname = selectionCnames.find(cname => {
+    const matchedCname = selectionCnames.find(cname => {
       const match = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}\d{2}(\d{8})\//);
       return match && match[1] === wantedVenue && match[2] === compactDate;
     }) || "";
-    if (meetingCname) break;
+    selectionDiagnostics.push({
+      selectorCname,
+      htmlLength: selectionHtml.length,
+      cnameCount: selectionCnames.length,
+      cnameSamples: selectionCnames.slice(0, 8),
+      matched: Boolean(matchedCname)
+    });
+    if (matchedCname) {
+      meetingCname = matchedCname;
+      break;
+    }
   }
   if (!meetingCname) {
-    throw new Error("JRA公式の開催選択画面で" + date + "の" + venue + "開催を確認できませんでした。");
+    throw new Error("JRA公式の開催選択画面で" + date + "の" + venue +
+      "開催を確認できませんでした。取得診断：" + JSON.stringify(selectionDiagnostics));
   }
 
   const meetingHtml = await postJraDb(meetingCname);
