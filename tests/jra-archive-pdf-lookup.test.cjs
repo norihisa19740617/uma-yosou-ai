@@ -14,6 +14,14 @@ assert.equal(
   "https://www.jra.go.jp/keiba/rpdf/pdf/20261213-05nakayama04.pdf"
 );
 assert.equal(
+  findJraArchivePdf(
+    '<a href="pdf/20261213-05nakayama04.pdf">5回 中山競馬場4日</a>',
+    "2026-12-13",
+    "中山"
+  ),
+  "https://www.jra.go.jp/keiba/rpdf/pdf/20261213-05nakayama04.pdf"
+);
+assert.equal(
   findJraArchivePdf(indexHtml, "2026-12-06", "中山"),
   "https://www.jra.go.jp/keiba/rpdf/pdf/20261206-05nakayama02.pdf"
 );
