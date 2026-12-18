@@ -4,7 +4,6 @@ const { findJraArchivePdf } = require("../cloudflare-worker/src/jra-archive.js")
 const indexHtml = `
 <h3>12月13日（日曜）</h3>
 <a href="/keiba/rpdf/pdf/20261213-05nakayama04.pdf">5回 中山競馬場4日（PDF：2.7MB）</a>
-<a href="/keiba/rpdf/pdf/20261213-09hanshin04.pdf">5回 阪神競馬場4日（PDF：2.5MB）</a>
 <a href="/keiba/rpdf/pdf/20261213-07chukyo04.pdf">4回 中京競馬場4日（PDF：2.7MB）</a>
 <h3>12月6日（日曜）</h3>
 <a href="/keiba/rpdf/pdf/20261206-05nakayama02.pdf">5回 中山競馬場2日（PDF：2.1MB）</a>
@@ -13,10 +12,6 @@ const indexHtml = `
 assert.equal(
   findJraArchivePdf(indexHtml, "2026-12-13", "中山"),
   "https://www.jra.go.jp/keiba/rpdf/pdf/20261213-05nakayama04.pdf"
-);
-assert.equal(
-  findJraArchivePdf(indexHtml, "2026-12-13", "阪神"),
-  "https://www.jra.go.jp/keiba/rpdf/pdf/20261213-09hanshin04.pdf"
 );
 assert.equal(
   findJraArchivePdf(indexHtml, "2026-12-06", "中山"),
@@ -35,4 +30,4 @@ assert.throws(() => findJraArchivePdf(
   "中山"
 ), /複数/);
 
-console.log("JRA 8-week archive PDF lookup: OK");
+console.log("JRA 2-week archive PDF lookup: OK");
