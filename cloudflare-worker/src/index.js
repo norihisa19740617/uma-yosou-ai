@@ -1,3 +1,4 @@
+import { findJraArchivePdf } from "./jra-archive.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
@@ -1024,6 +1025,49 @@ export default {
         const profiles = await getJraHorseProfiles(cnames);
         const successCount = profiles.filter(profile => profile.ok).length;
         return Response.json({ ok:true, data:{ profiles, successCount, requestedCount:cnames.length, source:"JRA公式競走馬プロフィール" } }, { headers:cors });
+      } catch (error) {
+        return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
+    if (url.pathname === "/archive-pdf") {
+      const date = url.searchParams.get("date") || "";
+      const venue = url.searchParams.get("venue") || "";
+      try {
+        const indexResponse = await fetchJraWithRetry(JRA_BASE + "/keiba/rpdf/", {
+          headers: {
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+            "Accept":"text/html,application/xhtml+xml",
+            "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+            "Referer":JRA_BASE + "/"
+          }
+        });
+        const indexHtml = await indexResponse.text();
+        const pdfUrl = findJraArchivePdf(indexHtml, date, venue);
+        const pdfResponse = await fetchJraWithRetry(pdfUrl, {
+          headers: {
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+            "Accept":"application/pdf,*/*",
+            "Referer":JRA_BASE + "/keiba/rpdf/"
+          }
+        });
+        const declaredLength = Number(pdfResponse.headers.get("content-length") || 0);
+        if (declaredLength > 20 * 1024 * 1024) throw new Error("JRA公式PDFが上限サイズ20MBを超えています。");
+        const bytes = await pdfResponse.arrayBuffer();
+        if (bytes.byteLength < 5 || bytes.byteLength > 20 * 1024 * 1024) {
+          throw new Error("JRA公式PDFのサイズが不正です。");
+        }
+        const signature = new TextDecoder().decode(bytes.slice(0, 5));
+        if (signature !== "%PDF-") throw new Error("取得したJRA公式ファイルがPDF形式ではありません。");
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            ...cors,
+            "Content-Type":"application/pdf",
+            "Content-Length":String(bytes.byteLength),
+            "Content-Disposition":"inline; filename=\"jra-" + date + "-" + encodeURIComponent(venue) + ".pdf\"",
+            "X-UMA-Source":"JRA official 8-week archive"
+          }
+        });
       } catch (error) {
         return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
       }
