@@ -1065,7 +1065,7 @@ export default {
             "Content-Type":"application/pdf",
             "Content-Length":String(bytes.byteLength),
             "Content-Disposition":"inline; filename=\"jra-" + date + "-" + encodeURIComponent(venue) + ".pdf\"",
-            "X-UMA-Source":"JRA official 8-week archive"
+            "X-UMA-Source":"JRA official archive PDF"
           }
         });
       } catch (error) {
