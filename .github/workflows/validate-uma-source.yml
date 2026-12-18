@@ -51,6 +51,11 @@ jobs:
       - name: Live-smoke test JRA two-week archive PDF preview
         run: |
           node --input-type=module <<'NODE'
+          const indexResponse = await fetch("https://www.jra.go.jp/keiba/rpdf/");
+          const indexBytes = await indexResponse.arrayBuffer();
+          console.log("JRA index status=" + indexResponse.status + " content-type=" + indexResponse.headers.get("content-type") + " bytes=" + indexBytes.byteLength);
+          console.log("UTF8 snippet=" + new TextDecoder("utf-8").decode(indexBytes).slice(0, 900));
+          console.log("ShiftJIS snippet=" + new TextDecoder("shift_jis").decode(indexBytes).slice(0, 900));
           const worker = "https://e50af3c4-uma-baba-api.norihisa-19740617.workers.dev";
           for (const target of [
             { date: "2026-12-13", venue: "中山" },
