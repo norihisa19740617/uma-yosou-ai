@@ -28,7 +28,7 @@ export function findJraArchivePdf(html, date, venue) {
     if (!label.includes(venue) || !/\.pdf(?:$|[?#])/i.test(href)) continue;
     if (!href.includes(compactDate)) continue;
     let url;
-    try { url = new URL(href, JRA_ORIGIN); } catch { continue; }
+    try { url = new URL(href, JRA_ORIGIN + "/keiba/rpdf/"); } catch { continue; }
     if (url.origin !== JRA_ORIGIN || !/^\/keiba\/rpdf\/pdf\/[\w-]+\.pdf$/i.test(url.pathname)) continue;
     matches.push(url.toString());
   }
