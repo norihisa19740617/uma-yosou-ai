@@ -19,7 +19,14 @@ for (const cname of [eventSelectionCname, legacyEventSelectionCname]) {
 assert.equal(currentRaceCname.match(racePattern)?.[1], "11");
 assert.equal(legacyRaceCname.match(racePattern)?.[1], "11");
 assert.match(source, /\["sw01dli00\/F3",\s*"pw01dli00\/F3"\]/);
-assert.match(source, /\^\(\?:sw\|pw\)01ddd/);
+const implementationPatternSource = source.match(/cname\.match\((\/\^.*?\/)\)/)?.[1];
+assert.ok(implementationPatternSource, "開催CNAMEの実装パターンが見つかること");
+const implementationPattern = new RegExp(implementationPatternSource.slice(1, -1));
+for (const cname of [eventSelectionCname, legacyEventSelectionCname]) {
+  const implementationMatch = cname.match(implementationPattern);
+  assert.equal(implementationMatch?.[1], "06");
+  assert.equal(implementationMatch?.[2], "20261213");
+}
 assert.match(source, /CNAME=\(\?:sw\|pw\)01dde/i);
 assert.doesNotMatch(source, /01drl/);
 
