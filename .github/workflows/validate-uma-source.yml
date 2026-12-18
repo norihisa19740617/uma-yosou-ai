@@ -46,6 +46,8 @@ jobs:
         run: node tests/pace-simulation.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
+      - name: Test JRA 8-week archive PDF lookup
+        run: node tests/jra-archive-pdf-lookup.test.cjs
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
       - name: Test JRA jockey compatibility sample safeguards
