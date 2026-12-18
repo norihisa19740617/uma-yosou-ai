@@ -55,9 +55,10 @@ jobs:
           const response = await fetch("https://www.jra.go.jp/keiba/rpdf/");
           if (!response.ok) throw new Error("JRA archive index HTTP " + response.status);
           const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-          const anchors = [...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
-          const candidates = anchors.filter(match => /20261213|中山/.test(match[1] + match[2])).slice(0, 12);
-          console.log("JRA archive matching anchors=" + JSON.stringify(candidates.map(match => ({ attrs: match[1], label: match[2].replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim() }))));
+          for (const marker of ["20261213", "20261206"]) {
+            const index = html.indexOf(marker);
+            console.log("JRA raw " + marker + ": " + (index >= 0 ? html.slice(Math.max(0, index - 220), index + 260) : "not found"));
+          }
           for (const target of [
             { date: "2026-12-13", venue: "中山", expected: "20261213-05nakayama04.pdf" },
             { date: "2026-12-06", venue: "中山", expected: "20261206-05nakayama02.pdf" }
