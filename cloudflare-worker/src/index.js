@@ -115,7 +115,7 @@ async function getRaceInfo(date, venue, raceNo) {
       ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01ddd[^&"'<>\s]+)/gi)].map(match => match[1])
     ];
     meetingCname = selectionCnames.find(cname => {
-      const match = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{8})\//);
+      const match = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}\d{2}(\d{8})\//);
       return match && match[1] === wantedVenue && match[2] === compactDate;
     }) || "";
     if (meetingCname) break;
