@@ -1522,7 +1522,7 @@ function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公�
     });
     row.append(no,name,rating,jockey);
     panel.appendChild(row);
-    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active'});
+    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active',frameNo:entry.frameNo || '',sexAge:entry.sexAge || '',weightCarried:entry.weightCarried || ''});
   });
   const withdrawn = rows.filter(row => row.status !== 'active');
   if (withdrawn.length) {
@@ -1565,9 +1565,9 @@ function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公�
       const sourceRow = rows.find(row => row.no.value.trim() === entry.no);
       const profileCname = sourceRow ? sourceRow.profileCname : '';
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
-      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
+      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (sourceRow) { old.frameNo = sourceRow.frameNo; old.sexAge = sourceRow.sexAge; old.weightCarried = sourceRow.weightCarried; } if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,frameNo:sourceRow?.frameNo || '',sexAge:sourceRow?.sexAge || '',weightCarried:sourceRow?.weightCarried || '',rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
