@@ -174,6 +174,9 @@ jobs:
           if (!["JRA公式詳細出馬表","netkeiba","netkeiba保存データ"].includes(entriesPayload.data.source)) {
             throw new Error("Unexpected entries source: " + entriesPayload.data.source);
           }
+          if (entriesPayload.data.source === "netkeiba保存データ" && (!entriesPayload.data.snapshot || !entriesPayload.data.sourceFetchedAt)) {
+            throw new Error("Cached entries are missing snapshot provenance: " + JSON.stringify(entriesPayload.data));
+          }
           console.log("PASS preview /entries 2026-12-13 Nakayama 11R: " + entriesPayload.data.entries.length + " horses source=" + entriesPayload.data.source);
           const raceUrl1206 = base + "/race?date=2026-12-06&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse1206 = await fetch(raceUrl1206, { signal: AbortSignal.timeout(60000) });
