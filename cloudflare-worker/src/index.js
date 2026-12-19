@@ -395,10 +395,10 @@ function parseJraRaceEntries(html, expectedCount) {
   };
 }
 function netkeibaClassText(block, className) {
-  const match = block.match(new RegExp(
-    '<([a-z][\\w:-]*)\\b[^>]*class=["\\'][^"\\']*\\b' + className +
-    '\\b[^"\\']*["\\'][^>]*>([\\s\\S]*?)<\\/\\1>', "i"
-  ));
+  const pattern = new RegExp(
+    \`<([a-z][\\\\w:-]*)\\\\b[^>]*class=["'][^"']*\\\\b\${className}\\\\b[^"']*["'][^>]*>([\\\\s\\\\S]*?)<\\\\/\\\\1>\`, "i"
+  );
+  const match = block.match(pattern);
   return match ? htmlText(match[2]) : "";
 }
 function netkeibaCells(row) {
