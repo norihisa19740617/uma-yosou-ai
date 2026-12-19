@@ -123,6 +123,17 @@ jobs:
             console.log("PASS " + check.path + " content-type=" + type + " bytes=" + Buffer.byteLength(body));
           }
 
+          for (const date of ["2026-12-13", "2026-12-06"]) {
+            const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
+            const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
+            const type = response.headers.get("content-type") || "";
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (!response.ok) throw new Error(date + " preview HTTP " + response.status + ": " + new TextDecoder().decode(bytes).slice(0, 500));
+            if (!type.toLowerCase().includes("application/pdf")) throw new Error(date + " unexpected content type: " + type);
+            if (bytes.length < 1000 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error(date + " invalid PDF response; bytes=" + bytes.length);
+            console.log("PASS " + date + " preview PDF bytes=" + bytes.length + " content-type=" + type);
+          }
+
           const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
           const raceBody = await raceResponse.text();
@@ -135,17 +146,6 @@ jobs:
             throw new Error("2026-12-13 Nakayama 11R preview field size mismatch: " + JSON.stringify(racePayload.data));
           }
           console.log("PASS preview /race 2026-12-13 Nakayama 11R: " + racePayload.data.raceName + " / " + racePayload.data.fieldSize + " horses");
-
-          for (const date of ["2026-12-13", "2026-12-06"]) {
-            const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
-            const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
-            const type = response.headers.get("content-type") || "";
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            if (!response.ok) throw new Error(date + " preview HTTP " + response.status + ": " + new TextDecoder().decode(bytes).slice(0, 500));
-            if (!type.toLowerCase().includes("application/pdf")) throw new Error(date + " unexpected content type: " + type);
-            if (bytes.length < 1000 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error(date + " invalid PDF response; bytes=" + bytes.length);
-            console.log("PASS " + date + " preview PDF bytes=" + bytes.length + " content-type=" + type);
-          }
           NODE
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
