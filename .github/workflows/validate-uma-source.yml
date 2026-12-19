@@ -52,6 +52,8 @@ jobs:
         run: node tests/jra-archive-pdf-route.test.cjs
       - name: Test strict netkeiba race entry parsing
         run: node tests/netkeiba-race-entry-parser.test.cjs
+      - name: Test verified historical race cache routes
+        run: node tests/historical-race-cache.test.cjs
       - name: Verify live JRA two-week archive index links
         run: |
           node --input-type=module <<'NODE'
