@@ -80,7 +80,7 @@ jobs:
           const listBytes = new Uint8Array(await listResponse.arrayBuffer());
           const listHtml = new TextDecoder("euc-jp").decode(listBytes);
           if (!listResponse.ok) throw new Error("netkeiba race list HTTP " + listResponse.status + " " + listHtml.slice(0, 300));
-          const raceIds = [...new Set([...listHtml.matchAll(/race_id=(\\d{12})/g)].map(m => m[1]))];
+          const raceIds = [...new Set([...listHtml.matchAll(/race_id=(\d{12})/g)].map(m => m[1]))];
           const targetId = raceIds.find(id => id === "202606050411");
           console.log("NETKEIBA_LIST status=" + listResponse.status + " bytes=" + listBytes.length + " raceIds=" + raceIds.length + " target=" + (targetId || "NOT_FOUND"));
           if (!targetId) throw new Error("12/13 Nakayama 11R race ID not found in date list: " + raceIds.slice(0, 20).join(","));
@@ -89,8 +89,8 @@ jobs:
           const cardBytes = new Uint8Array(await cardResponse.arrayBuffer());
           const cardHtml = new TextDecoder("euc-jp").decode(cardBytes);
           if (!cardResponse.ok) throw new Error("netkeiba shutuba HTTP " + cardResponse.status + " " + cardHtml.slice(0, 300));
-          const horseRows = [...cardHtml.matchAll(/<tr\\b[^>]*class=["'][^"']*\\bHorseList\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/tr>/gi)];
-          const title = (cardHtml.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [,""])[1].replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+          const horseRows = [...cardHtml.matchAll(/<tr\b[^>]*class=["'][^"']*\bHorseList\b[^"']*["'][^>]*>([\s\S]*?)<\/tr>/gi)];
+          const title = (cardHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [,""])[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
           console.log("NETKEIBA_CARD status=" + cardResponse.status + " bytes=" + cardBytes.length + " title=" + title + " HorseListRows=" + horseRows.length);
           console.log("NETKEIBA_ROW_SAMPLE=" + (horseRows[0]?.[0] || cardHtml.slice(0, 500)).slice(0, 1200));
           if (horseRows.length !== 16) throw new Error("Expected 16 HorseList rows, got " + horseRows.length);
