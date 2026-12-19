@@ -1306,7 +1306,7 @@ export default {
         } catch (jraError) {
           const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
           if (cached) {
-            data = { ...cached.race, snapshot:true, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
+            data = { ...cached.race, snapshot:true, sourceFetchedAt:cached.race.fetchedAt, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
           } else {
             const fallback = await getNetkeibaRaceData(date, venue, raceNo);
             data = fallback.race;
