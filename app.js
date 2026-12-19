@@ -1473,7 +1473,7 @@ loadTrackConditions();
 // JRA公式の詳細出馬表を取得し、全頭確認後に一括登録する
 let lastJraEntriesLookupKey = '';
 let jraEntriesLookupBusy = false;
-function showJraEntriesPanel(entries, expectedCount, key) {
+function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公式') {
   let panel = document.getElementById('umaJraEntriesPanel');
   if (!panel) {
     panel = document.createElement('section');
@@ -1483,13 +1483,13 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   }
   panel.textContent = '';
   const title = document.createElement('b');
-  title.textContent = 'JRA公式出馬表（自動取得）';
+  title.textContent = sourceLabel + '出馬表（自動取得）';
   panel.appendChild(title);
   const note = document.createElement('p');
   note.className = 'muted';
   const profileCount = entries.filter(entry => entry.profileCname).length;
   const ratingCount = entries.filter(entry => entry.rating).length;
-  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
+  note.textContent = sourceLabel + 'から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
   panel.appendChild(note);
   const header = document.createElement('div');
   header.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1.25fr) 66px minmax(0,1fr);gap:5px;margin-top:10px;font-size:11px;color:var(--muted);';
@@ -1572,7 +1572,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       }
     });
     persist();
-    $('importResult').textContent = 'JRA公式出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
+    $('importResult').textContent = sourceLabel + '出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
     register.disabled = true;
     register.textContent = '登録済み';
   };
@@ -1592,7 +1592,7 @@ async function maybeAutoFetchJraEntries(raceData) {
     status.className = 'muted';
     $('imagePreview').insertAdjacentElement('afterend', status);
   }
-  status.textContent = 'JRA公式から出馬表を自動取得しています…';
+  status.textContent = '出馬表を自動取得しています…';
   try {
     const query = new URLSearchParams({date,venue,no});
     const url = 'https://uma-baba-api.norihisa-19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
@@ -1609,10 +1609,11 @@ async function maybeAutoFetchJraEntries(raceData) {
     if (!expected || result.data.entries.length !== expected) {
       throw new Error('出走頭数が一致しないため登録候補にしません。');
     }
-    status.textContent = 'JRA公式出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
-    showJraEntriesPanel(result.data.entries,expected,key);
+    const sourceLabel = result.data.source === 'netkeiba' ? 'netkeiba' : 'JRA公式';
+    status.textContent = sourceLabel + '出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
+    showJraEntriesPanel(result.data.entries,expected,key,sourceLabel);
   } catch (error) {
-    status.textContent = 'JRA公式出馬表：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
+    status.textContent = '出馬表の自動取得：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
   } finally {
     jraEntriesLookupBusy = false;
     const current = [$('raceDate').value,$('venue').value,$('raceNo').value].join('|');
