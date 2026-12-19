@@ -109,7 +109,7 @@ jobs:
             { path: "/", type: "text/html", marker: "UMA予想AI" },
             { path: "/app.js", type: "javascript", marker: "archive-pdf" },
             { path: "/manifest.webmanifest", type: "json", marker: "name" },
-            { path: "/sw.js", type: "javascript", marker: "serviceWorker" }
+            { path: "/sw.js", type: "javascript", marker: "uma-pwa-v105-auto-going-class" }
           ];
           for (const check of checks) {
             const response = await fetch(base + check.path, { signal: AbortSignal.timeout(30000) });
