@@ -66,6 +66,35 @@ jobs:
             console.log("PASS " + target.date + " " + target.venue + " " + url);
           }
           NODE
+      - name: Probe netkeiba historical race list and entry HTML
+        run: |
+          node --input-type=module <<'NODE'
+          const headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+            "Referer": "https://race.netkeiba.com/"
+          };
+          const listUrl = "https://race.netkeiba.com/top/race_list_sub.html?kaisai_date=20261213";
+          const listResponse = await fetch(listUrl, { headers, signal: AbortSignal.timeout(30000) });
+          const listBytes = new Uint8Array(await listResponse.arrayBuffer());
+          const listHtml = new TextDecoder("euc-jp").decode(listBytes);
+          if (!listResponse.ok) throw new Error("netkeiba race list HTTP " + listResponse.status + " " + listHtml.slice(0, 300));
+          const raceIds = [...new Set([...listHtml.matchAll(/race_id=(\\d{12})/g)].map(m => m[1]))];
+          const targetId = raceIds.find(id => id === "202606050411");
+          console.log("NETKEIBA_LIST status=" + listResponse.status + " bytes=" + listBytes.length + " raceIds=" + raceIds.length + " target=" + (targetId || "NOT_FOUND"));
+          if (!targetId) throw new Error("12/13 Nakayama 11R race ID not found in date list: " + raceIds.slice(0, 20).join(","));
+          const cardUrl = "https://race.netkeiba.com/race/shutuba.html?race_id=" + targetId;
+          const cardResponse = await fetch(cardUrl, { headers, signal: AbortSignal.timeout(30000) });
+          const cardBytes = new Uint8Array(await cardResponse.arrayBuffer());
+          const cardHtml = new TextDecoder("euc-jp").decode(cardBytes);
+          if (!cardResponse.ok) throw new Error("netkeiba shutuba HTTP " + cardResponse.status + " " + cardHtml.slice(0, 300));
+          const horseRows = [...cardHtml.matchAll(/<tr\\b[^>]*class=["'][^"']*\\bHorseList\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/tr>/gi)];
+          const title = (cardHtml.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [,""])[1].replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ").trim();
+          console.log("NETKEIBA_CARD status=" + cardResponse.status + " bytes=" + cardBytes.length + " title=" + title + " HorseListRows=" + horseRows.length);
+          console.log("NETKEIBA_ROW_SAMPLE=" + (horseRows[0]?.[0] || cardHtml.slice(0, 500)).slice(0, 1200));
+          if (horseRows.length !== 16) throw new Error("Expected 16 HorseList rows, got " + horseRows.length);
+          NODE
       - name: Smoke test latest Cloudflare PR preview app and archive PDFs
         if: github.event_name == 'pull_request'
         env:
