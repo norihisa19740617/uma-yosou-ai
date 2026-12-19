@@ -1,4 +1,5 @@
 import { findJraArchivePdf } from "./jra-archive.js";
+import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
@@ -568,6 +569,20 @@ async function getRaceEntries(date, venue, raceNo) {
     jraError = "JRA公式出馬表の全頭照合に失敗（読取 " + parsed.parsedCount + "/" + parsed.expectedCount + "頭）";
   } catch (error) {
     jraError = String(error.message || error);
+  }
+
+  const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
+  if (cached) {
+    return {
+      ok:true,
+      data:{
+        race:cached.race,
+        entries:cached.entries,
+        count:cached.entries.length,
+        source:"netkeiba保存データ"
+      },
+      diagnostics:{ jraFallbackReason:jraError, cacheSnapshot:true }
+    };
   }
 
   // JRA公式で開催情報・出馬表を確認できない過去開催だけ、netkeibaを代替取得元として使う。
@@ -1284,9 +1299,14 @@ export default {
         try {
           data = await getRaceInfo(date, venue, raceNo);
         } catch (jraError) {
-          const fallback = await getNetkeibaRaceData(date, venue, raceNo);
-          data = fallback.race;
-          data.fallbackReason = String(jraError.message || jraError);
+          const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
+          if (cached) {
+            data = { ...cached.race, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
+          } else {
+            const fallback = await getNetkeibaRaceData(date, venue, raceNo);
+            data = fallback.race;
+            data.fallbackReason = String(jraError.message || jraError);
+          }
         }
         return Response.json({ ok:true, data }, { headers:cors });
       } catch (error) {
