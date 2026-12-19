@@ -396,7 +396,8 @@ function parseJraRaceEntries(html, expectedCount) {
 }
 function netkeibaClassText(block, className) {
   const pattern = new RegExp(
-    \`<([a-z][\\\\w:-]*)\\\\b[^>]*class=["'][^"']*\\\\b\${className}\\\\b[^"']*["'][^>]*>([\\\\s\\\\S]*?)<\\\\/\\\\1>\`, "i"
+    "<([a-z][\\w:-]*)\\b[^>]*class=[\"'][^\"']*\\b" + className + "\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)<\\/\\1>",
+    "i"
   );
   const match = block.match(pattern);
   return match ? htmlText(match[2]) : "";
