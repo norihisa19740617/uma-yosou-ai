@@ -45,6 +45,7 @@ function clean(html) {
 }
 
 const NETKEIBA_BASE = "https://race.netkeiba.com";
+const NETKEIBA_DB_BASE = "https://db.netkeiba.com";
 const VENUE_CODES = { "札幌":"01", "函館":"02", "福島":"03", "新潟":"04", "東京":"05", "中山":"06", "中京":"07", "京都":"08", "阪神":"09", "小倉":"10" };
 function htmlText(value) {
   return String(value || "").replace(/<script[\s\S]*?<\/script>/gi, " ")
@@ -484,7 +485,8 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
   // race_list_subがエッジ側で拒否された場合は、通常の開催一覧ページも順に試す。
   const listUrls = [
     NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate,
-    NETKEIBA_BASE + "/top/race_list.html?kaisai_date=" + compactDate
+    NETKEIBA_BASE + "/top/race_list.html?kaisai_date=" + compactDate,
+    NETKEIBA_DB_BASE + "/race/list/" + compactDate + "/"
   ];
   let list = null;
   let selectedItem = null;
@@ -500,6 +502,14 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
         const ids = [...item.matchAll(/race_id=(\d{12})/g)].map(match => match[1]);
         const found = ids.find(id => id.slice(4,6) === wantedVenue && id.slice(10,12) === wantedNumber);
         if (found) { list = candidate; selectedItem = item; raceId = found; break; }
+      }
+      if (!selectedItem && listUrl.startsWith(NETKEIBA_DB_BASE)) {
+        const rows = [...candidate.html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
+        for (const row of rows) {
+          const ids = [...row.matchAll(/href=["'][^"']*\/race\/(\d{12})\/?["']/gi)].map(match => match[1]);
+          const found = ids.find(id => id.slice(4,6) === wantedVenue && id.slice(10,12) === wantedNumber);
+          if (found) { list = candidate; selectedItem = row; raceId = found; break; }
+        }
       }
       if (selectedItem) break;
       listErrors.push(listUrl + ": 対象レースIDなし（一覧項目 " + items.length + "件）");
