@@ -472,6 +472,7 @@ async function fetchNetkeibaHtml(url) {
   catch (_) { html = new TextDecoder("utf-8").decode(bytes); }
   return { html, contentType, url:response.url || url };
 }
+// 日付別開催一覧からrace_idを特定し、日付と競馬場・R番号の組み合わせで推測生成しない。
 async function getNetkeibaRaceData(date, venue, raceNo) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
     throw new Error("開催日・競馬場・レース番号を確認してください。");
