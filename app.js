@@ -1609,7 +1609,7 @@ async function maybeAutoFetchJraEntries(raceData) {
     if (!expected || result.data.entries.length !== expected) {
       throw new Error('出走頭数が一致しないため登録候補にしません。');
     }
-    const sourceLabel = result.data.source === 'netkeiba' ? 'netkeiba' : 'JRA公式';
+    const sourceLabel = result.data.source === 'netkeiba保存データ' ? 'netkeiba保存データ' : result.data.source === 'netkeiba' ? 'netkeiba' : 'JRA公式';
     status.textContent = sourceLabel + '出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
     showJraEntriesPanel(result.data.entries,expected,key,sourceLabel);
   } catch (error) {
