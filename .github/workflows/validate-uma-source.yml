@@ -123,6 +123,19 @@ jobs:
             console.log("PASS " + check.path + " content-type=" + type + " bytes=" + Buffer.byteLength(body));
           }
 
+          const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
+          const raceBody = await raceResponse.text();
+          let racePayload = null;
+          try { racePayload = JSON.parse(raceBody); } catch {}
+          if (!raceResponse.ok || !racePayload?.ok || !racePayload?.data) {
+            throw new Error("2026-12-13 Nakayama 11R preview lookup failed: HTTP " + raceResponse.status + " " + raceBody.slice(0, 1200));
+          }
+          if (racePayload.data.fieldSize !== "16" && Number(racePayload.data.fieldSize) !== 16) {
+            throw new Error("2026-12-13 Nakayama 11R preview field size mismatch: " + JSON.stringify(racePayload.data));
+          }
+          console.log("PASS preview /race 2026-12-13 Nakayama 11R: " + racePayload.data.raceName + " / " + racePayload.data.fieldSize + " horses");
+
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
             const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
