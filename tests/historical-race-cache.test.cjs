@@ -39,6 +39,8 @@ const assert = require("node:assert/strict");
     assert.equal(entriesResponse.status, 200);
     assert.equal(entriesPayload.ok, true);
     assert.equal(entriesPayload.data.source, "netkeiba保存データ");
+    assert.equal(entriesPayload.data.snapshot, true);
+    assert.equal(entriesPayload.data.sourceFetchedAt, "2026-12-19T07:49:13.160Z");
     assert.equal(entriesPayload.data.entries.length, 16);
     assert.equal(entriesPayload.data.entries[0].name, "ロードフォアエース");
   } finally {
