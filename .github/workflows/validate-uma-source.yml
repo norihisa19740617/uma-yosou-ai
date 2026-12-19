@@ -66,6 +66,21 @@ jobs:
             console.log("PASS " + target.date + " " + target.venue + " " + url);
           }
           NODE
+      - name: Smoke test deployed Cloudflare archive PDF preview
+        run: |
+          node --input-type=module <<'NODE'
+          const base = "https://b2963a3c-uma-baba-api.norihisa-19740617.workers.dev";
+          for (const date of ["2026-12-13", "2026-12-06"]) {
+            const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
+            const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
+            const type = response.headers.get("content-type") || "";
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (!response.ok) throw new Error(date + " preview HTTP " + response.status + ": " + new TextDecoder().decode(bytes).slice(0, 500));
+            if (!type.toLowerCase().includes("application/pdf")) throw new Error(date + " unexpected content type: " + type);
+            if (bytes.length < 1000 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error(date + " invalid PDF response; bytes=" + bytes.length);
+            console.log("PASS " + date + " preview PDF bytes=" + bytes.length + " content-type=" + type);
+          }
+          NODE
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
       - name: Test JRA jockey compatibility sample safeguards
