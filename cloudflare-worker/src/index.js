@@ -581,7 +581,9 @@ async function getRaceEntries(date, venue, raceNo) {
         race:cached.race,
         entries:cached.entries,
         count:cached.entries.length,
-        source:"netkeiba保存データ"
+        source:"netkeiba保存データ",
+        snapshot:true,
+        sourceFetchedAt:cached.race.fetchedAt
       },
       diagnostics:{ jraFallbackReason:jraError, cacheSnapshot:true }
     };
@@ -1303,7 +1305,7 @@ export default {
         } catch (jraError) {
           const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
           if (cached) {
-            data = { ...cached.race, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
+            data = { ...cached.race, snapshot:true, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
           } else {
             const fallback = await getNetkeibaRaceData(date, venue, raceNo);
             data = fallback.race;
