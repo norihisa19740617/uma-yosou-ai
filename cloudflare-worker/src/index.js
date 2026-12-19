@@ -463,7 +463,10 @@ async function fetchNetkeibaHtml(url) {
     },
     cf:{cacheTtl:0,cacheEverything:false}
   });
-  if (!response.ok) throw new Error("netkeiba取得失敗 HTTP " + response.status);
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error("netkeiba取得失敗 HTTP " + response.status + " (" + url + "): " + detail.slice(0, 240));
+  }
   const bytes = await response.arrayBuffer();
   const contentType = response.headers.get("content-type") || "";
   const charset = (contentType.match(/charset=["']?([^;"'\s]+)/i) || [,"utf-8"])[1];
