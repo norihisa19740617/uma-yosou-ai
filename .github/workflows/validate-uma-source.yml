@@ -50,6 +50,8 @@ jobs:
         run: node tests/jra-archive-pdf-lookup.test.cjs
       - name: Test JRA archive PDF route with Shift_JIS and relative links
         run: node tests/jra-archive-pdf-route.test.cjs
+      - name: Test strict netkeiba race entry parsing
+        run: node tests/netkeiba-race-entry-parser.test.cjs
       - name: Verify live JRA two-week archive index links
         run: |
           node --input-type=module <<'NODE'
@@ -75,33 +77,45 @@ jobs:
             "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
             "Referer": "https://race.netkeiba.com/"
           };
-          const listUrl = "https://race.netkeiba.com/top/race_list_sub.html?kaisai_date=20261213";
-          const listResponse = await fetch(listUrl, { headers, signal: AbortSignal.timeout(30000) });
-          const listBytes = new Uint8Array(await listResponse.arrayBuffer());
-          const listHtml = new TextDecoder("utf-8").decode(listBytes);
-          if (!listResponse.ok) throw new Error("netkeiba race list HTTP " + listResponse.status + " " + listHtml.slice(0, 300));
-          const raceIds = [...new Set([...listHtml.matchAll(/race_id=(\d{12})/g)].map(m => m[1]))];
-          const targetId = raceIds.find(id => id === "202606050411");
-          console.log("NETKEIBA_LIST status=" + listResponse.status + " bytes=" + listBytes.length + " raceIds=" + raceIds.length + " target=" + (targetId || "NOT_FOUND"));
-          if (!targetId) throw new Error("12/13 Nakayama 11R race ID not found in date list");
-          const cardUrl = "https://race.netkeiba.com/race/shutuba.html?race_id=" + targetId;
-          const cardResponse = await fetch(cardUrl, { headers, signal: AbortSignal.timeout(30000) });
-          const cardBytes = new Uint8Array(await cardResponse.arrayBuffer());
-          const cardHtml = new TextDecoder("utf-8").decode(cardBytes);
-          if (!cardResponse.ok) throw new Error("netkeiba shutuba HTTP " + cardResponse.status + " " + cardHtml.slice(0, 300));
-          const horseRows = [...cardHtml.matchAll(/<tr\b[^>]*class=["'][^"']*\bHorseList\b[^"']*["'][^>]*>([\s\S]*?)<\/tr>/gi)];
-          const parsed = horseRows.map((m, i) => {
-            const row = m[1];
-            const no = (row.match(/<td\b[^>]*class=["'][^"']*\bUmaban\d*\b[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1].replace(/<[^>]+>/g,"").trim();
-            const horse = (row.match(/class=["'][^"']*\bHorseName\b[^"']*["'][^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)<\/a>/i) || [,""])[1].replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").trim();
-            return { row:i+1, no, horse, withdrawn:/取消|除外/.test(row.replace(/<[^>]+>/g,"")) };
-          });
-          const valid = parsed.filter(x => /^([1-9]|1[0-8])$/.test(x.no) && x.horse);
-          const uniqueNos = [...new Set(valid.map(x => x.no))];
-          const title = (cardHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [,""])[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-          console.log("NETKEIBA_CARD status=" + cardResponse.status + " bytes=" + cardBytes.length + " content-type=" + cardResponse.headers.get("content-type") + " title=" + title);
-          console.log("NETKEIBA_ROWS total=" + horseRows.length + " parsed=" + valid.length + " uniqueUmaban=" + uniqueNos.length + " rows=" + JSON.stringify(parsed));
-          if (valid.length !== 16 || uniqueNos.length !== 16) throw new Error("Expected 16 unique horse-number/name rows; got " + valid.length + " rows and " + uniqueNos.length + " unique numbers");
+          const getText = (block, name) => {
+            const re = new RegExp('<([a-z][\\\\w:-]*)\\\\b[^>]*class=["\\'][^"\\']*\\\\b' + name + '\\\\b[^"\\']*["\\'][^>]*>([\\\\s\\\\S]*?)<\\\\/\\\\1>', "i");
+            const match = block.match(re);
+            return match ? match[2].replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\\\\s+/g," ").trim() : "";
+          };
+          for (const date of ["20261213", "20261206"]) {
+            const listUrl = "https://race.netkeiba.com/top/race_list_sub.html?kaisai_date=" + date;
+            const listResponse = await fetch(listUrl, { headers, signal: AbortSignal.timeout(30000) });
+            const listHtml = new TextDecoder("utf-8").decode(await listResponse.arrayBuffer());
+            if (!listResponse.ok) throw new Error(date + " netkeiba list HTTP " + listResponse.status);
+            const items = [...listHtml.matchAll(/<li\\\\b([^>]*)>([\\\\s\\\\S]*?)<\\\\/li>/gi)]
+              .filter(m => /\\\\bRaceList_DataItem\\\\b/i.test((m[1].match(/\\\\bclass=["\\']([^"\\']+)["\\']/i)||[,""])[1]||""))
+              .map(m => m[2]);
+            const wantedId = items.flatMap(item => {
+              const ids = [...item.matchAll(/race_id=(\\\\d{12})/g)].map(m => m[1]);
+              return ids.filter(id => id.slice(4,6) === "06" && id.slice(10,12) === "11").map(id => ({id,item}));
+            })[0];
+            if (!wantedId) throw new Error(date + " Nakayama 11R not found in netkeiba date list");
+            const countText = getText(wantedId.item,"RaceList_Itemnumber");
+            const expected = Number((countText.match(/(\\\\d+)\\\\s*頭/)||[])[1]);
+            if (!expected) throw new Error(date + " field size not found: " + countText);
+            const cardResponse = await fetch("https://race.netkeiba.com/race/shutuba.html?race_id=" + wantedId.id, { headers, signal: AbortSignal.timeout(30000) });
+            const cardHtml = new TextDecoder("utf-8").decode(await cardResponse.arrayBuffer());
+            if (!cardResponse.ok) throw new Error(date + " netkeiba card HTTP " + cardResponse.status);
+            const rows = [...cardHtml.matchAll(/<tr\\\\b([^>]*)>([\\\\s\\\\S]*?)<\\\\/tr>/gi)]
+              .filter(m => /\\\\bHorseList\\\\b/i.test((m[1].match(/\\\\bclass=["\\']([^"\\']+)["\\']/i)||[,""])[1]||""))
+              .map(m => m[2]);
+            const parsed = rows.map(row => {
+              const no = (row.match(/<td\\\\b[^>]*class=["\\'][^"\\']*\\\\bUmaban\\\\d*\\\\b[^"\\']*["\\'][^>]*>([\\\\s\\\\S]*?)<\\\\/td>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
+              const horse = (row.match(/class=["\\'][^"\\']*\\\\bHorseName\\\\b[^"\\']*["\\'][^>]*>[\\\\s\\\\S]*?<a\\\\b[^>]*>([\\\\s\\\\S]*?)<\\\\/a>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
+              const jockey = (row.match(/<td\\\\b[^>]*class=["\\'][^"\\']*\\\\bJockey\\\\b[^"\\']*["\\'][^>]*>([\\\\s\\\\S]*?)<\\\\/td>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
+              return {no,horse,jockey};
+            }).filter(x => /^([1-9]|1[0-8])$/.test(x.no) && x.horse);
+            const unique = new Set(parsed.map(x => x.no));
+            if (parsed.length !== expected || unique.size !== expected || parsed.some(x => !x.jockey)) {
+              throw new Error(date + " runner mismatch: expected=" + expected + " parsed=" + parsed.length + " unique=" + unique.size + " missingJockey=" + parsed.filter(x=>!x.jockey).length);
+            }
+            console.log("PASS netkeiba " + date + " Nakayama 11R race_id=" + wantedId.id + " runners=" + parsed.length + " / " + expected + " title=" + getText(wantedId.item,"ItemTitle"));
+          }
           NODE
       - name: Smoke test latest Cloudflare PR preview app and archive PDFs
         if: github.event_name == 'pull_request'
@@ -183,6 +197,18 @@ jobs:
             throw new Error("2026-12-13 Nakayama 11R preview field size mismatch: " + JSON.stringify(racePayload.data));
           }
           console.log("PASS preview /race 2026-12-13 Nakayama 11R: " + racePayload.data.raceName + " / " + racePayload.data.fieldSize + " horses");
+          const entriesUrl = base + "/entries?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const entriesResponse = await fetch(entriesUrl, { signal: AbortSignal.timeout(60000) });
+          const entriesBody = await entriesResponse.text();
+          let entriesPayload = null;
+          try { entriesPayload = JSON.parse(entriesBody); } catch {}
+          if (!entriesResponse.ok || !entriesPayload?.ok || entriesPayload?.data?.entries?.length !== 16) {
+            throw new Error("2026-12-13 Nakayama 11R preview entries failed: HTTP " + entriesResponse.status + " " + entriesBody.slice(0, 1500));
+          }
+          if (!["JRA公式詳細出馬表","netkeiba"].includes(entriesPayload.data.source)) {
+            throw new Error("Unexpected entries source: " + entriesPayload.data.source);
+          }
+          console.log("PASS preview /entries 2026-12-13 Nakayama 11R: " + entriesPayload.data.entries.length + " horses source=" + entriesPayload.data.source);
           NODE
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
