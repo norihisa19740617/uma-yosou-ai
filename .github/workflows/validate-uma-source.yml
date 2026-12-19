@@ -66,10 +66,63 @@ jobs:
             console.log("PASS " + target.date + " " + target.venue + " " + url);
           }
           NODE
-      - name: Smoke test deployed Cloudflare archive PDF preview
+      - name: Smoke test latest Cloudflare PR preview app and archive PDFs
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           node --input-type=module <<'NODE'
-          const base = "https://b2963a3c-uma-baba-api.norihisa-19740617.workers.dev";
+          const api = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`;
+          let base = "";
+          for (let attempt = 0; attempt < 18; attempt++) {
+            const commentsResponse = await fetch(api, {
+              headers: {
+                "Accept": "application/vnd.github+json",
+                "Authorization": "Bearer " + process.env.GITHUB_TOKEN,
+                "X-GitHub-Api-Version": "2022-11-28"
+              }
+            });
+            if (!commentsResponse.ok) throw new Error("GitHub PR comments HTTP " + commentsResponse.status);
+            const comments = await commentsResponse.json();
+            for (const comment of comments.slice().reverse()) {
+              const match = comment.body?.match(/\[cloudflare-bot-data\]: #([A-Za-z0-9+/=]+)/);
+              if (!match) continue;
+              try {
+                const deployment = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
+                const row = deployment.rows?.find(item => item.commit_hash === process.env.EXPECTED_COMMIT);
+                if (row?.deployment_urls?.length) {
+                  base = row.deployment_urls[0].replace(/\/$/, "");
+                  break;
+                }
+              } catch {}
+            }
+            if (base) break;
+            await new Promise(resolve => setTimeout(resolve, 10000));
+          }
+          if (!base) throw new Error("Latest Cloudflare deployment URL for commit " + process.env.EXPECTED_COMMIT + " was not found in the PR comment.");
+          console.log("Testing latest PR deployment: " + base);
+
+          const checks = [
+            { path: "/", type: "text/html", marker: "UMA予想AI" },
+            { path: "/app.js", type: "javascript", marker: "archive-pdf" },
+            { path: "/manifest.webmanifest", type: "json", marker: "name" },
+            { path: "/sw.js", type: "javascript", marker: "serviceWorker" }
+          ];
+          for (const check of checks) {
+            const response = await fetch(base + check.path, { signal: AbortSignal.timeout(30000) });
+            const body = await response.text();
+            const type = response.headers.get("content-type") || "";
+            if (!response.ok) throw new Error(check.path + " HTTP " + response.status + ": " + body.slice(0, 300));
+            if (check.type === "text/html" && !type.toLowerCase().includes("text/html")) throw new Error(check.path + " unexpected content type: " + type);
+            if (check.type === "javascript" && !/(javascript|ecmascript)/i.test(type)) throw new Error(check.path + " unexpected content type: " + type);
+            if (check.type === "json" && !/(json|manifest)/i.test(type)) throw new Error(check.path + " unexpected content type: " + type);
+            if (!body.includes(check.marker)) throw new Error(check.path + " missing expected marker: " + check.marker);
+            console.log("PASS " + check.path + " content-type=" + type + " bytes=" + Buffer.byteLength(body));
+          }
+
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
             const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
