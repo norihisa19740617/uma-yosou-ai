@@ -2373,7 +2373,7 @@ if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceIn
   let pdfDocument=null;
   try{
    const query=new URLSearchParams({date:race.date,venue:race.venue});
-   const response=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/archive-pdf?'+query.toString(),{cache:'no-store'});
+   const response=await fetch((location.hostname.endsWith('.workers.dev')?location.origin:'https://uma-baba-api.norihisa-19740617.workers.dev')+'/archive-pdf?'+query.toString(),{cache:'no-store'});
    if(!response.ok){
     let detail='HTTP '+response.status;
     try{const payload=await response.json();if(payload.error)detail=payload.error;}catch(error){}
