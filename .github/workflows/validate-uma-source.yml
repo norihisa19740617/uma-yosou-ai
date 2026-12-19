@@ -78,36 +78,36 @@ jobs:
             "Referer": "https://race.netkeiba.com/"
           };
           const getText = (block, name) => {
-            const re = new RegExp('<([a-z][\\\\w:-]*)\\\\b[^>]*class=["\\'][^"\\']*\\\\b' + name + '\\\\b[^"\\']*["\\'][^>]*>([\\\\s\\\\S]*?)<\\\\/\\\\1>', "i");
+            const re = new RegExp('<([a-z][\\w:-]*)\\b[^>]*class="[^"]*\\b' + name + '\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/\\1>', "i");
             const match = block.match(re);
-            return match ? match[2].replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\\\\s+/g," ").trim() : "";
+            return match ? match[2].replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ").trim() : "";
           };
           for (const date of ["20261213", "20261206"]) {
             const listUrl = "https://race.netkeiba.com/top/race_list_sub.html?kaisai_date=" + date;
             const listResponse = await fetch(listUrl, { headers, signal: AbortSignal.timeout(30000) });
             const listHtml = new TextDecoder("utf-8").decode(await listResponse.arrayBuffer());
             if (!listResponse.ok) throw new Error(date + " netkeiba list HTTP " + listResponse.status);
-            const items = [...listHtml.matchAll(/<li\\\\b([^>]*)>([\\\\s\\\\S]*?)<\\\\/li>/gi)]
-              .filter(m => /\\\\bRaceList_DataItem\\\\b/i.test((m[1].match(/\\\\bclass=["\\']([^"\\']+)["\\']/i)||[,""])[1]||""))
+            const items = [...listHtml.matchAll(/<li\\b([^>]*)>([\\s\\S]*?)<\\/li>/gi)]
+              .filter(m => /\\bRaceList_DataItem\\b/i.test((m[1].match(/\\bclass="([^"]+)"/i)||[,""])[1]||""))
               .map(m => m[2]);
             const wantedId = items.flatMap(item => {
-              const ids = [...item.matchAll(/race_id=(\\\\d{12})/g)].map(m => m[1]);
+              const ids = [...item.matchAll(/race_id=(\\d{12})/g)].map(m => m[1]);
               return ids.filter(id => id.slice(4,6) === "06" && id.slice(10,12) === "11").map(id => ({id,item}));
             })[0];
             if (!wantedId) throw new Error(date + " Nakayama 11R not found in netkeiba date list");
             const countText = getText(wantedId.item,"RaceList_Itemnumber");
-            const expected = Number((countText.match(/(\\\\d+)\\\\s*頭/)||[])[1]);
+            const expected = Number((countText.match(/(\\d+)\\s*頭/)||[])[1]);
             if (!expected) throw new Error(date + " field size not found: " + countText);
             const cardResponse = await fetch("https://race.netkeiba.com/race/shutuba.html?race_id=" + wantedId.id, { headers, signal: AbortSignal.timeout(30000) });
             const cardHtml = new TextDecoder("utf-8").decode(await cardResponse.arrayBuffer());
             if (!cardResponse.ok) throw new Error(date + " netkeiba card HTTP " + cardResponse.status);
-            const rows = [...cardHtml.matchAll(/<tr\\\\b([^>]*)>([\\\\s\\\\S]*?)<\\\\/tr>/gi)]
-              .filter(m => /\\\\bHorseList\\\\b/i.test((m[1].match(/\\\\bclass=["\\']([^"\\']+)["\\']/i)||[,""])[1]||""))
+            const rows = [...cardHtml.matchAll(/<tr\\b([^>]*)>([\\s\\S]*?)<\\/tr>/gi)]
+              .filter(m => /\\bHorseList\\b/i.test((m[1].match(/\\bclass="([^"]+)"/i)||[,""])[1]||""))
               .map(m => m[2]);
             const parsed = rows.map(row => {
-              const no = (row.match(/<td\\\\b[^>]*class=["\\'][^"\\']*\\\\bUmaban\\\\d*\\\\b[^"\\']*["\\'][^>]*>([\\\\s\\\\S]*?)<\\\\/td>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
-              const horse = (row.match(/class=["\\'][^"\\']*\\\\bHorseName\\\\b[^"\\']*["\\'][^>]*>[\\\\s\\\\S]*?<a\\\\b[^>]*>([\\\\s\\\\S]*?)<\\\\/a>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
-              const jockey = (row.match(/<td\\\\b[^>]*class=["\\'][^"\\']*\\\\bJockey\\\\b[^"\\']*["\\'][^>]*>([\\\\s\\\\S]*?)<\\\\/td>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
+              const no = (row.match(/<td\\b[^>]*class="[^"]*\\bUmaban\\d*\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/td>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
+              const horse = (row.match(/class="[^"]*\\bHorseName\\b[^"]*"[^>]*>[\\s\\S]*?<a\\b[^>]*>([\\s\\S]*?)<\\/a>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
+              const jockey = (row.match(/<td\\b[^>]*class="[^"]*\\bJockey\\b[^"]*"[^>]*>([\\s\\S]*?)<\\/td>/i)||[,""])[1].replace(/<[^>]+>/g,"").trim();
               return {no,horse,jockey};
             }).filter(x => /^([1-9]|1[0-8])$/.test(x.no) && x.horse);
             const unique = new Set(parsed.map(x => x.no));
