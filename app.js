@@ -1473,7 +1473,7 @@ loadTrackConditions();
 // JRA公式の詳細出馬表を取得し、全頭確認後に一括登録する
 let lastJraEntriesLookupKey = '';
 let jraEntriesLookupBusy = false;
-function showJraEntriesPanel(entries, expectedCount, key) {
+function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公式') {
   let panel = document.getElementById('umaJraEntriesPanel');
   if (!panel) {
     panel = document.createElement('section');
@@ -1483,13 +1483,13 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   }
   panel.textContent = '';
   const title = document.createElement('b');
-  title.textContent = 'JRA公式出馬表（自動取得）';
+  title.textContent = sourceLabel + '出馬表（自動取得）';
   panel.appendChild(title);
   const note = document.createElement('p');
   note.className = 'muted';
   const profileCount = entries.filter(entry => entry.profileCname).length;
   const ratingCount = entries.filter(entry => entry.rating).length;
-  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
+  note.textContent = sourceLabel + 'から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
   panel.appendChild(note);
   const header = document.createElement('div');
   header.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1.25fr) 66px minmax(0,1fr);gap:5px;margin-top:10px;font-size:11px;color:var(--muted);';
@@ -1522,7 +1522,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     });
     row.append(no,name,rating,jockey);
     panel.appendChild(row);
-    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active'});
+    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active',frameNo:entry.frameNo || '',sexAge:entry.sexAge || '',weightCarried:entry.weightCarried || ''});
   });
   const withdrawn = rows.filter(row => row.status !== 'active');
   if (withdrawn.length) {
@@ -1565,14 +1565,14 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       const sourceRow = rows.find(row => row.no.value.trim() === entry.no);
       const profileCname = sourceRow ? sourceRow.profileCname : '';
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
-      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
+      if (old) { if (sourceLabel !== 'netkeiba保存データ' || !old.jockey) old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (sourceRow) { if (sourceRow.frameNo) old.frameNo = sourceRow.frameNo; if (sourceRow.sexAge) old.sexAge = sourceRow.sexAge; if (sourceRow.weightCarried) old.weightCarried = sourceRow.weightCarried; } if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,frameNo:sourceRow?.frameNo || '',sexAge:sourceRow?.sexAge || '',weightCarried:sourceRow?.weightCarried || '',rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
     persist();
-    $('importResult').textContent = 'JRA公式出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
+    $('importResult').textContent = sourceLabel + '出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
     register.disabled = true;
     register.textContent = '登録済み';
   };
@@ -1592,10 +1592,11 @@ async function maybeAutoFetchJraEntries(raceData) {
     status.className = 'muted';
     $('imagePreview').insertAdjacentElement('afterend', status);
   }
-  status.textContent = 'JRA公式から出馬表を自動取得しています…';
+  status.textContent = '出馬表を自動取得しています…';
   try {
     const query = new URLSearchParams({date,venue,no});
-    const url = 'https://uma-baba-api.norihisa-19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
+    const apiBase = location.hostname.endsWith('.workers.dev') ? location.origin : 'https://uma-baba-api.norihisa-19740617.workers.dev';
+    const url = apiBase + '/entries?' + query.toString() + '&_=' + Date.now();
     const response = await fetch(url,{cache:'no-store'});
     const result = await response.json();
     if (key !== [$('raceDate').value,$('venue').value,$('raceNo').value].join('|')) return;
@@ -1609,10 +1610,12 @@ async function maybeAutoFetchJraEntries(raceData) {
     if (!expected || result.data.entries.length !== expected) {
       throw new Error('出走頭数が一致しないため登録候補にしません。');
     }
-    status.textContent = 'JRA公式出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
-    showJraEntriesPanel(result.data.entries,expected,key);
+    const sourceLabel = result.data.source === 'netkeiba保存データ' ? 'netkeiba保存データ' : result.data.source === 'netkeiba' ? 'netkeiba' : 'JRA公式';
+    const snapshotDateLabel = result.data.sourceFetchedAt ? '（取得日 ' + String(result.data.sourceFetchedAt).slice(0,10) + '）' : '';
+    status.textContent = sourceLabel + snapshotDateLabel + '出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
+    showJraEntriesPanel(result.data.entries,expected,key,sourceLabel);
   } catch (error) {
-    status.textContent = 'JRA公式出馬表：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
+    status.textContent = '出馬表の自動取得：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
   } finally {
     jraEntriesLookupBusy = false;
     const current = [$('raceDate').value,$('venue').value,$('raceNo').value].join('|');
@@ -2247,7 +2250,8 @@ async function maybeAutoFetchRaceInfo(){
  raceLookupBusy=true;
  try{
   const query=new URLSearchParams({date,venue,no});
-  const apiUrl='https://uma-baba-api.norihisa-19740617.workers.dev/race?'+query.toString()+'&_='+Date.now();
+  const apiBase=location.hostname.endsWith('.workers.dev')?location.origin:'https://uma-baba-api.norihisa-19740617.workers.dev';
+  const apiUrl=apiBase+'/race?'+query.toString()+'&_='+Date.now();
   const response=await fetch(apiUrl,{cache:'no-store'});
   const result=await response.json();
   if(!response.ok||!result.ok||!result.data)throw new Error((result.error||'レース情報を取得できませんでした。')+'（HTTP '+response.status+'／'+response.url+'）');
@@ -2330,3 +2334,102 @@ if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceIn
   finally{fileInput.value='';}
  });
 })();
+
+// JRA公式の過去出馬表PDFから、対象レースの列だけを切り出して既存OCRへ渡す。
+// PDFの内容は自動登録せず、既存の候補確認画面で必ず人が照合する。
+(()=>{
+ const imageInput=$('imageInput');
+ if(!imageInput||!umaOcrButton)return;
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='JRA公式の過去出馬表PDFを取得して読み取る';
+ button.className='btn secondary';
+ button.style.cssText='display:block;width:100%;margin:10px 0;padding:12px;font-size:14px;';
+ const status=document.createElement('p');
+ status.className='muted';
+ status.setAttribute('aria-live','polite');
+ status.style.cssText='margin:6px 0 10px;';
+ umaOcrButton.insertAdjacentElement('beforebegin',button);
+ button.insertAdjacentElement('afterend',status);
+
+ async function loadPdfJs(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  const script=document.createElement('script');
+  script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  document.head.appendChild(script);
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(new Error('PDF読み取りライブラリを読み込めませんでした。'));});
+  if(!window.pdfjsLib)throw new Error('PDF読み取りライブラリが利用できません。');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return window.pdfjsLib;
+ }
+
+ button.onclick=async()=>{
+  if(button.disabled||umaOcrButton.disabled)return;
+  const race=currentRaceFormData();
+  const raceNo=Number.parseInt(String(race.no||'').replace(/R/ig,''),10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(race.date||'')||!race.venue||!Number.isInteger(raceNo)||raceNo<1||raceNo>12){
+   status.textContent='開催日・競馬場・1〜12Rを先に設定してください。';
+   return;
+  }
+  button.disabled=true;
+  button.textContent='JRA公式PDFを取得中…';
+  status.textContent=race.date+' '+race.venue+' '+raceNo+'Rの公式PDFを確認しています。';
+  let pdfDocument=null;
+  try{
+   const query=new URLSearchParams({date:race.date,venue:race.venue});
+   const response=await fetch((location.hostname.endsWith('.workers.dev')?location.origin:'https://uma-baba-api.norihisa-19740617.workers.dev')+'/archive-pdf?'+query.toString(),{cache:'no-store'});
+   if(!response.ok){
+    let detail='HTTP '+response.status;
+    try{const payload=await response.json();if(payload.error)detail=payload.error;}catch(error){}
+    throw new Error('JRA公式PDFを取得できませんでした：'+detail);
+   }
+   const contentType=(response.headers.get('content-type')||'').toLowerCase();
+   if(!contentType.includes('application/pdf'))throw new Error('取得データがPDF形式ではありません。');
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')throw new Error('PDFデータの形式を確認できません。');
+   status.textContent='PDFを取得しました。対象ページとレース列を切り出しています…';
+   const pdfjs=await loadPdfJs();
+   pdfDocument=await pdfjs.getDocument({data:bytes}).promise;
+   const pageNumber=Math.floor((raceNo-1)/4)+1;
+   const columnIndex=(raceNo-1)%4;
+   if(pageNumber>pdfDocument.numPages)throw new Error('対象レースのページがPDF内にありません。');
+   const page=await pdfDocument.getPage(pageNumber);
+   const baseViewport=page.getViewport({scale:1});
+   const scale=Math.min(2.2,Math.sqrt(12000000/(baseViewport.width*baseViewport.height)));
+   const viewport=page.getViewport({scale});
+   const pageCanvas=document.createElement('canvas');
+   pageCanvas.width=Math.ceil(viewport.width);
+   pageCanvas.height=Math.ceil(viewport.height);
+   const pageContext=pageCanvas.getContext('2d',{willReadFrequently:true});
+   if(!pageContext)throw new Error('PDFページの画像化を開始できません。');
+   await page.render({canvasContext:pageContext,viewport}).promise;
+   // JRA公式PDFは1ページ4レース列。列の開始比率は実PDFのページ画像で確認済み。
+   const columnStarts=[0.025,0.265,0.503,0.740];
+   const cropX=Math.max(0,Math.floor(pageCanvas.width*columnStarts[columnIndex]));
+   const cropWidth=Math.min(pageCanvas.width-cropX,Math.floor(pageCanvas.width*0.22));
+   if(cropWidth<100)throw new Error('対象レース列の切り出し範囲が不正です。');
+   const cropCanvas=document.createElement('canvas');
+   cropCanvas.width=cropWidth;
+   cropCanvas.height=pageCanvas.height;
+   const cropContext=cropCanvas.getContext('2d');
+   if(!cropContext)throw new Error('対象レース列の画像を作成できません。');
+   cropContext.drawImage(pageCanvas,cropX,0,cropWidth,pageCanvas.height,0,0,cropWidth,pageCanvas.height);
+   const blob=await new Promise(resolve=>cropCanvas.toBlob(resolve,'image/png'));
+   if(!blob||blob.size===0)throw new Error('OCR用画像を作成できませんでした。');
+   const imageFile=new File([blob],'jra-'+race.date+'-'+race.venue+'-'+raceNo+'R.png',{type:'image/png'});
+   const transfer=new DataTransfer();
+   transfer.items.add(imageFile);
+   imageInput.files=transfer.files;
+   imageInput.dispatchEvent(new Event('change',{bubbles:true}));
+   status.textContent='対象ページ '+pageNumber+'／3・'+raceNo+'Rの列を切り出しました。既存OCRで候補を作成します。';
+   umaOcrButton.click();
+  }catch(error){
+   status.textContent=String(error.message||error);
+  }finally{
+   if(pdfDocument){try{await pdfDocument.destroy();}catch(error){}}
+   button.disabled=false;
+   button.textContent='JRA公式の過去出馬表PDFを取得して読み取る';
+  }
+ };
+})();
+
