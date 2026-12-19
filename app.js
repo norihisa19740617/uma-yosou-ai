@@ -2247,7 +2247,8 @@ async function maybeAutoFetchRaceInfo(){
  raceLookupBusy=true;
  try{
   const query=new URLSearchParams({date,venue,no});
-  const apiUrl='https://uma-baba-api.norihisa-19740617.workers.dev/race?'+query.toString()+'&_='+Date.now();
+  const apiBase=location.hostname.endsWith('.workers.dev')?location.origin:'https://uma-baba-api.norihisa-19740617.workers.dev';
+  const apiUrl=apiBase+'/race?'+query.toString()+'&_='+Date.now();
   const response=await fetch(apiUrl,{cache:'no-store'});
   const result=await response.json();
   if(!response.ok||!result.ok||!result.data)throw new Error((result.error||'レース情報を取得できませんでした。')+'（HTTP '+response.status+'／'+response.url+'）');
