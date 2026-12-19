@@ -1595,7 +1595,8 @@ async function maybeAutoFetchJraEntries(raceData) {
   status.textContent = '出馬表を自動取得しています…';
   try {
     const query = new URLSearchParams({date,venue,no});
-    const url = 'https://uma-baba-api.norihisa-19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
+    const apiBase = location.hostname.endsWith('.workers.dev') ? location.origin : 'https://uma-baba-api.norihisa-19740617.workers.dev';
+    const url = apiBase + '/entries?' + query.toString() + '&_=' + Date.now();
     const response = await fetch(url,{cache:'no-store'});
     const result = await response.json();
     if (key !== [$('raceDate').value,$('venue').value,$('raceNo').value].join('|')) return;
