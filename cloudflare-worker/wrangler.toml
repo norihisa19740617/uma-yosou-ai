@@ -5,6 +5,3 @@ preview_urls = true
 
 [observability]
 enabled = true
-
-[assets]
-directory = "../"
