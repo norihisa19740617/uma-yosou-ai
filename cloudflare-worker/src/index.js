@@ -571,6 +571,7 @@ async function getRaceEntries(date, venue, raceNo) {
     jraError = String(error.message || error);
   }
 
+  // 保存データは検証済みの開催日・競馬場・R番号に完全一致した場合だけ使用する。
   const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
   if (cached) {
     return {
