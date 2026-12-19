@@ -175,6 +175,24 @@ jobs:
             throw new Error("Unexpected entries source: " + entriesPayload.data.source);
           }
           console.log("PASS preview /entries 2026-12-13 Nakayama 11R: " + entriesPayload.data.entries.length + " horses source=" + entriesPayload.data.source);
+          const raceUrl1206 = base + "/race?date=2026-12-06&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const raceResponse1206 = await fetch(raceUrl1206, { signal: AbortSignal.timeout(60000) });
+          const raceBody1206 = await raceResponse1206.text();
+          let racePayload1206 = null;
+          try { racePayload1206 = JSON.parse(raceBody1206); } catch {}
+          if (!raceResponse1206.ok || !racePayload1206?.ok || racePayload1206.data?.raceId !== "202606050211") {
+            throw new Error("2026-12-06 Nakayama 11R preview lookup failed: HTTP " + raceResponse1206.status + " " + raceBody1206.slice(0, 1200));
+          }
+          const entriesUrl1206 = base + "/entries?date=2026-12-06&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const entriesResponse1206 = await fetch(entriesUrl1206, { signal: AbortSignal.timeout(60000) });
+          const entriesBody1206 = await entriesResponse1206.text();
+          let entriesPayload1206 = null;
+          try { entriesPayload1206 = JSON.parse(entriesBody1206); } catch {}
+          if (!entriesResponse1206.ok || !entriesPayload1206?.ok || entriesPayload1206.data?.entries?.length !== 16 ||
+              entriesPayload1206.data.source !== "netkeiba保存データ") {
+            throw new Error("2026-12-06 Nakayama 11R preview entries failed: HTTP " + entriesResponse1206.status + " " + entriesBody1206.slice(0, 1200));
+          }
+          console.log("PASS preview /race and /entries 2026-12-06 Nakayama 11R: 16 horses");
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
             const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
