@@ -89,6 +89,7 @@ jobs:
               " name=" + result.race.raceName + " " + result.race.surface + result.race.distance +
               " field=" + result.race.fieldSize + " parsed=" + parsed.parsedCount +
               " candidateRows=" + parsed.candidateRows);
+            console.log("CACHE_DATA_" + date + "=" + JSON.stringify({race:result.race,entries:parsed.entries}));
           }
           NODE
       - name: Smoke test latest Cloudflare PR preview app and archive PDFs
