@@ -7,3 +7,6 @@ enabled = true
 # Trigger Cloudflare Workers Builds from the latest main branch commit.
 
 [previews]
+
+[assets]
+directory = "./"
