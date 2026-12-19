@@ -483,20 +483,34 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
   const compactDate = date.replace(/-/g, "");
   const wantedVenue = VENUE_CODES[venue];
   const wantedNumber = raceNo.replace("R", "").padStart(2, "0");
-  const listUrl = NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate;
-  const list = await fetchNetkeibaHtml(listUrl);
-  const items = [...list.html.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/gi)]
-    .filter(match => /\bRaceList_DataItem\b/i.test((match[1].match(/\bclass=["']([^"']+)["']/i) || [,""])[1] || ""))
-    .map(match => match[2]);
+  const listUrls = [
+    NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate,
+    NETKEIBA_BASE + "/top/race_list.html?kaisai_date=" + compactDate
+  ];
+  let list = null;
   let selectedItem = null;
   let raceId = "";
-  for (const item of items) {
-    const ids = [...item.matchAll(/race_id=(\d{12})/g)].map(match => match[1]);
-    const found = ids.find(id => id.slice(4,6) === wantedVenue && id.slice(10,12) === wantedNumber);
-    if (found) { selectedItem = item; raceId = found; break; }
+  const listErrors = [];
+  for (const listUrl of listUrls) {
+    try {
+      const candidate = await fetchNetkeibaHtml(listUrl);
+      const items = [...candidate.html.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/gi)]
+        .filter(match => /\bRaceList_DataItem\b/i.test((match[1].match(/\bclass=["']([^"']+)["']/i) || [,""])[1] || ""))
+        .map(match => match[2]);
+      for (const item of items) {
+        const ids = [...item.matchAll(/race_id=(\d{12})/g)].map(match => match[1]);
+        const found = ids.find(id => id.slice(4,6) === wantedVenue && id.slice(10,12) === wantedNumber);
+        if (found) { list = candidate; selectedItem = item; raceId = found; break; }
+      }
+      if (selectedItem) break;
+      listErrors.push(listUrl + ": 対象レースIDなし（一覧項目 " + items.length + "件）");
+    } catch (error) {
+      listErrors.push(String(error.message || error));
+    }
   }
-  if (!selectedItem || !raceId) {
-    throw new Error("netkeibaの" + date + "開催一覧で" + venue + " " + raceNo + "を確認できませんでした。");
+  if (!selectedItem || !raceId || !list) {
+    throw new Error("netkeibaの" + date + "開催一覧で" + venue + " " + raceNo +
+      "を確認できませんでした。取得診断：" + listErrors.join(" / "));
   }
   const raceName = netkeibaClassText(selectedItem, "ItemTitle");
   const timeText = netkeibaClassText(selectedItem, "RaceList_Itemtime");
