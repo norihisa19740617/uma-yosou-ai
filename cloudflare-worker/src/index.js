@@ -483,6 +483,7 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
   const compactDate = date.replace(/-/g, "");
   const wantedVenue = VENUE_CODES[venue];
   const wantedNumber = raceNo.replace("R", "").padStart(2, "0");
+  // race_list_subがエッジ側で拒否された場合は、通常の開催一覧ページも順に試す。
   const listUrls = [
     NETKEIBA_BASE + "/top/race_list_sub.html?kaisai_date=" + compactDate,
     NETKEIBA_BASE + "/top/race_list.html?kaisai_date=" + compactDate
