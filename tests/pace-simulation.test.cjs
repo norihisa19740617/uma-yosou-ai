@@ -118,13 +118,16 @@ context.effectiveHistoryField = () => 0;
 context.effectiveDraw = () => 0;
 context.effectivePace = () => 0;
 const unratedScore = context.score({ rating: "" });
-const ratedScore = context.score({ rating: "109" });
-assert.equal(unratedScore, 37, "unconfirmed rating must retain the independent 85-point provisional score");
-assert.ok(Math.abs(ratedScore - (37 + 10.875)) < 0.0001, "confirmed JRA rating must add its converted points");
-assert.equal(context.ratingPoints({ rating: "109" }), 10.875, "rating conversion uses the agreed 15-point scale");
+const unverifiedScore = context.score({ rating: "109" });
+const ratedScore = context.score({ rating: "109", ratingSource: "JRA公式プレレーティング" });
+assert.equal(unratedScore, 37, "missing rating must retain the independent 85-point provisional score");
+assert.equal(unverifiedScore, 37, "a numeric rating without verified JRA source must not affect score");
+assert.ok(Math.abs(ratedScore - (37 + 10.875)) < 0.0001, "verified JRA rating must add its converted points");
+assert.equal(context.ratingPoints({ rating: "109", ratingSource: "JRA公式プレレーティング" }), 10.875, "rating conversion uses the agreed 15-point scale");
+assert.equal(context.ratingPoints({ rating: "109", ratingSource: "手入力" }), null, "manual ratings must not be treated as verified JRA ratings");
 assert.equal(context.ratingPoints({ rating: "" }), null, "missing rating must remain unconfirmed");
-assert.equal(context.score({ rating: "80" }), 37, "rating 80 contributes zero points");
-assert.equal(context.score({ rating: "120" }), 52, "rating conversion is capped at 15 points");
+assert.equal(context.score({ rating: "80", ratingSource: "JRA公式プレレーティング" }), 37, "rating 80 contributes zero points");
+assert.equal(context.score({ rating: "120", ratingSource: "JRA公式プレレーティング" }), 52, "rating conversion is capped at 15 points");
 
 
 context.horses = [
