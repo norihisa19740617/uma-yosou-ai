@@ -3,10 +3,13 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const source = fs.readFileSync("app.js", "utf8");
+const scoreStart = source.indexOf("function rawScore(h){");
+const scoreEnd = source.indexOf("function styleLabel(h){", scoreStart);
 const helperStart = source.indexOf("function firstRecordedCornerRate(run){");
 const helperEnd = source.indexOf("function markFor(i){", helperStart);
 const impactStart = source.indexOf("function paceImpact(style,scenario){");
 const impactEnd = source.indexOf("function impactText", impactStart);
+assert(scoreStart >= 0 && scoreEnd > scoreStart, "score helper block exists");
 assert(helperStart >= 0 && helperEnd > helperStart, "pace helper block exists");
 assert(impactStart >= 0 && impactEnd > impactStart, "pace impact function exists");
 
@@ -16,6 +19,7 @@ const dom = {
 };
 const context = vm.createContext({ horses: [], Math, Number, $: id => dom[id] });
 vm.runInContext(
+  source.slice(scoreStart, scoreEnd) + "\n" +
   source.slice(helperStart, helperEnd) + "\n" +
   source.slice(impactStart, impactEnd),
   context
