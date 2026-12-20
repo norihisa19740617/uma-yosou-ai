@@ -387,7 +387,7 @@ function effectiveDraw(h){
 function rawScore(h){
  return rawAbility(h)+['course','form'].reduce((sum,key)=>sum+Math.max(0,effectiveHistoryField(h,key)),0)+['condition','jockeyScore','bias'].reduce((sum,key)=>sum+Math.max(0,Number(h[key])||0),0)+effectiveDraw(h)+effectivePace(h);
 }
-function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
+function ratingPoints(h){const r=Number(h.rating);if(h.ratingSource!=='JRA公式プレレーティング'||!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
 // UMA独自評価85点に、確認済みJRA公式レーティング換算点（最大15点）を加算する。
 // レーティング未確認時は独自評価のみを暫定点として扱い、100点換算で水増ししない。
 function score(h){return rawScore(h)+(ratingPoints(h)??0);}
