@@ -108,18 +108,19 @@ assert.equal(context.paceAdjustment(context.horses[0]), -1);
 assert.equal(context.effectivePace({ pace: 5, runningStyle: "escape" }), 4);
 assert.equal(context.effectivePace({ runningStyle: "unknown" }), 5, "missing base score uses neutral 5");
 
-// JRAレーティングの有無で総合評価の計算方法を変えない。
-// rawScoreが同じなら、レーティング有無に関係なく同じ100点換算になる。
+// UMA独自85点にJRA公式レーティング換算点（最大15点）を加算する。
 context.rawAbility = () => 37;
 context.effectiveHistoryField = () => 0;
 context.effectiveDraw = () => 0;
 context.effectivePace = () => 0;
 const unratedScore = context.score({ rating: "" });
 const ratedScore = context.score({ rating: "109" });
-assert.ok(Math.abs(unratedScore - (37 / 85 * 100)) < 0.0001);
-assert.ok(Math.abs(ratedScore - unratedScore) < 0.0001, "JRA rating must not change the total score");
-assert.equal(context.ratingPoints({ rating: "109" }), 10.875, "rating remains available as a separate reference value");
-assert.equal(context.ratingPoints({ rating: "" }), null);
+assert.equal(unratedScore, 37, "unconfirmed rating must retain the independent 85-point provisional score");
+assert.ok(Math.abs(ratedScore - (37 + 10.875)) < 0.0001, "confirmed JRA rating must add its converted points");
+assert.equal(context.ratingPoints({ rating: "109" }), 10.875, "rating conversion uses the agreed 15-point scale");
+assert.equal(context.ratingPoints({ rating: "" }), null, "missing rating must remain unconfirmed");
+assert.equal(context.score({ rating: "80" }), 37, "rating 80 contributes zero points");
+assert.equal(context.score({ rating: "120" }), 52, "rating conversion is capped at 15 points");
 
 
 context.horses = [
