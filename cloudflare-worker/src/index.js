@@ -949,6 +949,8 @@ const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
   // is independently verified and contains the complete past-performance table.
   ["pw01dud102021104873/3E", ["sj01ude102021104873/B3"]],
+  // レヴォントゥレット: desktop profile returned HTTP 403; verified JRA mobile profile contains the full past-run table.
+  ["pw01dud102021103717/8A", ["sj01ude102021103717/FF"]],
   ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]],
   // モックモック: official JRA desktop/mobile profile aliases independently verified.
   ["pw01dud102020100061/78", ["sj01ude102020100061/ED"]],
