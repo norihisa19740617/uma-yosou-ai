@@ -27,3 +27,40 @@ assert.deepEqual(JSON.parse(JSON.stringify(parseJraCornerPositionsForHorse(offic
   "モックモック（馬番11）のJRA公式通過順位は10-10-11-7");
 
 console.log("PASS JRA mobile corner parser: Aso Stakes official horse positions 8, 7, 11");
+
+
+// Regression: a non-numeric/unrecognized margin must not discard independently
+// available official corner positions from the same JRA mobile result row.
+const marginParserStart = source.indexOf("function parseJraRaceMargins(");
+const marginParserEnd = source.indexOf("\nasync function fetchJraRaceMargins(", marginParserStart);
+assert.ok(marginParserStart >= 0 && marginParserEnd > marginParserStart,
+  "JRA result-page parser must exist");
+const parserContext = {
+  jraCellText: value => String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim(),
+  jraMarginLengths: () => null,
+  normalizeJraHorseName: value => String(value || "").replace(/[\\s　]+/g, "")
+};
+vm.createContext(parserContext);
+vm.runInContext(functionSource + "\\n" + source.slice(marginParserStart, marginParserEnd) +
+  "\\nthis.parseJraRaceMargins = parseJraRaceMargins;", parserContext);
+const mobileResultFixture = `
+<table>
+<tr><td>1</td><td>8</td><td>8</td><td>メイショウズイウン 1番人気 1:50.0 / 不明 / 35.5 500kg</td></tr>
+<tr><td>2</td><td>7</td><td>7</td><td>モンブランミノル 2番人気 1:50.1 / 不明 / 35.6 510kg</td></tr>
+</table>
+<div>コーナー通過順位
+1コーナー 7,8
+2コーナー 7,8
+3コーナー 7,8
+4コーナー 7,8
+払戻金</div>`;
+const parsedMobile = parserContext.parseJraRaceMargins(mobileResultFixture);
+const preservedHorse8 = parsedMobile.get("メイショウズイウン");
+const preservedHorse7 = parsedMobile.get("モンブランミノル");
+assert.deepEqual(JSON.parse(JSON.stringify(preservedHorse8.cornerPositions)), [2,2,2,2]);
+assert.deepEqual(JSON.parse(JSON.stringify(preservedHorse7.cornerPositions)), [1,1,1,1]);
+assert.equal(preservedHorse8.marginFetched, false);
+assert.equal(preservedHorse8.paceFetched, true);
+assert.equal(preservedHorse7.paceFetched, true);
+
+console.log("PASS JRA mobile result parser: pace positions survive unparseable margins");
