@@ -45,8 +45,8 @@ vm.runInContext(functionSource + "\n" + source.slice(marginParserStart, marginPa
   "\nthis.parseJraRaceMargins = parseJraRaceMargins;", parserContext);
 const mobileResultFixture = `
 <table>
-<tr><td>1</td><td>8</td><td>8</td><td>メイショウズイウン 1番人気 1:50.0 / 不明 / 35.5 500kg</td></tr>
-<tr><td>2</td><td>7</td><td>7</td><td>モンブランミノル 2番人気 1:50.1 / 不明 / 35.6 510kg</td></tr>
+<tr><td>1</td><td>7</td><td>7</td><td>モンブランミノル 1番人気 1:50.0 / 不明 / 35.5 510kg</td></tr>
+<tr><td>2</td><td>8</td><td>8</td><td>メイショウズイウン 2番人気 1:50.1 / 不明 / 35.6 500kg</td></tr>
 </table>
 <div>コーナー通過順位
 1コーナー 7,8
