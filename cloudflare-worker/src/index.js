@@ -782,7 +782,7 @@ function parseJraCornerPositionsForHorse(cornerSection, horseNo) {
   for (const section of sections) {
     let rank = 1;
     let horsePosition = null;
-    const groups = [...section[2].matchAll(/\((\d+(?:\s*,\s*\d+)*)\)|(\d+)/g)];
+    const groups = [...section[2].matchAll(/\(\s*\*?\s*(\d+(?:\s*,\s*\d+)*)\s*\)|(\d+)/g)];
     for (const group of groups) {
       const members = (group[1] || group[2]).split(",").map(Number);
       if (members.includes(Number(horseNo))) horsePosition = rank;
