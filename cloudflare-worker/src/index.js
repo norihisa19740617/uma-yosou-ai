@@ -346,7 +346,7 @@ function parseJraRaceEntries(html, expectedCount) {
     const nameAnchor = nameBlock.match(/<a\b([^>]*)>([\s\S]*?)<\/a>/i);
     const name = nameAnchor ? htmlText(nameAnchor[2]) : "";
     const horseHref = nameAnchor ? (nameAnchor[1].match(/href=["']([^"']+)["']/i) || [])[1] || "" : "";
-    const horseCnameMatch = horseHref.replace(/&amp;/g, "&").match(/[?&]CNAME=(pw01dud[^&"'#]+)/i);
+    const horseCnameMatch = horseHref.replace(/&amp;/g, "&").match(/[?&]CNAME=((?:pw01dud|sj01ude)[^&"'#]+)/i);
     const profileCname = horseCnameMatch ? decodeURIComponent(horseCnameMatch[1]) : "";
     const jockeyText = classCellText(row, "jockey");
     // JRA詳細出馬表では騎手セル末尾にプレレーティングが付く形式を確認。
