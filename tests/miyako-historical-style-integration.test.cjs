@@ -88,6 +88,7 @@ async function fetchJraPage(cname, profile) {
   for (const [no, expected] of Object.entries(expectedMiyako)) {
     const row = byHorseNo.get(Number(no));
     assert.ok(row, "official result row exists for horse " + no);
+    if (Number(no) === 3) console.log("DEBUG HORSE 3 " + JSON.stringify({horseNo:row.horseNo,cornerNumbers:row.cornerNumbers,cornerPositions:row.cornerPositions,cornerOrderText:row.cornerOrderText}));
     assert.deepEqual(Array.from(row.cornerPositions || []), expected,
       "official corner positions for Miyako horse " + no);
     assert.equal(row.paceFetched, true, "pace data flag for horse " + no);
