@@ -7,10 +7,9 @@ on:
     paths:
       - "tests/miyako-historical-style-integration.test.cjs"
       - ".github/workflows/verify-miyako-pipeline.yml"
-  pull_request:
-    paths:
-      - "tests/miyako-historical-style-integration.test.cjs"
-      - ".github/workflows/verify-miyako-pipeline.yml"
+concurrency:
+  group: miyako-pipeline-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   miyako-integration:
