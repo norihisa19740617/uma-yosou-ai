@@ -236,7 +236,10 @@ jobs:
         run: node tests/jra-trifecta-result-parser.test.cjs
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
+      # The expanded multi-year cohort requires hundreds of JRA result-page requests.
+      # Keep it manually runnable so every PR does not repeatedly load the official site.
       - name: Backtest JRA historical pace styles
+        if: github.event_name == 'workflow_dispatch'
         run: node tests/pace-history-backtest.integration.cjs
 
 # Trigger validation for the flexible pace scenario backtest.
