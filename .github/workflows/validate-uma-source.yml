@@ -180,6 +180,34 @@ jobs:
             throw new Error("Cached entries are missing snapshot provenance: " + JSON.stringify(entriesPayload.data));
           }
           console.log("PASS preview /entries 2026-12-13 Nakayama 11R: " + entriesPayload.data.entries.length + " horses source=" + entriesPayload.data.source);
+
+          async function probeJraProfiles(label, entries) {
+            const linked = entries.filter(entry => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(entry.profileCname || ""));
+            console.log("CHECK " + label + " JRA profile links: " + linked.length + "/" + entries.length);
+            if (!linked.length) {
+              console.warn("UNVERIFIED " + label + ": no JRA profile CNAMEs were attached to the historical entry list.");
+              return;
+            }
+            const sample = linked.slice(0, 3);
+            const url = base + "/profiles?cname=" + encodeURIComponent(sample.map(entry => entry.profileCname).join(","));
+            const response = await fetch(url, { signal: AbortSignal.timeout(90000) });
+            const body = await response.text();
+            let payload = null;
+            try { payload = JSON.parse(body); } catch {}
+            if (!response.ok || !payload?.ok || !Array.isArray(payload.data?.profiles)) {
+              throw new Error(label + " JRA profile probe failed: HTTP " + response.status + " " + body.slice(0, 1000));
+            }
+            const usable = payload.data.profiles.filter(profile => profile.ok && Array.isArray(profile.runs) && profile.runs.length > 0);
+            const errors = payload.data.profiles.map(profile => profile.error || "").filter(Boolean);
+            if (!usable.length && errors.length && errors.every(error => /HTTP 403/.test(error))) {
+              console.warn("SKIP " + label + " JRA profile content: upstream JRA HTTP 403 for sampled profiles.");
+              return;
+            }
+            if (!usable.length) throw new Error(label + " JRA profile probe returned no usable past-run histories: " + JSON.stringify(payload.data.profiles));
+            console.log("PASS " + label + " JRA profiles: " + usable.length + "/" + sample.length + " sampled horses have past-run histories");
+          }
+          await probeJraProfiles("2026-12-13 Nakayama 11R", entriesPayload.data.entries);
+
           const raceUrl1206 = base + "/race?date=2026-12-06&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse1206 = await fetch(raceUrl1206, { signal: AbortSignal.timeout(60000) });
           const raceBody1206 = await raceResponse1206.text();
@@ -198,6 +226,7 @@ jobs:
             throw new Error("2026-12-06 Nakayama 11R preview entries failed: HTTP " + entriesResponse1206.status + " " + entriesBody1206.slice(0, 1200));
           }
           console.log("PASS preview /race and /entries 2026-12-06 Nakayama 11R: 16 horses");
+          await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
             const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
