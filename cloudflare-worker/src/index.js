@@ -600,7 +600,7 @@ async function getRaceEntries(date, venue, raceNo) {
         snapshot:true,
         sourceFetchedAt:cached.race.fetchedAt
       },
-      diagnostics:{ jraFallbackReason:jraError, cacheSnapshot:true }
+      diagnostics:{ jraFallbackReason:jraError, cacheSnapshot:true, jraProfileLinkCount:entries.filter(entry=>entry.profileCname).length }
     };
   }
 
@@ -626,7 +626,7 @@ async function getRaceEntries(date, venue, raceNo) {
   return {
     ok:true,
     data:{ race:fallback.race, entries, count:entries.length, source:"netkeiba" },
-    diagnostics:{ jraFallbackReason:jraError }
+    diagnostics:{ jraFallbackReason:jraError, jraProfileLinkCount:entries.filter(entry=>entry.profileCname).length }
   };
 }
 
