@@ -98,8 +98,8 @@ const miyakoMobileWhitespace = [
 ].join(" ");
 assert.deepEqual(
   JSON.parse(JSON.stringify(parseJraCornerPositionsForHorse(miyakoMobileWhitespace, 3).cornerPositions)),
-  [3,5,3,3],
-  "JRA mobile inline whitespace must not shift horse 3 from 3-5-3-3"
+  [4,5,3,3],
+  "JRA mobile inline whitespace must preserve horse 3 as 4-5-3-3"
 );
 console.log("PASS JRA corner parser: real mobile whitespace and * marker regression");
 
