@@ -548,8 +548,20 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
   return { race, cardHtml:card.html, cardContentType:card.contentType, listContentType:list.contentType };
 }
 
+function attachJraProfileCnames(entries, officialEntries) {
+  const byNumber=new Map((Array.isArray(officialEntries)?officialEntries:[])
+    .filter(entry=>entry&&entry.profileCname&&entry.no&&entry.name)
+    .map(entry=>[String(entry.no),entry]));
+  return (Array.isArray(entries)?entries:[]).map(entry=>{
+    const official=byNumber.get(String(entry.no||""));
+    if(!official||normalizeJraHorseName(official.name)!==normalizeJraHorseName(entry.name))return entry;
+    return {...entry,profileCname:official.profileCname,profileCnameSource:"JRA公式詳細出馬表"};
+  });
+}
+
 async function getRaceEntries(date, venue, raceNo) {
   let jraError = "";
+  let jraProfileEntries = [];
   try {
     const race = await getRaceInfo(date, venue, raceNo);
     const response = await fetch(race.source, {
@@ -563,6 +575,7 @@ async function getRaceEntries(date, venue, raceNo) {
     if (!response.ok) throw new Error("JRA公式の詳細出馬表 HTTP " + response.status);
     const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
     const parsed = parseJraRaceEntries(html, race.fieldSize);
+    jraProfileEntries = parsed.entries;
     if (parsed.complete) {
       return { ok:true, data:{ race, entries:parsed.entries, count:parsed.entries.length, source:"JRA公式詳細出馬表" } };
     }
@@ -576,12 +589,13 @@ async function getRaceEntries(date, venue, raceNo) {
   // snapshotフラグと取得日時で、JRAのリアルタイム取得と保存済み過去データを区別する。
   const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
   if (cached) {
+    const entries=attachJraProfileCnames(cached.entries,jraProfileEntries);
     return {
       ok:true,
       data:{
         race:cached.race,
-        entries:cached.entries,
-        count:cached.entries.length,
+        entries,
+        count:entries.length,
         source:"netkeiba保存データ",
         snapshot:true,
         sourceFetchedAt:cached.race.fetchedAt
@@ -608,9 +622,10 @@ async function getRaceEntries(date, venue, raceNo) {
       }
     };
   }
+  const entries=attachJraProfileCnames(parsed.entries,jraProfileEntries);
   return {
     ok:true,
-    data:{ race:fallback.race, entries:parsed.entries, count:parsed.entries.length, source:"netkeiba" },
+    data:{ race:fallback.race, entries, count:entries.length, source:"netkeiba" },
     diagnostics:{ jraFallbackReason:jraError }
   };
 }
