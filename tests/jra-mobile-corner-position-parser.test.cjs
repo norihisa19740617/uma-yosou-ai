@@ -64,3 +64,26 @@ assert.equal(preservedHorse8.paceFetched, true);
 assert.equal(preservedHorse7.paceFetched, true);
 
 console.log("PASS JRA mobile result parser: pace positions survive unparseable margins");
+
+// Full-field regression: 2026-11-08 みやこステークス official corner order.
+// Expected positions are transcribed from the official result data.
+const miyakoOfficialCornerOrder = [
+  "1コーナー 8,10(2,3,11)15(1,6)13(5,12)16,4,14-7-9",
+  "2コーナー (*8,10)(2,11)(3,15)(1,6)-13(5,12)-16,4,14-7-9",
+  "3コーナー (*8,10)(3,11,15)6,1,13(2,5,12)16,4-(14,7)-9",
+  "4コーナー (*8,10)(3,11)15(1,6)5,4(13,12)16,7,14-2,9"
+].join(" ");
+const miyakoExpectedPositions = {
+  1:[7,7,7,6], 2:[3,3,9,15], 3:[3,5,3,3], 4:[13,13,13,9],
+  5:[10,10,9,8], 6:[7,7,6,6], 7:[15,15,14,13], 8:[1,1,1,1],
+  9:[16,16,16,16], 10:[2,2,2,2], 11:[3,3,3,3], 12:[10,10,9,10],
+  13:[9,9,8,10], 14:[14,14,14,14], 15:[6,5,3,5], 16:[12,12,12,12]
+};
+for (const [horseNo, expected] of Object.entries(miyakoExpectedPositions)) {
+  const parsed = parseJraCornerPositionsForHorse(miyakoOfficialCornerOrder, Number(horseNo));
+  assert.deepEqual(JSON.parse(JSON.stringify(parsed.cornerNumbers)), [1,2,3,4],
+    "みやこステークス 馬番"+horseNo+"のコーナー番号");
+  assert.deepEqual(JSON.parse(JSON.stringify(parsed.cornerPositions)), expected,
+    "みやこステークス 馬番"+horseNo+"の公式通過順位");
+};
+console.log("PASS JRA corner parser: 2026-11-08 Miyako Stakes all 16 official horse positions");
