@@ -762,12 +762,12 @@ function parseJraCornerPositionsForHorse(cornerSection, horseNo) {
   const positions = [];
   const numbers = [];
   const sections = [...String(cornerSection || "").matchAll(
-    /([1-4])\\s*コーナー\\s*([\\s\\S]*?)(?=[1-4]\\s*コーナー|$)/g
+    /([1-4])\s*コーナー\s*([\s\S]*?)(?=[1-4]\s*コーナー|$)/g
   )];
   for (const section of sections) {
     let rank = 1;
     let horsePosition = null;
-    const groups = [...section[2].matchAll(/\\((\\d+(?:\\s*,\\s*\\d+)*)\\)|(\\d+)/g)];
+    const groups = [...section[2].matchAll(/\((\d+(?:\s*,\s*\d+)*)\)|(\d+)/g)];
     for (const group of groups) {
       const members = (group[1] || group[2]).split(",").map(Number);
       if (members.includes(Number(horseNo))) horsePosition = rank;
