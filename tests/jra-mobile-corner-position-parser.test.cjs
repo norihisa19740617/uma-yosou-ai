@@ -36,13 +36,13 @@ const marginParserEnd = source.indexOf("\nasync function fetchJraRaceMargins(", 
 assert.ok(marginParserStart >= 0 && marginParserEnd > marginParserStart,
   "JRA result-page parser must exist");
 const parserContext = {
-  jraCellText: value => String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim(),
+  jraCellText: value => String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(),
   jraMarginLengths: () => null,
-  normalizeJraHorseName: value => String(value || "").replace(/[\\s　]+/g, "")
+  normalizeJraHorseName: value => String(value || "").replace(/[\s　]+/g, "")
 };
 vm.createContext(parserContext);
-vm.runInContext(functionSource + "\\n" + source.slice(marginParserStart, marginParserEnd) +
-  "\\nthis.parseJraRaceMargins = parseJraRaceMargins;", parserContext);
+vm.runInContext(functionSource + "\n" + source.slice(marginParserStart, marginParserEnd) +
+  "\nthis.parseJraRaceMargins = parseJraRaceMargins;", parserContext);
 const mobileResultFixture = `
 <table>
 <tr><td>1</td><td>8</td><td>8</td><td>メイショウズイウン 1番人気 1:50.0 / 不明 / 35.5 500kg</td></tr>
