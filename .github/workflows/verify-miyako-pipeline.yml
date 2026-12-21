@@ -1,6 +1,12 @@
 name: Verify Miyako historical pace integration
 
 on:
+  push:
+    branches:
+      - "fix/jra-current-cname-format"
+    paths:
+      - "tests/miyako-historical-style-integration.test.cjs"
+      - ".github/workflows/verify-miyako-pipeline.yml"
   pull_request:
     paths:
       - "tests/miyako-historical-style-integration.test.cjs"
