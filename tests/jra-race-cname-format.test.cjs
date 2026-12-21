@@ -44,10 +44,12 @@ const entryContext = {
   htmlText: value => String(value || "").replace(/<[^>]*>/g, " ")
     .replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim(),
   classElementBlock: (block, tag, className) => {
-    const pattern = new RegExp("<" + tag + "\\b([^>]*)>([\\s\\S]*?)<\\/" + tag + ">", "i");
-    const match = String(block || "").match(pattern);
+    const pattern = new RegExp("<" + tag + "\\b([^>]*)>([\\s\\S]*?)<\\/" + tag + ">", "gi");
     const classPattern = new RegExp("\\bclass=[\\\"'][^\\\"']*\\b" + className + "\\b[^\\\"']*[\\\"']", "i");
-    return match && classPattern.test(match[1]) ? match[0] : "";
+    for (const match of String(block || "").matchAll(pattern)) {
+      if (classPattern.test(match[1])) return match[0];
+    }
+    return "";
   }
 };
 entryContext.classCellText = (row, className) => {
