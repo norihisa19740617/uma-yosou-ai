@@ -71,3 +71,32 @@ assert.equal(parsedProfileEntries.entries[0].profileCname, "sj01ude102021103717/
 assert.equal(parsedProfileEntries.entries[1].profileCname, "pw01dud102020100061/78",
   "desktop JRA profile CNAME must remain supported");
 console.log("PASS JRA race-entry parser: desktop and mobile horse profile CNAMEs are retained");
+
+// When historical entries fall back to netkeiba, attach JRA profile links
+// only when both horse number and normalized horse name agree.
+const mergeStart = source.indexOf("function attachJraProfileCnames(");
+const mergeEnd = source.indexOf("\nasync function getRaceEntries(", mergeStart);
+assert.ok(mergeStart >= 0 && mergeEnd > mergeStart,
+  "historical JRA profile-link merge helper must exist");
+const mergeContext = {
+  normalizeJraHorseName: value => String(value || "").normalize("NFKC").replace(/\s/g, "")
+};
+vm.createContext(mergeContext);
+vm.runInContext(source.slice(mergeStart, mergeEnd) +
+  "\nthis.attachJraProfileCnames = attachJraProfileCnames;", mergeContext);
+const mergedHistoricalEntries = mergeContext.attachJraProfileCnames([
+  { no:"1", name:"照合成功馬", profileCname:"" },
+  { no:"2", name:"別の馬名", profileCname:"" },
+  { no:"3", name:"全角　スペース馬", profileCname:"" }
+], [
+  { no:"1", name:"照合成功馬", profileCname:"sj01ude102021103717/FF" },
+  { no:"2", name:"一致しない馬", profileCname:"pw01dud102020100061/78" },
+  { no:"3", name:"全角 スペース馬", profileCname:"pw01dud102020100061/79" }
+]);
+assert.equal(mergedHistoricalEntries[0].profileCname, "sj01ude102021103717/FF");
+assert.equal(mergedHistoricalEntries[0].profileCnameSource, "JRA公式詳細出馬表");
+assert.equal(mergedHistoricalEntries[1].profileCname, "",
+  "mismatched horse names must never receive another horse's profile link");
+assert.equal(mergedHistoricalEntries[2].profileCname, "pw01dud102020100061/79",
+  "normalized full-width spaces may be matched safely");
+console.log("PASS historical netkeiba entries: JRA profile links attach only on horse-number and name match");
