@@ -158,7 +158,7 @@ const historyDrivenHorses = [
   ...[1, 2, 3].map((horseNo, index) => ({
     no: String(horseNo), name: "逃げ傾向馬" + horseNo, pace: 5,
     condition: 0, jockeyScore: 0, bias: 0, draw: 0, runningStyle: "unknown",
-    jraPastRuns: makeThreePastRuns(1 + index, horseNo)
+    jraPastRuns: makeThreePastRuns(1 + Math.min(index, 1), horseNo)
   })),
   ...[4, 5, 6].map((horseNo, index) => ({
     no: String(horseNo), name: "追込傾向馬" + horseNo, pace: 5,
