@@ -31,3 +31,39 @@ assert.match(source, /CNAME=\(\?:sw\|pw\)01dde/i);
 assert.doesNotMatch(source, /01drl/);
 
 console.log("JRA event-selection and race-card CNAME formats: OK");
+
+
+// JRA detailed race cards can link either desktop pw01dud or mobile sj01ude
+// horse-profile CNAMEs. Both must survive race-entry parsing for profile import.
+const entryParserStart = source.indexOf("function parseJraRaceEntries(");
+const entryParserEnd = source.indexOf("\nfunction netkeibaClassText(", entryParserStart);
+assert.ok(entryParserStart >= 0 && entryParserEnd > entryParserStart,
+  "JRA race-entry parser must exist");
+const entryContext = {
+  htmlText: value => String(value || "").replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/\\s+/g, " ").trim(),
+  classElementBlock: (block, tag, className) => {
+    const pattern = new RegExp("<" + tag + "\\b([^>]*)class=[\\\"']([^\\\"']*)[\\\"'][^>]*>([\\s\\S]*?)<\\/" + tag + ">", "i");
+    const match = String(block || "").match(pattern);
+    return match && new RegExp("(?:^|\\\\s)" + className + "(?:$|\\\\s)", "i").test(match[2]) ? match[0] : "";
+  }
+};
+entryContext.classCellText = (row, className) => {
+  const block = entryContext.classElementBlock(row, "td", className);
+  return entryContext.htmlText(block);
+};
+vm.createContext(entryContext);
+vm.runInContext(source.slice(entryParserStart, entryParserEnd) +
+  "\\nthis.parseJraRaceEntries = parseJraRaceEntries;", entryContext);
+const profileEntryFixture = `
+<table>
+<tr><td class="num">1</td><td class="waku"><img alt="3"></td><td class="horse"><div class="name"><a href="/JRADB/accessU.html?CNAME=sj01ude102021103717/FF">モバイル形式馬</a></div></td><td class="jockey">牡 5 57.0 川田将雅</td></tr>
+<tr><td class="num">2</td><td class="waku"><img alt="4"></td><td class="horse"><div class="name"><a href="/JRADB/accessU.html?CNAME=pw01dud102020100061/78">デスクトップ形式馬</a></div></td><td class="jockey">牡 4 56.0 坂井瑠星</td></tr>
+</table>`;
+const parsedProfileEntries = entryContext.parseJraRaceEntries(profileEntryFixture, 2);
+assert.equal(parsedProfileEntries.complete, true);
+assert.equal(parsedProfileEntries.entries[0].profileCname, "sj01ude102021103717/FF",
+  "mobile JRA profile CNAME must be retained");
+assert.equal(parsedProfileEntries.entries[1].profileCname, "pw01dud102020100061/78",
+  "desktop JRA profile CNAME must remain supported");
+console.log("PASS JRA race-entry parser: desktop and mobile horse profile CNAMEs are retained");
