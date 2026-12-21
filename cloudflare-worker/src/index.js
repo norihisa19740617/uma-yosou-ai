@@ -758,6 +758,28 @@ async function getJraRaceFieldProfiles(raceCname) {
   if(!profileCnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
   return {raceCname,entrantCount:profileCnames.length,profileCnames};
 }
+function parseJraCornerPositionsForHorse(cornerSection, horseNo) {
+  const positions = [];
+  const numbers = [];
+  const sections = [...String(cornerSection || "").matchAll(
+    /([1-4])\\s*コーナー\\s*([\\s\\S]*?)(?=[1-4]\\s*コーナー|$)/g
+  )];
+  for (const section of sections) {
+    let rank = 1;
+    let horsePosition = null;
+    const groups = [...section[2].matchAll(/\\((\\d+(?:\\s*,\\s*\\d+)*)\\)|(\\d+)/g)];
+    for (const group of groups) {
+      const members = (group[1] || group[2]).split(",").map(Number);
+      if (members.includes(Number(horseNo))) horsePosition = rank;
+      rank += members.length;
+    }
+    if (horsePosition !== null) {
+      numbers.push(Number(section[1]));
+      positions.push(horsePosition);
+    }
+  }
+  return { cornerNumbers: numbers, cornerPositions: positions };
+}
 function parseJraRaceMargins(html) {
   const pageText=jraCellText(html)
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
@@ -796,10 +818,13 @@ function parseJraRaceMargins(html) {
       const bodyWeightMatch=mobileHorseText.match(/(\d+)kg/);
       const popularityMatch=mobileHorseText.match(/(\d+)番人気/);
       const last3F=last3FMatch?Number(last3FMatch[1]):null;
-      const paceFetched=lapTimes.length>0||last3F!==null;
+      const horseCorners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
+      const cornerPositions=horseCorners.cornerPositions;
+      const horseCornerNumbers=horseCorners.cornerNumbers;
+      const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-        horseNo,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
+        horseNo,cornerPositions,cornerNumbers:horseCornerNumbers,last3F,lapTimes,paceFetched,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
         rating:Number(ratingMatch?.[1])||null,
