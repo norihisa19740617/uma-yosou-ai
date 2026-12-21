@@ -1,0 +1,21 @@
+name: Verify Miyako historical pace integration
+
+on:
+  pull_request:
+    paths:
+      - "tests/miyako-historical-style-integration.test.cjs"
+      - ".github/workflows/verify-miyako-pipeline.yml"
+
+jobs:
+  miyako-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify official JRA Miyako result parser and 16-horse historical pace-to-score pipeline
+        run: node tests/miyako-historical-style-integration.test.cjs
