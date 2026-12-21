@@ -25,6 +25,8 @@ vm.runInContext(
   context
 );
 
+const actualEffectivePace = context.effectivePace;
+
 const history = (positions, cornerNumbers = [1, 2]) => positions.map(position => ({
   paceFetched: true,
   cornerPositions: cornerNumbers.map((_, index) => position + index),
@@ -175,6 +177,7 @@ const historyEscape = historyDrivenHorses[0];
 const historyCloser = historyDrivenHorses[3];
 assert.equal(context.historicalStyleProfile(historyEscape).source, "JRA過去走");
 assert.equal(context.historicalStyleProfile(historyEscape).count, 3);
+context.effectivePace = actualEffectivePace;
 context.rawAbility = () => 10;
 context.effectiveHistoryField = () => 0;
 context.effectiveDraw = () => 0;
