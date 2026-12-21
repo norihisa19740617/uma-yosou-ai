@@ -811,7 +811,17 @@ function parseJraRaceMargins(html) {
       const afterTime=timeMatch?mobileHorseText.slice(timeMatch.index+timeMatch[0].length):"";
       const marginText=(afterTime.split("/")[0]||"").trim();
       const gap=finish===1?0:jraMarginLengths(marginText);
-      if(gap===null)continue;
+      if(gap===null){
+        // 着差表記を数値化できなくても、公式コーナー順位は独立して保存する。
+        const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
+        if(corners.cornerPositions.length){
+          const value={finish,marginFetched:false,horseNo,cornerPositions:corners.cornerPositions,
+            cornerNumbers:corners.cornerNumbers,last3F:null,lapTimes,paceFetched:true,cornerOrderText:cornerSection};
+          result.set(horseName,value);
+          result.set(normalizeJraHorseName(horseName),value);
+        }
+        continue;
+      }
       cumulative=finish===1?0:cumulative+gap;
       const last3FMatch=afterTime.match(/\/\s*(\d+(?:\.\d+)?)/);
       const ratingMatch=afterTime.match(/\/\s*\d+(?:\.\d+)?\s*\/\s*(\d+)\s*$/);
@@ -861,7 +871,16 @@ function parseJraRaceMargins(html) {
     if(!finishText)continue;
     const finish=Number(finishText), marginText=cells[8]||"";
     const gap=finish===1?0:jraMarginLengths(marginText);
-    if(gap===null)continue;
+    if(gap===null){
+      // 着差の変換失敗で、同じ行にある公式コーナー順位まで捨てない。
+      if(cornerPositions.length||lapTimes.length||last3F!==null){
+        const value={finish,marginFetched:false,horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,
+          last3F,lapTimes,paceFetched:true};
+        result.set(horseName,value);
+        result.set(normalizeJraHorseName(horseName),value);
+      }
+      continue;
+    }
     cumulative=finish===1?0:cumulative+gap;
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
