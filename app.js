@@ -387,9 +387,10 @@ function effectiveDraw(h){
 function rawScore(h){
  return rawAbility(h)+['course','form'].reduce((sum,key)=>sum+Math.max(0,effectiveHistoryField(h,key)),0)+['condition','jockeyScore','bias'].reduce((sum,key)=>sum+Math.max(0,Number(h[key])||0),0)+effectiveDraw(h)+effectivePace(h);
 }
-function ratingPoints(h){const r=Number(h.rating);if(!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
-// JRAレーティングは別枠の参考情報。全頭の総合評価には加算せず、共通の85点基準を100点換算する。
-function score(h){return rawScore(h)/85*100;}
+function ratingPoints(h){const r=Number(h.rating);if(h.ratingSource!=='JRA公式プレレーティング'||!h.rating||!Number.isFinite(r)||r<=0)return null;return Math.max(0,Math.min(15,(r-80)*0.375));}
+// UMA独自評価85点に、確認済みJRA公式レーティング換算点（最大15点）を加算する。
+// レーティング未確認時は独自評価のみを暫定点として扱い、100点換算で水増ししない。
+function score(h){return rawScore(h)+(ratingPoints(h)??0);}
 function styleLabel(h){
  const profile=historicalStyleProfile(h);
  if(!profile)return '過去の脚質傾向：未確認（データ不足）';
@@ -430,7 +431,7 @@ function renderFactorOverview(){
  el.innerHTML='<b>現在、予想評価に反映しているファクター</b>'+
   '<p>JRA過去成績：'+profiles.length+'/'+horses.length+'頭（能力・近走・コース適性を自動評価。確認できた着差データを過去成績指数に含む）</p>'+
   '<p>着差データ：'+marginRuns+'走／コーナー・ラップ等：'+paceRuns+'走／過去脚質傾向：'+styleHorses+'/'+horses.length+'頭</p>'+
-  '<p>JRAレーティング：'+rated+'/'+horses.length+'頭（参考表示・総合評価への加算なし）</p>'+
+  '<p>JRAレーティング：'+rated+'/'+horses.length+'頭（確認済み分を総合評価に最大15点加算）</p>'+
   '<p>現騎手とのJRA過去成績比較：'+jockeySamples+'/'+horses.length+'頭（各騎手2走以上＋他騎手比較2走以上。参考表示・採点未反映）</p>'+
   '<p>'+trackLine+'</p>'+
   '<p>馬場適性・馬場タイプ：各馬の確認済み入力がある場合のみ、当日の芝/ダート状態と照合して既存点数枠内で補正。</p>'+
@@ -443,9 +444,9 @@ function render(){
  const sorted=[...horses].sort((a,b)=>score(b)-score(a));
  $('horseList').innerHTML=sorted.map((h,i)=>{
   const rp=ratingPoints(h),raw=rawScore(h),adj=classAdjustment(h),pAdj=paceAdjustment(h),pEff=effectivePace(h),tAdj=trackFitAdjustment(h),gAdj=goingFitAdjustment(h),track=currentTrackData(),surface=$('raceSurface')?.value,going=track?(surface==='芝'?track.turf:surface==='ダート'?track.dirt:''):'',autoGoing=autoGoingFitAssessment(h,surface,going),fitLabels={strong:'得意',slightGood:'やや得意',neutral:'普通',slightPoor:'やや苦手',poor:'苦手'},goingFitLabels={firm:'良馬場型',intermediate:'稍重型',wet:'重・不良型'};
-  const ratingText=rp===null?'未確認':`${esc(h.rating)}（参考・採点未反映）`;
-  const totalText=`${score(h).toFixed(1)}点/100（レーティング採点未反映）`;
-  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${(()=>{const auto=jraHistoryScores(h);return auto?'<div class="muted">中央・地方共通分析：能力 '+auto.ability.toFixed(1)+'/15・近走 '+auto.form.toFixed(1)+'/10・'+auto.courseLabel+'適性 '+(auto.course===null?'未算出':auto.course.toFixed(1)+'/10')+'（近走'+auto.recentCount+'走・適性対象'+auto.courseCount+'走）</div>':''})()}${h.jraPastRuns&&h.jraPastRuns.length?'<div class="muted">JRA過去成績：'+h.jraPastRuns.length+'走取得（直近：'+esc(h.jraPastRuns[0].date||"")+' '+esc(h.jraPastRuns[0].venue||"")+' '+esc(h.jraPastRuns[0].distance||"")+'m・'+esc(h.jraPastRuns[0].finish||"")+'着）</div>'+(function(){const groups=jraGoingHistory(h);return groups.length?'<div class="muted">直近10走の馬場別傾向（平均指数・参考／採点未反映）：'+groups.map(g=>g.surface+' '+g.going+' '+g.count+'走 '+g.average.toFixed(2)+(g.delta===null?'（参考値）':'（同馬場平均差 '+(g.delta>=0?'+':'')+g.delta.toFixed(2)+'）')).join('／')+'</div>':''})() : ""}<div class="muted">過去の馬体重：${(()=>{const w=jraBodyWeightHistory(h);if(!w)return "JRA公式データ未確認";return w.latest+"kg"+(w.delta===null?"（比較対象なし）":"（前走比 "+(w.delta>0?"+":"")+w.delta+"kg）")+"／直近"+w.count+"走から確認";})()}</div><div class="muted">現騎手との過去成績：${(()=>{const j=jraJockeyCompatibility(h);if(!j)return "未確認";return esc(j.jockey)+" "+j.matchedCount+"走／他騎手 "+j.comparisonCount+"走"+(j.delta===null?"（比較データ不足・採点未反映）":"（成績指数差 "+(j.delta>=0?"+":"")+j.delta.toFixed(2)+"・参考値／採点未反映）");})()}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（当日条件への総合評価／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点）・馬場タイプ：${esc((h.goingFit&&h.goingFit!=='unknown'?(goingFitLabels[h.goingFit]||'手動設定'):(autoGoing?'自動評価（JRA過去成績・'+autoGoing.count+'走）':'未確認')))}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${gAdj>0?'+':''}${gAdj.toFixed(1)}点、合計は枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">${esc(paceHistoryText(h))}</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 100点換算：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
+  const ratingText=rp===null?'未確認':`${esc(h.rating)}（+${rp.toFixed(1)}点／採点反映）`;
+  const totalText=rp===null?`${score(h).toFixed(1)}点/85（レーティング未確認・暫定）`:`${score(h).toFixed(1)}点/100（UMA独自85点＋JRAレーティング${rp.toFixed(1)}点）`;
+  return `<div class="horse"><div class="horse-top"><div><span class="pill">${markFor(i)} ${i===0?'暫定1位':`評価${i+1}位`}</span> <span class="horse-name">${esc(h.no)}番 ${esc(h.name)}</span></div><span class="score">${score(h).toFixed(1)}点</span></div><div class="muted">騎手：${esc(h.jockey||'未入力')}</div><div class="muted">JRA公式レーティング：${ratingText}</div>${(()=>{const auto=jraHistoryScores(h);return auto?'<div class="muted">中央・地方共通分析：能力 '+auto.ability.toFixed(1)+'/15・近走 '+auto.form.toFixed(1)+'/10・'+auto.courseLabel+'適性 '+(auto.course===null?'未算出':auto.course.toFixed(1)+'/10')+'（近走'+auto.recentCount+'走・適性対象'+auto.courseCount+'走）</div>':''})()}${h.jraPastRuns&&h.jraPastRuns.length?'<div class="muted">JRA過去成績：'+h.jraPastRuns.length+'走取得（直近：'+esc(h.jraPastRuns[0].date||"")+' '+esc(h.jraPastRuns[0].venue||"")+' '+esc(h.jraPastRuns[0].distance||"")+'m・'+esc(h.jraPastRuns[0].finish||"")+'着）</div>'+(function(){const groups=jraGoingHistory(h);return groups.length?'<div class="muted">直近10走の馬場別傾向（平均指数・参考／採点未反映）：'+groups.map(g=>g.surface+' '+g.going+' '+g.count+'走 '+g.average.toFixed(2)+(g.delta===null?'（参考値）':'（同馬場平均差 '+(g.delta>=0?'+':'')+g.delta.toFixed(2)+'）')).join('／')+'</div>':''})() : ""}<div class="muted">過去の馬体重：${(()=>{const w=jraBodyWeightHistory(h);if(!w)return "JRA公式データ未確認";return w.latest+"kg"+(w.delta===null?"（比較対象なし）":"（前走比 "+(w.delta>0?"+":"")+w.delta+"kg）")+"／直近"+w.count+"走から確認";})()}</div><div class="muted">現騎手との過去成績：${(()=>{const j=jraJockeyCompatibility(h);if(!j)return "未確認";return esc(j.jockey)+" "+j.matchedCount+"走／他騎手 "+j.comparisonCount+"走"+(j.delta===null?"（比較データ不足・採点未反映）":"（成績指数差 "+(j.delta>=0?"+":"")+j.delta.toFixed(2)+"・参考値／採点未反映）");})()}</div><div class="muted">クラス実績：${esc(recordLabel(h))}（補正 ${adj>0?'+':''}${adj.toFixed(1)}点）</div><div class="muted">脚質：${esc(styleLabel(h))}</div><div class="muted">馬場適性：${esc(fitLabels[h.trackFit]||'未確認')}（当日条件への総合評価／補正 ${tAdj>0?'+':''}${tAdj.toFixed(1)}点）・馬場タイプ：${esc((h.goingFit&&h.goingFit!=='unknown'?(goingFitLabels[h.goingFit]||'手動設定'):(autoGoing?'自動評価（JRA過去成績・'+autoGoing.count+'走）':'未確認')))}（${surface&&going?surface+' '+going:'対象馬場未設定'}／補正 ${gAdj>0?'+':''}${gAdj.toFixed(1)}点、合計は枠順・馬場適性10点枠内）</div><div class="muted">展開反映：展開・脚質 ${pEff.toFixed(1)}/10（補正 ${pAdj>0?'+':''}${pAdj.toFixed(1)}点・${({slow:'スロー',average:'平均',high:'ハイ'})[currentScenario()]}想定）</div><div class="muted">${esc(paceHistoryText(h))}</div><div class="muted">UMA独自評価：${raw.toFixed(1)}点/85 · 総合評価：${totalText}</div><div class="actions"><button class="btn secondary" onclick="editHorse('${h.id}')">編集</button><button class="btn secondary" onclick="deleteHorse('${h.id}')">削除</button></div></div>`;
  }).join('');
  $('keyHorse').innerHTML='<option value="">自動選択（最高評価）</option>'+sorted.map(h=>`<option value="${h.id}">${esc(h.no)}番 ${esc(h.name)}</option>`).join('');
 }
@@ -465,7 +466,7 @@ $('addHorse').onclick=()=>{
  if(!no||!name){alert('馬番と馬名を入力してください。');return;}
  const id=$('addHorse').dataset.edit||String(Date.now());
  const existing=horses.find(x=>x.id===id);
- const h={...(existing||{}),id,no,name,jockey:$('jockey').value,rating:$('rating').value,classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value,goingFit:$('goingFit').value};
+ const nextRating=$('rating').value;const h={...(existing||{}),id,no,name,jockey:$('jockey').value,rating:nextRating,ratingSource:existing&&String(existing.rating??'')===String(nextRating)?(existing.ratingSource||''):'',classRecord:$('classRecord').value,runningStyle:$('runningStyle').value,trackFit:$('trackFit').value,goingFit:$('goingFit').value};
  const manualScoreOverrides={...(existing?.manualScoreOverrides||{})};
  if(existing&&!existing.manualScoreOverrides){
   fields.forEach(k=>{const value=Number(existing[k]);if(Number.isFinite(value)&&value>0&&value!==defaultFieldValues[k])manualScoreOverrides[k]=true;});
@@ -1473,7 +1474,7 @@ loadTrackConditions();
 // JRA公式の詳細出馬表を取得し、全頭確認後に一括登録する
 let lastJraEntriesLookupKey = '';
 let jraEntriesLookupBusy = false;
-function showJraEntriesPanel(entries, expectedCount, key) {
+function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公式') {
   let panel = document.getElementById('umaJraEntriesPanel');
   if (!panel) {
     panel = document.createElement('section');
@@ -1483,13 +1484,13 @@ function showJraEntriesPanel(entries, expectedCount, key) {
   }
   panel.textContent = '';
   const title = document.createElement('b');
-  title.textContent = 'JRA公式出馬表（自動取得）';
+  title.textContent = sourceLabel + '出馬表（自動取得）';
   panel.appendChild(title);
   const note = document.createElement('p');
   note.className = 'muted';
   const profileCount = entries.filter(entry => entry.profileCname).length;
   const ratingCount = entries.filter(entry => entry.rating).length;
-  note.textContent = 'JRA公式から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
+  note.textContent = sourceLabel + 'から ' + entries.length + '頭を取得しました。プロフィール連携：' + profileCount + '/' + entries.length + '頭。プレレーティング取得：' + ratingCount + '/' + entries.length + '頭。馬番・馬名・Rt・騎手を確認してから登録してください。';
   panel.appendChild(note);
   const header = document.createElement('div');
   header.style.cssText = 'display:grid;grid-template-columns:44px minmax(0,1.25fr) 66px minmax(0,1fr);gap:5px;margin-top:10px;font-size:11px;color:var(--muted);';
@@ -1522,7 +1523,7 @@ function showJraEntriesPanel(entries, expectedCount, key) {
     });
     row.append(no,name,rating,jockey);
     panel.appendChild(row);
-    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active'});
+    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active',frameNo:entry.frameNo || '',sexAge:entry.sexAge || '',weightCarried:entry.weightCarried || ''});
   });
   const withdrawn = rows.filter(row => row.status !== 'active');
   if (withdrawn.length) {
@@ -1565,14 +1566,14 @@ function showJraEntriesPanel(entries, expectedCount, key) {
       const sourceRow = rows.find(row => row.no.value.trim() === entry.no);
       const profileCname = sourceRow ? sourceRow.profileCname : '';
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
-      if (old) { old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (entry.rating) { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
+      if (old) { if (sourceLabel !== 'netkeiba保存データ' || !old.jockey) old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (sourceRow) { if (sourceRow.frameNo) old.frameNo = sourceRow.frameNo; if (sourceRow.sexAge) old.sexAge = sourceRow.sexAge; if (sourceRow.weightCarried) old.weightCarried = sourceRow.weightCarried; } if (entry.rating && sourceLabel === 'JRA公式') { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,rating:entry.rating,ratingCategory:entry.ratingCategory,ratingSource:entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,frameNo:sourceRow?.frameNo || '',sexAge:sourceRow?.sexAge || '',weightCarried:sourceRow?.weightCarried || '',rating:sourceLabel==='JRA公式'?entry.rating:'',ratingCategory:sourceLabel==='JRA公式'?entry.ratingCategory:'',ratingSource:sourceLabel==='JRA公式'&&entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
     persist();
-    $('importResult').textContent = 'JRA公式出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
+    $('importResult').textContent = sourceLabel + '出馬表から ' + parsed.length + '頭を登録：新規 ' + added + '頭、既存更新 ' + updated + '頭。脚質・評価点は未確認です。';
     register.disabled = true;
     register.textContent = '登録済み';
   };
@@ -1592,10 +1593,11 @@ async function maybeAutoFetchJraEntries(raceData) {
     status.className = 'muted';
     $('imagePreview').insertAdjacentElement('afterend', status);
   }
-  status.textContent = 'JRA公式から出馬表を自動取得しています…';
+  status.textContent = '出馬表を自動取得しています…';
   try {
     const query = new URLSearchParams({date,venue,no});
-    const url = 'https://uma-baba-api.norihisa-19740617.workers.dev/entries?' + query.toString() + '&_=' + Date.now();
+    const apiBase = location.hostname.endsWith('.workers.dev') ? location.origin : 'https://uma-baba-api.norihisa-19740617.workers.dev';
+    const url = apiBase + '/entries?' + query.toString() + '&_=' + Date.now();
     const response = await fetch(url,{cache:'no-store'});
     const result = await response.json();
     if (key !== [$('raceDate').value,$('venue').value,$('raceNo').value].join('|')) return;
@@ -1609,10 +1611,12 @@ async function maybeAutoFetchJraEntries(raceData) {
     if (!expected || result.data.entries.length !== expected) {
       throw new Error('出走頭数が一致しないため登録候補にしません。');
     }
-    status.textContent = 'JRA公式出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
-    showJraEntriesPanel(result.data.entries,expected,key);
+    const sourceLabel = result.data.source === 'netkeiba保存データ' ? 'netkeiba保存データ' : result.data.source === 'netkeiba' ? 'netkeiba' : 'JRA公式';
+    const snapshotDateLabel = result.data.sourceFetchedAt ? '（取得日 ' + String(result.data.sourceFetchedAt).slice(0,10) + '）' : '';
+    status.textContent = sourceLabel + snapshotDateLabel + '出馬表を取得しました：' + result.data.entries.length + '頭。下の一覧を確認してください。';
+    showJraEntriesPanel(result.data.entries,expected,key,sourceLabel);
   } catch (error) {
-    status.textContent = 'JRA公式出馬表：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
+    status.textContent = '出馬表の自動取得：' + error.message + ' 画像OCRまたは予備入力は引き続き利用できます。';
   } finally {
     jraEntriesLookupBusy = false;
     const current = [$('raceDate').value,$('venue').value,$('raceNo').value].join('|');
@@ -2247,7 +2251,8 @@ async function maybeAutoFetchRaceInfo(){
  raceLookupBusy=true;
  try{
   const query=new URLSearchParams({date,venue,no});
-  const apiUrl='https://uma-baba-api.norihisa-19740617.workers.dev/race?'+query.toString()+'&_='+Date.now();
+  const apiBase=location.hostname.endsWith('.workers.dev')?location.origin:'https://uma-baba-api.norihisa-19740617.workers.dev';
+  const apiUrl=apiBase+'/race?'+query.toString()+'&_='+Date.now();
   const response=await fetch(apiUrl,{cache:'no-store'});
   const result=await response.json();
   if(!response.ok||!result.ok||!result.data)throw new Error((result.error||'レース情報を取得できませんでした。')+'（HTTP '+response.status+'／'+response.url+'）');
@@ -2330,3 +2335,102 @@ if($('raceDate').value&&$('venue').value&&$('raceNo').value)maybeAutoFetchRaceIn
   finally{fileInput.value='';}
  });
 })();
+
+// JRA公式の過去出馬表PDFから、対象レースの列だけを切り出して既存OCRへ渡す。
+// PDFの内容は自動登録せず、既存の候補確認画面で必ず人が照合する。
+(()=>{
+ const imageInput=$('imageInput');
+ if(!imageInput||!umaOcrButton)return;
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='JRA公式の過去出馬表PDFを取得して読み取る';
+ button.className='btn secondary';
+ button.style.cssText='display:block;width:100%;margin:10px 0;padding:12px;font-size:14px;';
+ const status=document.createElement('p');
+ status.className='muted';
+ status.setAttribute('aria-live','polite');
+ status.style.cssText='margin:6px 0 10px;';
+ umaOcrButton.insertAdjacentElement('beforebegin',button);
+ button.insertAdjacentElement('afterend',status);
+
+ async function loadPdfJs(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  const script=document.createElement('script');
+  script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  document.head.appendChild(script);
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(new Error('PDF読み取りライブラリを読み込めませんでした。'));});
+  if(!window.pdfjsLib)throw new Error('PDF読み取りライブラリが利用できません。');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return window.pdfjsLib;
+ }
+
+ button.onclick=async()=>{
+  if(button.disabled||umaOcrButton.disabled)return;
+  const race=currentRaceFormData();
+  const raceNo=Number.parseInt(String(race.no||'').replace(/R/ig,''),10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(race.date||'')||!race.venue||!Number.isInteger(raceNo)||raceNo<1||raceNo>12){
+   status.textContent='開催日・競馬場・1〜12Rを先に設定してください。';
+   return;
+  }
+  button.disabled=true;
+  button.textContent='JRA公式PDFを取得中…';
+  status.textContent=race.date+' '+race.venue+' '+raceNo+'Rの公式PDFを確認しています。';
+  let pdfDocument=null;
+  try{
+   const query=new URLSearchParams({date:race.date,venue:race.venue});
+   const response=await fetch((location.hostname.endsWith('.workers.dev')?location.origin:'https://uma-baba-api.norihisa-19740617.workers.dev')+'/archive-pdf?'+query.toString(),{cache:'no-store'});
+   if(!response.ok){
+    let detail='HTTP '+response.status;
+    try{const payload=await response.json();if(payload.error)detail=payload.error;}catch(error){}
+    throw new Error('JRA公式PDFを取得できませんでした：'+detail);
+   }
+   const contentType=(response.headers.get('content-type')||'').toLowerCase();
+   if(!contentType.includes('application/pdf'))throw new Error('取得データがPDF形式ではありません。');
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')throw new Error('PDFデータの形式を確認できません。');
+   status.textContent='PDFを取得しました。対象ページとレース列を切り出しています…';
+   const pdfjs=await loadPdfJs();
+   pdfDocument=await pdfjs.getDocument({data:bytes}).promise;
+   const pageNumber=Math.floor((raceNo-1)/4)+1;
+   const columnIndex=(raceNo-1)%4;
+   if(pageNumber>pdfDocument.numPages)throw new Error('対象レースのページがPDF内にありません。');
+   const page=await pdfDocument.getPage(pageNumber);
+   const baseViewport=page.getViewport({scale:1});
+   const scale=Math.min(2.2,Math.sqrt(12000000/(baseViewport.width*baseViewport.height)));
+   const viewport=page.getViewport({scale});
+   const pageCanvas=document.createElement('canvas');
+   pageCanvas.width=Math.ceil(viewport.width);
+   pageCanvas.height=Math.ceil(viewport.height);
+   const pageContext=pageCanvas.getContext('2d',{willReadFrequently:true});
+   if(!pageContext)throw new Error('PDFページの画像化を開始できません。');
+   await page.render({canvasContext:pageContext,viewport}).promise;
+   // JRA公式PDFは1ページ4レース列。列の開始比率は実PDFのページ画像で確認済み。
+   const columnStarts=[0.025,0.265,0.503,0.740];
+   const cropX=Math.max(0,Math.floor(pageCanvas.width*columnStarts[columnIndex]));
+   const cropWidth=Math.min(pageCanvas.width-cropX,Math.floor(pageCanvas.width*0.22));
+   if(cropWidth<100)throw new Error('対象レース列の切り出し範囲が不正です。');
+   const cropCanvas=document.createElement('canvas');
+   cropCanvas.width=cropWidth;
+   cropCanvas.height=pageCanvas.height;
+   const cropContext=cropCanvas.getContext('2d');
+   if(!cropContext)throw new Error('対象レース列の画像を作成できません。');
+   cropContext.drawImage(pageCanvas,cropX,0,cropWidth,pageCanvas.height,0,0,cropWidth,pageCanvas.height);
+   const blob=await new Promise(resolve=>cropCanvas.toBlob(resolve,'image/png'));
+   if(!blob||blob.size===0)throw new Error('OCR用画像を作成できませんでした。');
+   const imageFile=new File([blob],'jra-'+race.date+'-'+race.venue+'-'+raceNo+'R.png',{type:'image/png'});
+   const transfer=new DataTransfer();
+   transfer.items.add(imageFile);
+   imageInput.files=transfer.files;
+   imageInput.dispatchEvent(new Event('change',{bubbles:true}));
+   status.textContent='対象ページ '+pageNumber+'／3・'+raceNo+'Rの列を切り出しました。既存OCRで候補を作成します。';
+   umaOcrButton.click();
+  }catch(error){
+   status.textContent=String(error.message||error);
+  }finally{
+   if(pdfDocument){try{await pdfDocument.destroy();}catch(error){}}
+   button.disabled=false;
+   button.textContent='JRA公式の過去出馬表PDFを取得して読み取る';
+  }
+ };
+})();
+

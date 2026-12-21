@@ -100,6 +100,7 @@ const asoProfileCnames = [
   "pw01dud102020102045/02",
   "pw01dud102020100061/78",
   "pw01dud102021100838/81",
+  "sj01ude102021100838/F6", // モンブランミノル: independently verified official JRA mobile profile alias
   "pw01dud102019103419/D2",
   "pw01dud102022104796/12"
 ];
@@ -844,14 +845,13 @@ const asoHorseNames = [
 ];
 const asoNameSet = new Set(asoHorseNames.map(normalizeName));
 // Use the official JRA result-page links resolved before the bulk profile fetch.
-const asoResolvedProfileCnames = [...new Set(asoProfileCnames)];
-const asoProfiles = [...new Map(fetchedProfiles
-  .filter(profile =>
-    asoResolvedProfileCnames.includes(profile.profileCname) &&
-    asoNameSet.has(normalizeName(profile.name))
-  )
-  .map(profile => [normalizeName(profile.name), profile])
-).values()];
+// Match the independently verified official JRA profile cohort by normalized horse name.
+ // A horse can have multiple desktop/mobile CNAME aliases; restricting this field
+ // to the exact result-page alias can drop a valid, already-fetched official profile.
+ const asoProfiles = [...new Map(successfulProfiles
+   .filter(profile => asoNameSet.has(normalizeName(profile.name)))
+   .map(profile => [normalizeName(profile.name), profile])
+ ).values()];
 const asoPriorRuns = asoProfiles.flatMap(profile =>
   (profile.runs || [])
     .filter(run => dateKey(run.date) < asoTargetDate && run.raceCname)
@@ -923,7 +923,12 @@ flexibleScenarioCorrect:asoPredictions.length>=8&&asoActualStyles.length>=9?scen
   historyDiagnostics:asoHistoryDiagnostics
 };
 if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length!==11) {
-  throw new Error("Aso Stakes full-field backtest has insufficient verified coverage: "+JSON.stringify(asoFullFieldBacktest));
+  const missingHorseNames=asoHorseNames.filter(name=>!asoProfiles.some(profile=>normalizeName(profile.name)===normalizeName(name)));
+  const profileAttempts=fetchedProfiles
+    .filter(profile=>asoProfileCnames.includes(profile.profileCname))
+    .map(profile=>({cname:profile.profileCname,name:profile.name||"",ok:Boolean(profile.ok),error:profile.error||profile.message||""}));
+  throw new Error("Aso Stakes full-field backtest has insufficient verified coverage: "+
+    JSON.stringify({...asoFullFieldBacktest,missingHorseNames,profileAttempts}));
 }
 
 
