@@ -44,6 +44,8 @@ jobs:
         run: node --check cloudflare-worker/src/index.js
       - name: Test historical pace inference
         run: node tests/pace-simulation.test.cjs
+      - name: Test JRA mobile corner-position parsing
+        run: node tests/jra-mobile-corner-position-parser.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA 2-week archive PDF lookup
