@@ -100,6 +100,7 @@ const asoProfileCnames = [
   "pw01dud102020102045/02",
   "pw01dud102020100061/78",
   "pw01dud102021100838/81",
+  "sj01ude102021100838/F6", // モンブランミノル: independently verified official JRA mobile profile alias
   "pw01dud102019103419/D2",
   "pw01dud102022104796/12"
 ];
@@ -922,7 +923,12 @@ flexibleScenarioCorrect:asoPredictions.length>=8&&asoActualStyles.length>=9?scen
   historyDiagnostics:asoHistoryDiagnostics
 };
 if (asoProfiles.length!==11 || asoPredictions.length<8 || asoActualStyles.length!==11) {
-  throw new Error("Aso Stakes full-field backtest has insufficient verified coverage: "+JSON.stringify(asoFullFieldBacktest));
+  const missingHorseNames=asoHorseNames.filter(name=>!asoProfiles.some(profile=>normalizeName(profile.name)===normalizeName(name)));
+  const profileAttempts=fetchedProfiles
+    .filter(profile=>asoProfileCnames.includes(profile.profileCname))
+    .map(profile=>({cname:profile.profileCname,name:profile.name||"",ok:Boolean(profile.ok),error:profile.error||profile.message||""}));
+  throw new Error("Aso Stakes full-field backtest has insufficient verified coverage: "+
+    JSON.stringify({...asoFullFieldBacktest,missingHorseNames,profileAttempts}));
 }
 
 
