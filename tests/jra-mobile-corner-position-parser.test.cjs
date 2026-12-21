@@ -87,3 +87,19 @@ for (const [horseNo, expected] of Object.entries(miyakoExpectedPositions)) {
     "みやこステークス 馬番"+horseNo+"の公式通過順位");
 };
 console.log("PASS JRA corner parser: 2026-11-08 Miyako Stakes all 16 official horse positions");
+
+// JRA's real mobile HTML inserts whitespace around nested inline elements.
+// The parser must keep the parenthesized group intact, including the * marker.
+const miyakoMobileWhitespace = [
+  "1コーナー 8,10(2,3, 11 )15(1,6)13(5,12)16,4,14-7-9",
+  "2コーナー (*8,10)(2, 11 )(3,15)(1,6)-13(5,12)-16,4,14-7-9",
+  "3コーナー (*8,10)(3, 11 ,15)6,1,13(2,5,12)16,4-(14,7)-9",
+  "4コーナー (*8,10)(3, 11 )15(1,6)5,4(13,12)16,7,14-2,9"
+].join(" ");
+assert.deepEqual(
+  JSON.parse(JSON.stringify(parseJraCornerPositionsForHorse(miyakoMobileWhitespace, 3).cornerPositions)),
+  [3,5,3,3],
+  "JRA mobile inline whitespace must not shift horse 3 from 3-5-3-3"
+);
+console.log("PASS JRA corner parser: real mobile whitespace and * marker regression");
+
