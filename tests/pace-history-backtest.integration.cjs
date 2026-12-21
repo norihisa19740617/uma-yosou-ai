@@ -67,6 +67,18 @@ const additionalProfileCnames = [
   "pw01dud002022103686/FB", // テスティモーネ: alternate desktop JRA profile CNAME
   "sj01ude002022103686/70" // テスティモーネ: alternate mobile JRA profile CNAME
 ];
+const miyakoRaceCname = "pw01sde1008202605021120261108/DE";
+// Resolve all 16 Miyako runners from the official JRA result-page horse links.
+// Do not rely on the manually maintained profile-CNAME list: profile aliases can change.
+const miyakoFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
+  new URLSearchParams({cname:miyakoRaceCname}), {}, "JRA Miyako field-profile lookup");
+if (!miyakoFieldResponse.ok) throw new Error("JRA Miyako field-profile lookup HTTP " + miyakoFieldResponse.status);
+const miyakoFieldPayload = await miyakoFieldResponse.json();
+if (!miyakoFieldPayload.ok || miyakoFieldPayload.data?.entrantCount !== 16 ||
+    miyakoFieldPayload.data?.profileCnames?.length !== 16) {
+  throw new Error("JRA Miyako official result page did not resolve all 16 profile links: " +
+    JSON.stringify(miyakoFieldPayload));
+}
 const heianRaceCname = "pw01sde1008202603091120260523/78";
 // Resolve the 2026 Heian Stakes' complete field directly from the official
 // result-page horse links instead of relying on a hand-maintained CNAME list.
@@ -171,7 +183,7 @@ if (!championsCupFieldPayload.ok || championsCupFieldPayload.data?.entrantCount 
     JSON.stringify(championsCupFieldPayload));
 }
 const championsCupProfileCnames = [...new Set(championsCupFieldPayload.data.profileCnames)];
-const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames, ...championsCupProfileCnames])];
+const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...miyakoFieldPayload.data.profileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames, ...championsCupProfileCnames])];
 
 const dateKey = value => {
   const match = String(value || "").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
@@ -670,7 +682,6 @@ const scenarioFor = stylesInRace => {
 
 // Independently validate a complete historical field. Use only each runner's starts before
 // the target date; the target race itself is used solely for the actual earliest-recorded-corner outcome.
-const miyakoRaceCname = "pw01sde1008202605021120261108/DE";
 const miyakoTargetDate = 20261108;
 const miyakoHorseNames = [
   "ロードクロンヌ","テスティモーネ","パシアンジャン","ヴァルツァーシャル",
