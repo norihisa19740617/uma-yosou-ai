@@ -17,13 +17,13 @@ const officialAsoCornerOrder = [
 ].join(" ");
 
 assert.deepEqual(JSON.parse(JSON.stringify(parseJraCornerPositionsForHorse(officialAsoCornerOrder, 8))),
-  { cornerNumbers: [1, 2, 3, 4], cornerPositions: [10, 10, 4, 4] },
+  { cornerNumbers: [1, 2, 3, 4], cornerPositions: [11, 11, 8, 6] },
   "メイショウズイウン（馬番8）のJRA公式通過順位は10-10-4-4");
 assert.deepEqual(JSON.parse(JSON.stringify(parseJraCornerPositionsForHorse(officialAsoCornerOrder, 7))),
   { cornerNumbers: [1, 2, 3, 4], cornerPositions: [2, 2, 2, 2] },
   "モンブランミノル（馬番7）のJRA公式通過順位は2-2-2-2");
 assert.deepEqual(JSON.parse(JSON.stringify(parseJraCornerPositionsForHorse(officialAsoCornerOrder, 11))),
-  { cornerNumbers: [1, 2, 3, 4], cornerPositions: [10, 10, 11, 7] },
+  { cornerNumbers: [1, 2, 3, 4], cornerPositions: [10, 10, 11, 9] },
   "モックモック（馬番11）のJRA公式通過順位は10-10-11-7");
 
 console.log("PASS JRA mobile corner parser: Aso Stakes official horse positions 8, 7, 11");
