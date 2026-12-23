@@ -227,7 +227,7 @@ async function fetchJraPage(cname, profile) {
   assert.ok(storage.uma_horses, "app persist writes uma_horses");
   const reloadContext = vm.createContext({localStorage});
   vm.runInContext(storageSource, reloadContext);
-  const restored = JSON.parse(JSON.stringify(reloadContext.horses));
+  const restored = JSON.parse(vm.runInContext("JSON.stringify(horses)", reloadContext));
   assert.equal(restored.length,16,"reload restores all 16 horses");
   for (const original of horseObjects) {
     const after = restored.find(h=>h.no===original.no);
