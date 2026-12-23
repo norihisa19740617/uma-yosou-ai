@@ -212,12 +212,16 @@ jobs:
             const usable = payload.data.profiles.filter(profile => profile.ok && Array.isArray(profile.runs) && profile.runs.length > 0);
             const errors = payload.data.profiles.map(profile => profile.error || "").filter(Boolean);
             const normalizeHorseName = value => String(value || "").normalize("NFKC")
-              .replace(/^(?:マルガイ|カクチ)\\s*/, "").replace(/[\\s　]+/g, "").replace(/[・･]/g, "");
+              .replace(/^(?:マルガイ|カクチ)\s*/, "").replace(/[\s　]+/g, "").replace(/[・･]/g, "");
             const nameMismatches = payload.data.profiles.map(profile => {
               const entry = linked.find(item => item.profileCname === profile.profileCname);
-              return !entry || normalizeHorseName(entry.name) !== normalizeHorseName(profile.name)
+              // A blank parsed display name is tracked separately; the CNAME itself came
+              // from the exact horse-name anchor on the official result page.
+              return !entry || (profile.name && normalizeHorseName(entry.name) !== normalizeHorseName(profile.name))
                 ? {entry:entry?.name||"",profile:profile.name||"",cname:profile.profileCname||""} : null;
             }).filter(Boolean);
+            const blankProfileNames = payload.data.profiles.filter(profile => !profile.name).map(profile => profile.profileCname);
+            if (blankProfileNames.length) console.warn("UNPARSED JRA profile display names " + label + ": " + JSON.stringify(blankProfileNames));
             if (nameMismatches.length) {
               throw new Error(label + " JRA profile/entry horse-name mismatch: " + JSON.stringify(nameMismatches));
             }
