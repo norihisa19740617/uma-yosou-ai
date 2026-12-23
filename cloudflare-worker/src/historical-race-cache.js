@@ -6,7 +6,7 @@ export const HISTORICAL_RACE_CACHE = {
       "raceNo": "11R",
       "raceId": "202606050411",
       "raceName": "カペラS",
-      "resultCname": "pw01sde1006202605041120261213/54",
+      "resultCname": "pw01sde0106202605041120261213/75",
       "surface": "ダート",
       "distance": "1200m",
       "startTime": "15:20",
