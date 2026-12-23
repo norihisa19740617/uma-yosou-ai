@@ -83,8 +83,8 @@ jobs:
           node --input-type=module <<'NODE'
           import { getNetkeibaRaceData, parseNetkeibaRaceEntries } from "./cloudflare-worker/src/index.js";
           // Run the actual app scoring helpers against live JRA profiles after applying the historical cutoff.
-          const fs = require("node:fs");
-          const vm = require("node:vm");
+          const fs = await import("node:fs");
+          const vm = await import("node:vm");
           const appSource = fs.readFileSync("app.js", "utf8");
           const classStart = appSource.indexOf("function normalizeClassName(value){");
           const classEnd = appSource.indexOf("const NAR_VENUES=");
