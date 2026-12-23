@@ -221,10 +221,9 @@ async function fetchJraPage(cname, profile) {
     "let horses=(()=>{const value=readStoredJson('uma_horses',[]);return Array.isArray(value)?value:[];})();",
     sliceBetween(app, "function persist()", "\nfunction esc(")
   ].join("\n\n");
-  const saveContext = vm.createContext({localStorage, render(){}});
+  const saveContext = vm.createContext({localStorage, render(){}, __testHorses:horseObjects});
   vm.runInContext(storageSource, saveContext);
-  saveContext.horses = horseObjects;
-  vm.runInContext("persist()", saveContext);
+  vm.runInContext("horses = __testHorses; persist()", saveContext);
   assert.ok(storage.uma_horses, "app persist writes uma_horses");
   const reloadContext = vm.createContext({localStorage});
   vm.runInContext(storageSource, reloadContext);
