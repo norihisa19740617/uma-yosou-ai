@@ -46,16 +46,11 @@ const assert = require("node:assert/strict");
       assert.equal(response.status,200);
       assert.equal(payload.data.entries.length,16);
       assert.equal(payload.diagnostics.jraProfileLinkCount,16);
-      if (target.key === "2026-12-06|中山|11R") {
-        assert.ok(payload.data.entries.every(entry => /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname)),
-          "all 12/6 runners must use the individually verified cached JRA profile CNAME");
-      } else {
-        assert.equal(payload.diagnostics.resultProfileDiagnostics.linkedCount,16);
-        assert.ok(payload.data.entries.every(entry =>
-          /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname) &&
-          entry.profileCnameSource === "JRA公式過去レース結果"
-        ));
-      }
+      assert.equal(payload.diagnostics.resultProfileDiagnostics.linkedCount,16);
+      assert.ok(payload.data.entries.every(entry =>
+        /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname) &&
+        entry.profileCnameSource === "JRA公式過去レース結果"
+      ), "both archived race fields must resolve all profile CNAMEs from their official result rows");
     }
   } finally {
     globalThis.fetch = originalFetch;
