@@ -54,7 +54,7 @@ jobs:
         run: node tests/jra-archive-pdf-route.test.cjs
       - name: Test strict netkeiba race entry parsing
         run: node tests/netkeiba-race-entry-parser.test.cjs
-      - name: Test verified historical race cache routes
+      - name: Test verified historical race cache routes and complete JRA profile links
         run: node tests/historical-race-cache.test.cjs
       - name: Test JRA historical result profile links and official host fallback
         run: node tests/jra-historical-result-profile-links.test.cjs
