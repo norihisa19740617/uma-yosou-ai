@@ -21,6 +21,18 @@ const dom = {
 };
 const context = vm.createContext({ Math, Number, Object, String, Array, adjustments: {g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1}, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
 vm.runInContext(source.slice(classStart, classEnd) + source.slice(helperStart, scoreEnd) + source.slice(goingStart, goingEnd), context);
+const cutoffStart = source.indexOf("function jraDateKey(value){");
+const cutoffEnd = source.indexOf("async function fetchJraHorseProfiles()", cutoffStart);
+assert.ok(cutoffStart >= 0 && cutoffEnd > cutoffStart, "historical race date cutoff helper exists");
+vm.runInContext(source.slice(cutoffStart, cutoffEnd), context);
+const cutoffRuns = context.jraRunsBeforeRaceDate([
+  {date:"2026年12月05日"}, {date:"2026年12月06日"},
+  {date:"2026年12月13日"}, {date:"invalid"}
+], "2026-12-06");
+assert.deepEqual(Array.from(cutoffRuns, run => run.date), ["2026年12月05日"],
+  "same-day and future horse results must never enter a historical race score");
+assert.equal(context.jraRunsBeforeRaceDate([{date:"2026年12月05日"}], "").length, 0,
+  "missing target date must fail closed rather than admit unbounded history");
 
 const run = (surface, distance, finish = 2) => ({
   surface, distance, finish, fieldSize: 12, popularity: 3,
