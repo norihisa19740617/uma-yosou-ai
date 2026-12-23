@@ -1,6 +1,7 @@
 import { findJraArchivePdf } from "./jra-archive.js";
 import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
+const JRA_RESULT_BASE = "https://jra.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
 // 開催日照合は getTrack 側で必ず行い、別日の情報は保存しない。
@@ -556,7 +557,7 @@ async function getJraResultProfileCnames(raceCname, entries) {
   let lastError = "JRA公式レース結果を取得できませんでした";
   try {
     const response = await fetchJraWithRetry(
-      JRA_BASE + "/JRADB/accessS.html?CNAME=" + encodeURIComponent(raceCname),
+      JRA_RESULT_BASE + "/JRADB/accessS.html?CNAME=" + encodeURIComponent(raceCname),
       {
         headers:{
           "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
@@ -1098,7 +1099,7 @@ async function getJraHorseProfiles(cnames) {
       const candidates=[cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[])];
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
-        const profileBase=candidate.startsWith("sj01ude")?"https://sp.jra.jp":JRA_BASE;
+        const profileBase=candidate.startsWith("sj01ude")?"https://sp.jra.jp":"https://jra.jp";
         for(let attempt=0;attempt<4;attempt++){
           try{
             if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
