@@ -548,6 +548,61 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
   return { race, cardHtml:card.html, cardContentType:card.contentType, listContentType:list.contentType };
 }
 
+async function getJraResultProfileCnames(raceCname, entries) {
+  if (!/^pw01sde[0-9A-Za-z/]+$/.test(raceCname || "")) {
+    return { entries, linkedCount:0, error:"JRA公式レース結果IDが未登録です。" };
+  }
+  let html = "";
+  let lastError = "JRA公式レース結果を取得できませんでした";
+  try {
+    const response = await fetchJraWithRetry(
+      JRA_BASE + "/JRADB/accessS.html?CNAME=" + encodeURIComponent(raceCname),
+      {
+        headers:{
+          "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+          "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+          "Referer":JRA_BASE + "/"
+        }
+      }
+    );
+    html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+  } catch (error) {
+    lastError = String(error?.message || error).slice(0,160);
+    return { entries, linkedCount:0, error:lastError };
+  }
+
+  const byName = new Map();
+  const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+  for (const row of rows) {
+    const anchors = [...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+    for (const anchor of anchors) {
+      const href = (anchor[1].match(/href=[\"']([^\"']+)[\"']/i) || [,""])[1].replace(/&amp;/g,"&");
+      const cnameMatch = href.match(/[?&]CNAME=((?:pw01dud|sj01ude)[^&\"'#]+)/i);
+      if (!cnameMatch) continue;
+      const name = htmlText(anchor[2]);
+      const normalized = normalizeJraHorseName(name);
+      if (!normalized) continue;
+      const profileCname = decodeURIComponent(cnameMatch[1]);
+      if (!byName.has(normalized)) byName.set(normalized, profileCname);
+    }
+  }
+
+  let linkedCount = 0;
+  const mapped = entries.map(entry => {
+    const cname = byName.get(normalizeJraHorseName(entry.name));
+    if (!cname) return entry;
+    linkedCount++;
+    return { ...entry, profileCname:cname, profileCnameSource:"JRA公式過去レース結果" };
+  });
+  return {
+    entries:mapped,
+    linkedCount,
+    error:linkedCount === entries.length ? "" :
+      "JRA公式結果ページの馬名リンク照合が不足しています（" + linkedCount + "/" + entries.length + "頭）。"
+  };
+}
+
 function attachJraProfileCnames(entries, officialEntries) {
   const byNumber=new Map((Array.isArray(officialEntries)?officialEntries:[])
     .filter(entry=>entry&&entry.profileCname&&entry.no&&entry.name)
@@ -589,7 +644,18 @@ async function getRaceEntries(date, venue, raceNo) {
   // snapshotフラグと取得日時で、JRAのリアルタイム取得と保存済み過去データを区別する。
   const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
   if (cached) {
-    const entries=attachJraProfileCnames(cached.entries,jraProfileEntries);
+    let entries=attachJraProfileCnames(cached.entries,jraProfileEntries);
+    let resultProfileDiagnostics = null;
+    if (entries.some(entry=>!entry.profileCname) && cached.race.resultCname) {
+      const linked = await getJraResultProfileCnames(cached.race.resultCname, entries);
+      entries = linked.entries;
+      resultProfileDiagnostics = {
+        source:"JRA公式過去レース結果",
+        linkedCount:linked.linkedCount,
+        requestedCount:entries.length,
+        error:linked.error
+      };
+    }
     return {
       ok:true,
       data:{
@@ -600,7 +666,12 @@ async function getRaceEntries(date, venue, raceNo) {
         snapshot:true,
         sourceFetchedAt:cached.race.fetchedAt
       },
-      diagnostics:{ jraFallbackReason:jraError, cacheSnapshot:true, jraProfileLinkCount:entries.filter(entry=>entry.profileCname).length }
+      diagnostics:{
+        jraFallbackReason:jraError,
+        cacheSnapshot:true,
+        jraProfileLinkCount:entries.filter(entry=>entry.profileCname).length,
+        resultProfileDiagnostics
+      }
     };
   }
 
