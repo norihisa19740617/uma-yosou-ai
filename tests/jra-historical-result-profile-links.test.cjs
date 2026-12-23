@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
   const originalFetch = globalThis.fetch;
   const NativeTextDecoder = globalThis.TextDecoder;
   const targets = [
-    {key:"2026-12-13|中山|11R", cname:"pw01sde1006202605041120261213/54"},
+    {key:"2026-12-13|中山|11R", cname:"pw01sde0106202605041120261213/75"},
     {key:"2026-12-06|中山|11R", cname:"pw01sde1006202605021120261206/4B"}
   ];
   const fixtures = new Map();
@@ -28,6 +28,7 @@ const assert = require("node:assert/strict");
   globalThis.fetch = async (input, options={}) => {
     const url = String(input);
     if (url.includes("/JRADB/accessS.html?CNAME=")) {
+      assert.equal(new URL(url).hostname, "jra.jp", "historical result page must use verified JRA host");
       const cname = decodeURIComponent(url.split("CNAME=")[1] || "");
       const html = fixtures.get(cname);
       if (html) return new Response(new TextEncoder().encode(html), {status:200});
