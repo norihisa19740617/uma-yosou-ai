@@ -196,9 +196,13 @@ jobs:
               console.warn("UNVERIFIED " + label + ": no JRA profile CNAMEs were attached to the historical entry list.");
               return;
             }
-            const sample = linked.slice(0, 3);
+            if (linked.length !== 16) {
+              throw new Error(label + " JRA profile link coverage must be 16/16, got " + linked.length + "/16");
+            }
+            // Profiles endpoint supports up to 18 horses. Verify every runner, not a three-horse sample.
+            const sample = linked;
             const url = base + "/profiles?cname=" + encodeURIComponent(sample.map(entry => entry.profileCname).join(","));
-            const response = await fetch(url, { signal: AbortSignal.timeout(90000) });
+            const response = await fetch(url, { signal: AbortSignal.timeout(180000) });
             const body = await response.text();
             let payload = null;
             try { payload = JSON.parse(body); } catch {}
@@ -212,8 +216,12 @@ jobs:
               console.warn("SKIP " + label + " JRA profile content: upstream JRA HTTP 403 for sampled profiles.");
               return;
             }
-            if (!usable.length) throw new Error(label + " JRA profile probe returned no usable past-run histories: " + JSON.stringify(payload.data.profiles));
-            console.log("PASS " + label + " JRA profiles: " + usable.length + "/" + sample.length + " sampled horses have past-run histories");
+            if (usable.length !== sample.length) {
+              throw new Error(label + " JRA profile histories incomplete: " + usable.length + "/" + sample.length +
+                " horses have past-run histories. Details: " + JSON.stringify(payload.data.profiles.map(profile =>
+                  ({name:profile.name||"",ok:profile.ok===true,runCount:Array.isArray(profile.runs)?profile.runs.length:0,error:profile.error||""}))));
+            }
+            console.log("PASS " + label + " JRA profiles and past-run histories: " + usable.length + "/" + sample.length + " horses");
           }
           await probeJraProfiles("2026-12-13 Nakayama 11R", entriesPayload.data.entries);
 
