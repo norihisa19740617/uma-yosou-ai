@@ -207,6 +207,7 @@ jobs:
             }
             const usable = payload.data.profiles.filter(profile => profile.ok && Array.isArray(profile.runs) && profile.runs.length > 0);
             const errors = payload.data.profiles.map(profile => profile.error || "").filter(Boolean);
+            console.log("PROFILE_DETAIL " + label + " " + JSON.stringify(payload.data.profiles.map(profile => ({name:profile.name||"",ok:profile.ok===true,runCount:Array.isArray(profile.runs)?profile.runs.length:0,error:profile.error||""}))));
             if (!usable.length && errors.length && errors.every(error => /HTTP 403/.test(error))) {
               console.warn("SKIP " + label + " JRA profile content: upstream JRA HTTP 403 for sampled profiles.");
               return;
