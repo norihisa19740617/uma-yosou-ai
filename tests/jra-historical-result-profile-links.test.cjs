@@ -1,0 +1,53 @@
+const assert = require("node:assert/strict");
+
+(async () => {
+  const { default: worker } = await import("../cloudflare-worker/src/index.js");
+  const { HISTORICAL_RACE_CACHE } = await import("../cloudflare-worker/src/historical-race-cache.js");
+  const originalFetch = globalThis.fetch;
+  const targets = [
+    {key:"2026-12-13|中山|11R", cname:"pw01sde1006202605041120261213/54"},
+    {key:"2026-12-06|中山|11R", cname:"pw01sde1006202605021120261206/4B"}
+  ];
+  const fixtures = new Map();
+  for (const target of targets) {
+    const cached = HISTORICAL_RACE_CACHE[target.key];
+    assert.equal(cached.race.resultCname,target.cname);
+    const rows = cached.entries.map((entry,index) =>
+      '<tr><td><a href="/JRADB/accessU.html?CNAME=pw01dud1020' +
+      String(21000000 + index).slice(-8) + '/' + (index+16).toString(16).toUpperCase() +
+      '">' + entry.name + '</a></td></tr>'
+    ).join("");
+    fixtures.set(target.cname, '<html><body><table>' + rows + '</table></body></html>');
+  }
+
+  globalThis.fetch = async (input, options={}) => {
+    const url = String(input);
+    if (url.includes("/JRADB/accessS.html?CNAME=")) {
+      const cname = decodeURIComponent(url.split("CNAME=")[1] || "");
+      const html = fixtures.get(cname);
+      if (html) return new Response(new TextEncoder().encode(html), {status:200});
+    }
+    return new Response("not found",{status:404});
+  };
+
+  try {
+    for (const target of targets) {
+      const [date,venue,no] = target.key.split("|");
+      const response = await worker.fetch(new Request(
+        "https://uma-test.example/entries?date=" + date + "&venue=" + encodeURIComponent(venue) + "&no=" + no
+      ), {});
+      const payload = await response.json();
+      assert.equal(response.status,200);
+      assert.equal(payload.data.entries.length,16);
+      assert.equal(payload.diagnostics.jraProfileLinkCount,16);
+      assert.equal(payload.diagnostics.resultProfileDiagnostics.linkedCount,16);
+      assert.ok(payload.data.entries.every(entry =>
+        /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname) &&
+        entry.profileCnameSource === "JRA公式過去レース結果"
+      ));
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  console.log("JRA historical result profile links: 12/6 and 12/13 both map all 16 cached runners by horse name");
+})().catch(error=>{console.error(error);process.exitCode=1;});
