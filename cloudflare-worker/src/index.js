@@ -1086,7 +1086,11 @@ const JRA_PROFILE_ALTERNATES = new Map([
   ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]],
   // モックモック: official JRA desktop/mobile profile aliases independently verified.
   ["pw01dud102020100061/78", ["sj01ude102020100061/ED"]],
-  ["pw01dud002020100061/91", ["sj01ude002020100061/06"]]
+  ["pw01dud002020100061/91", ["sj01ude002020100061/06"]],
+  // JRA desktop profile returns HTTP 403 for these Capella Stakes runners;
+  // the corresponding official mobile profile CNAMEs are independently verified.
+  ["pw01dud102022106610/8D", ["sj01ude102022106610/02"]],
+  ["pw01dud102022100490/11", ["sj01ude002022100490/9F"]]
 ]);
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
