@@ -82,6 +82,54 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { getNetkeibaRaceData, parseNetkeibaRaceEntries } from "./cloudflare-worker/src/index.js";
+          // Run the actual app scoring helpers against live JRA profiles after applying the historical cutoff.
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const appSource = fs.readFileSync("app.js", "utf8");
+          const classStart = appSource.indexOf("function normalizeClassName(value){");
+          const classEnd = appSource.indexOf("const NAR_VENUES=");
+          const helperStart = classEnd;
+          const scoreStart = appSource.indexOf("function jraHistoryScores(h){");
+          const scoreEnd = appSource.indexOf("function firstRecordedCornerRate(run){", scoreStart);
+          const dateStart = appSource.indexOf("function jraDateKey(value){");
+          const dateEnd = appSource.indexOf("async function fetchJraHorseProfiles()", dateStart);
+          if ([classStart,classEnd,helperStart,scoreStart,scoreEnd,dateStart,dateEnd].some(value => value < 0)) {
+            throw new Error("App JRA history scoring or historical date-cutoff helpers could not be located.");
+          }
+          function verifyLiveScores(label, profiles, targetDate, surface, distance) {
+            const dom = {raceSurface:{value:surface},raceDistance:{value:String(distance)+"m"},raceType:{value:"平場"},raceClass:{value:"1勝クラス"}};
+            const context = vm.createContext({Math,Number,Object,String,Array,
+              adjustments:{g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1},
+              defaultFieldValues:{ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7},
+              $:id=>dom[id]});
+            vm.runInContext(appSource.slice(classStart,classEnd)+appSource.slice(helperStart,scoreEnd),context);
+            vm.runInContext(appSource.slice(dateStart,dateEnd),context);
+            const scored = profiles.map(profile => {
+              const pastRuns = context.jraRunsBeforeRaceDate(profile.runs,targetDate);
+              if (!pastRuns.length) throw new Error(label+" "+profile.name+" has no verified pre-race history.");
+              const targetKey = Number(targetDate.replace(/-/g,""));
+              const futureRuns = pastRuns.filter(run => {const m=String(run.date||"").match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日/);return m&&Number(m[1]+m[2].padStart(2,"0")+m[3].padStart(2,"0"))>=targetKey;});
+              if (futureRuns.length) throw new Error(label+" includes same-day/future results for "+profile.name);
+              const horse={ability:8,course:5,form:5,manualScoreOverrides:{},jraPastRuns:pastRuns};
+              const scores=context.jraHistoryScores(horse);
+              if (!scores || !Number.isFinite(scores.ability) || !Number.isFinite(scores.form)) {
+                throw new Error(label+" JRA score calculation failed for "+profile.name);
+              }
+              if (Math.abs(context.effectiveHistoryField(horse,"ability")-scores.ability)>1e-9 ||
+                  Math.abs(context.effectiveHistoryField(horse,"form")-scores.form)>1e-9) {
+                throw new Error(label+" verified JRA ability/form did not reach the app scoring fields for "+profile.name);
+              }
+              if (scores.course!==null && Math.abs(context.effectiveHistoryField(horse,"course")-scores.course)>1e-9) {
+                throw new Error(label+" same-surface course score did not reach the app scoring field for "+profile.name);
+              }
+              return {name:profile.name,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course};
+            });
+            if (scored.length!==16) throw new Error(label+" scoring coverage is "+scored.length+"/16");
+            console.log("PASS "+label+" app JRA history scoring and pre-race cutoff: "+scored.length+"/16 horses; "+
+              scored.reduce((sum,item)=>sum+item.runs,0)+" pre-race runs; no same-day/future results");
+          }
+          verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200);
+          verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200);
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const result = await getNetkeibaRaceData(date, "中山", "11R");
             const parsed = parseNetkeibaRaceEntries(result.cardHtml, result.race.fieldSize);
@@ -236,8 +284,9 @@ jobs:
                   ({name:profile.name||"",ok:profile.ok===true,runCount:Array.isArray(profile.runs)?profile.runs.length:0,error:profile.error||""}))));
             }
             console.log("PASS " + label + " JRA profiles and past-run histories: " + usable.length + "/" + sample.length + " horses");
+            return payload.data.profiles;
           }
-          await probeJraProfiles("2026-12-13 Nakayama 11R", entriesPayload.data.entries);
+          const profiles1213 = await probeJraProfiles("2026-12-13 Nakayama 11R", entriesPayload.data.entries);
 
           const raceUrl1206 = base + "/race?date=2026-12-06&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse1206 = await fetch(raceUrl1206, { signal: AbortSignal.timeout(60000) });
@@ -259,7 +308,7 @@ jobs:
           console.log("PASS preview /race and /entries 2026-12-06 Nakayama 11R: 16 horses");
           console.log("DIAGNOSTICS 2026-12-06 entries: " + JSON.stringify(entriesPayload1206.diagnostics || {}));
           console.log("DIAGNOSTICS 2026-12-06 race: " + JSON.stringify(racePayload1206.data.fallbackReason || ""));
-          await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
+          const profiles1206 = await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
             const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
