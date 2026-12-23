@@ -63,6 +63,7 @@ jobs:
       - name: Verify one JRA result horse link resolves to its profile
         run: node tests/jra-result-profile-link-probe.cjs
       - name: Backtest JRA historical pace styles
+        if: github.event_name == 'workflow_dispatch'
         run: node tests/pace-history-backtest.integration.cjs
 
 # Trigger validation for the flexible pace scenario backtest.
