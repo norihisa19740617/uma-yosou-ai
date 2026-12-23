@@ -279,7 +279,8 @@ jobs:
             .replace(/[\\s　]+/g,"").replace(/[・･]/g,"").trim();
           async function enrichLiveProfiles(label, profiles) {
             const names = new Set();
-            profiles.filter(profile=>profile.ok).forEach(profile=>(profile.runs||[]).slice(0,15).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
+            const selectedProfiles=profiles.filter(profile=>profile.ok).slice(0,4);
+            selectedProfiles.forEach(profile=>(profile.runs||[]).slice(0,15).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
             const raceCnames = [...names];
             const marginResults = {};
             for(let i=0;i<raceCnames.length;i+=12){
@@ -290,7 +291,7 @@ jobs:
               Object.assign(marginResults,payload.data.results);
             }
             let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0;
-            profiles.filter(profile=>profile.ok).forEach(profile=>{
+            selectedProfiles.forEach(profile=>{
               const key=normalizeJraName(profile.name);
               (profile.runs||[]).slice(0,15).forEach((run,index)=>{
                 if(!run.raceCname)return;
@@ -309,7 +310,7 @@ jobs:
                 }
               });
             });
-            console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({racePages:raceCnames.length,
+            console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({horses: selectedProfiles.length+"/16",racePages:raceCnames.length,
               fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets}));
             return {marginMatched,marginTargets,paceMatched,paceTargets};
           }
