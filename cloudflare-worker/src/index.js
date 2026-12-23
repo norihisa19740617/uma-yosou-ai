@@ -1099,8 +1099,9 @@ async function getJraHorseProfiles(cnames) {
       const candidates=[cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[])];
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
-        const profileBase=candidate.startsWith("sj01ude")?"https://sp.jra.jp":"https://jra.jp";
-        for(let attempt=0;attempt<4;attempt++){
+        const profileBases=candidate.startsWith("sj01ude")?["https://sp.jra.jp"]:["https://jra.jp",JRA_BASE];
+        for(const profileBase of profileBases){
+        for(let attempt=0;attempt<2;attempt++){
           try{
             if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
             const response=await fetch(profileBase+"/JRADB/accessU.html?CNAME="+encodeURIComponent(candidate),{
@@ -1131,6 +1132,7 @@ async function getJraHorseProfiles(cnames) {
           }catch(error){
             lastError=String(error?.message||error).slice(0,120);
           }
+        }
         }
       }
       return {ok:false,profileCname:cname,error:lastError};
