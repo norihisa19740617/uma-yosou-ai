@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
   const { default: worker } = await import("../cloudflare-worker/src/index.js");
   const { HISTORICAL_RACE_CACHE } = await import("../cloudflare-worker/src/historical-race-cache.js");
   const originalFetch = globalThis.fetch;
+  const NativeTextDecoder = globalThis.TextDecoder;
   const targets = [
     {key:"2026-12-13|中山|11R", cname:"pw01sde1006202605041120261213/54"},
     {key:"2026-12-06|中山|11R", cname:"pw01sde1006202605021120261206/4B"}
@@ -20,6 +21,10 @@ const assert = require("node:assert/strict");
     fixtures.set(target.cname, '<html><body><table>' + rows + '</table></body></html>');
   }
 
+  // The fixture is UTF-8; preserve the production Shift_JIS decode call while decoding this test fixture as UTF-8.
+  globalThis.TextDecoder = class extends NativeTextDecoder {
+    constructor(label, options) { super(label === "shift_jis" ? "utf-8" : label, options); }
+  };
   globalThis.fetch = async (input, options={}) => {
     const url = String(input);
     if (url.includes("/JRADB/accessS.html?CNAME=")) {
@@ -48,6 +53,7 @@ const assert = require("node:assert/strict");
     }
   } finally {
     globalThis.fetch = originalFetch;
+    globalThis.TextDecoder = NativeTextDecoder;
   }
   console.log("JRA historical result profile links: 12/6 and 12/13 both map all 16 cached runners by horse name");
 })().catch(error=>{console.error(error);process.exitCode=1;});
