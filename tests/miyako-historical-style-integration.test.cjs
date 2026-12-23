@@ -232,7 +232,8 @@ async function fetchJraPage(cname, profile) {
   for (const original of horseObjects) {
     const after = restored.find(h=>h.no===original.no);
     assert.ok(after,"horse restored: "+original.no);
-    assert.deepEqual(after.jraPastRuns.map(run=>run.cornerPositions), original.jraPastRuns.map(run=>run.cornerPositions),
+    assert.equal(JSON.stringify(after.jraPastRuns.map(run=>run.cornerPositions)),
+      JSON.stringify(original.jraPastRuns.map(run=>run.cornerPositions)),
       "corner history survives reload for horse "+original.no);
     assert.equal(after.jraPastRuns.filter(run=>run.paceFetched===true).length,
       original.jraPastRuns.filter(run=>run.paceFetched===true).length,
