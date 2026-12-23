@@ -327,7 +327,7 @@ jobs:
           const classEnd = appSource.indexOf("const NAR_VENUES=");
           const helperStart = classEnd;
           const scoreStart = appSource.indexOf("function jraHistoryScores(h){");
-          const scoreEnd = appSource.indexOf("function firstRecordedCornerRate(run){", scoreStart);
+          const scoreEnd = appSource.indexOf("function paceHistoryText(h){", scoreStart);
           const dateStart = appSource.indexOf("function jraDateKey(value){");
           const dateEnd = appSource.indexOf("async function fetchJraHorseProfiles()", dateStart);
           if ([classStart,classEnd,helperStart,scoreStart,scoreEnd,dateStart,dateEnd].some(value => value < 0)) {
