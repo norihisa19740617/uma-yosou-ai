@@ -15,10 +15,8 @@ const assert = require("node:assert/strict");
     assert.equal(cached.race.raceName, item.raceName);
     assert.equal(cached.entries.length, 16);
     assert.equal(new Set(cached.entries.map(entry => entry.no)).size, 16);
-    if (item.key === "2026-12-06|中山|11R") {
-      assert.equal(cached.entries.filter(entry => /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname || "")).length, 16,
-        "all Lapis Lazuli runners must retain individually verified JRA profile links");
-    }
+    assert.ok(cached.entries.every(entry => entry.profileCname === ""),
+      "cached profile CNAMEs are resolved from each official result page, not hand-maintained IDs");
   }
 
   const originalFetch = globalThis.fetch;
