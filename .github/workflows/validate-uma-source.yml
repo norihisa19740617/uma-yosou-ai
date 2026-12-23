@@ -180,6 +180,8 @@ jobs:
             throw new Error("Cached entries are missing snapshot provenance: " + JSON.stringify(entriesPayload.data));
           }
           console.log("PASS preview /entries 2026-12-13 Nakayama 11R: " + entriesPayload.data.entries.length + " horses source=" + entriesPayload.data.source);
+          console.log("DIAGNOSTICS 2026-12-13 entries: " + JSON.stringify(entriesPayload.diagnostics || {}));
+          console.log("DIAGNOSTICS 2026-12-13 race: " + JSON.stringify(racePayload.data.fallbackReason || ""));
 
           async function probeJraProfiles(label, entries) {
             const linked = entries.filter(entry => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(entry.profileCname || ""));
@@ -226,6 +228,8 @@ jobs:
             throw new Error("2026-12-06 Nakayama 11R preview entries failed: HTTP " + entriesResponse1206.status + " " + entriesBody1206.slice(0, 1200));
           }
           console.log("PASS preview /race and /entries 2026-12-06 Nakayama 11R: 16 horses");
+          console.log("DIAGNOSTICS 2026-12-06 entries: " + JSON.stringify(entriesPayload1206.diagnostics || {}));
+          console.log("DIAGNOSTICS 2026-12-06 race: " + JSON.stringify(racePayload1206.data.fallbackReason || ""));
           await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
