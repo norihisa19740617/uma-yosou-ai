@@ -208,6 +208,43 @@ async function fetchJraPage(cname, profile) {
     throw new Error("Not enough official prior-run corner data to activate pace scoring for the 16-horse field.");
   }
   assert.equal(scoreChecks,16);
+
+  // Exercise the app's actual localStorage read/write helpers with the 16 enriched
+  // runners, then create a fresh app context to simulate reload/rehydration.
+  const storage = {};
+  const localStorage = {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(storage,key) ? storage[key] : null; },
+    setItem(key,value) { storage[key] = String(value); }
+  };
+  const storageSource = [
+    sliceBetween(app, "function readStoredJson(", "\nfunction readTrackStore("),
+    "let horses=(()=>{const value=readStoredJson('uma_horses',[]);return Array.isArray(value)?value:[];})();",
+    sliceBetween(app, "function persist()", "\nfunction esc(")
+  ].join("\n\n");
+  const saveContext = vm.createContext({localStorage, render(){}});
+  vm.runInContext(storageSource, saveContext);
+  saveContext.horses = horseObjects;
+  vm.runInContext("persist()", saveContext);
+  assert.ok(storage.uma_horses, "app persist writes uma_horses");
+  const reloadContext = vm.createContext({localStorage});
+  vm.runInContext(storageSource, reloadContext);
+  const restored = JSON.parse(JSON.stringify(reloadContext.horses));
+  assert.equal(restored.length,16,"reload restores all 16 horses");
+  for (const original of horseObjects) {
+    const after = restored.find(h=>h.no===original.no);
+    assert.ok(after,"horse restored: "+original.no);
+    assert.deepEqual(after.jraPastRuns.map(run=>run.cornerPositions), original.jraPastRuns.map(run=>run.cornerPositions),
+      "corner history survives reload for horse "+original.no);
+    assert.equal(after.jraPastRuns.filter(run=>run.paceFetched===true).length,
+      original.jraPastRuns.filter(run=>run.paceFetched===true).length,
+      "paceFetched flags survive reload for horse "+original.no);
+  }
+  const fetchFunction = sliceBetween(app, "async function fetchJraHorseProfiles()", "\n$('fetchJraProfiles')");
+  assert.ok(fetchFunction.includes("persist();"), "profile-fetch flow calls app persist after enrichment");
+  assert.ok(fetchFunction.includes("localStorage.setItem(raceCacheKey"), "profile-fetch flow saves official race-result cache");
+  assert.ok(fetchFunction.includes("saveMarginArchive([...archiveMap.values()])"), "profile-fetch flow saves enriched history archive");
+  console.log("PASS app localStorage round-trip: 16/16 horses retain JRA corner history and paceFetched after reload");
+  console.log("PASS app fetch flow calls persist and saves official result cache/history archive");
   console.log("PASS Miyako 16-horse official prior-run -> style profile -> pace scenario -> final score integration");
 })().catch(error => {
   console.error(error);
