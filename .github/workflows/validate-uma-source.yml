@@ -359,11 +359,22 @@ jobs:
               if (scores.course!==null && Math.abs(context.effectiveHistoryField(horse,"course")-scores.course)>1e-9) {
                 throw new Error(label+" same-surface course score did not reach the app scoring field for "+profile.name);
               }
-              return {name:profile.name,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course};
+              const marginRuns=pastRuns.filter(run=>run.marginFetched===true&&Number(run.finish)>1&&Number.isFinite(Number(run.marginToWinner)));
+              const marginInfluence=marginRuns.filter(run=>Math.abs(context.jraRunPerformance(run,true)-context.jraRunPerformance(run,false))>1e-9).length;
+              const style=context.historicalStyleProfile(horse);
+              const pace=context.jraPaceHistory(horse);
+              return {name:profile.name,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course,
+                marginRuns:marginRuns.length,marginInfluence,styleRuns:style?.count||0,paceRuns:pace?.count||0};
             });
             if (scored.length!==16) throw new Error(label+" scoring coverage is "+scored.length+"/16");
+            const totals=scored.reduce((sum,item)=>({runs:sum.runs+item.runs,marginRuns:sum.marginRuns+item.marginRuns,
+              marginInfluence:sum.marginInfluence+item.marginInfluence,styleHorses:sum.styleHorses+(item.styleRuns>=3?1:0),
+              paceHorses:sum.paceHorses+(item.paceRuns>=2?1:0)}),{runs:0,marginRuns:0,marginInfluence:0,styleHorses:0,paceHorses:0});
             console.log("PASS "+label+" app JRA history scoring and pre-race cutoff: "+scored.length+"/16 horses; "+
-              scored.reduce((sum,item)=>sum+item.runs,0)+" pre-race runs; no same-day/future results");
+              JSON.stringify(totals)+"; no same-day/future results");
+            if(totals.marginRuns>0&&totals.marginInfluence===0)throw new Error(label+" matched official margins did not affect any run-performance values.");
+            if(totals.styleHorses===0)throw new Error(label+" official corner history did not form any historical style profiles.");
+            if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
           }
           verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200);
           verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200);
