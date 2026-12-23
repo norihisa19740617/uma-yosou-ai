@@ -1963,8 +1963,8 @@ function runGoingBacktest(){
 
 function jraDateKey(value){
  const text=String(value||'').trim();
- const iso=text.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
- const jp=text.match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日/);
+ const iso=text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ const jp=text.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
  const match=iso||jp;
  return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
 }
