@@ -72,6 +72,27 @@ jobs:
             console.log("PASS " + target.date + " " + target.venue + " " + url);
           }
           NODE
+      - name: Probe JRA official historical-results navigation
+        run: |
+          node --input-type=module <<'NODE'
+          const urls = [
+            "https://www.jra.go.jp/JRADB/accessD.html?CNAME=pw01dli00%2FF3",
+            "https://sp.jra.jp/JRADB/accessD.html?CNAME=pw01dli00%2FF3",
+            "https://www.jra.go.jp/JRADB/accessS.html?CNAME=pw01sde1006202605041120261213%2F54",
+            "https://sp.jra.jp/JRADB/accessS.html?CNAME=pw01sde1006202605041120261213%2F54"
+          ];
+          for (const url of urls) {
+            try {
+              const response = await fetch(url, {headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36","Accept":"text/html,application/xhtml+xml,*/*","Accept-Language":"ja,en-US;q=0.9"}});
+              const bytes = await response.arrayBuffer();
+              const html = new TextDecoder("shift_jis").decode(bytes);
+              const anchors = [...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)].map(m=>({attrs:m[1].slice(0,500),text:m[2].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,120)}));
+              const forms = [...html.matchAll(/<form\\b[^>]*>[\\s\\S]*?<\\/form>/gi)].map(m=>m[0].slice(0,3000));
+              const past = anchors.filter(a=>/過去|検索|開催選択|レース結果/.test(a.text+" "+a.attrs));
+              console.log("JRA_NAV_PROBE "+JSON.stringify({url,status:response.status,finalUrl:response.url,bytes:bytes.byteLength,title:(html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]||"",past,forms}));
+            } catch (error) { console.log("JRA_NAV_PROBE_ERROR "+url+" "+String(error)); }
+          }
+          NODE
       - name: Probe netkeiba historical race list and entry HTML
         run: |
           node --input-type=module <<'NODE'
