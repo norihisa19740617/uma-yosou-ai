@@ -37,7 +37,26 @@ const assert = require("node:assert/strict");
   };
 
   try {
-    for (const target of targets) {
+    const desktopCname="pw01dud102026100001/01";
+    const mobileCname="sj01ude102026100001/01";
+    globalThis.fetch=async input=>{
+      const url=new URL(String(input));
+      if(url.hostname==="sp.jra.jp"&&url.searchParams.get("CNAME")===mobileCname){
+        const html="<html><h1>競走馬情報 テストホース</h1><table><tr><td>2026年1月1日 中山 テスト競走 芝1200m 良 16頭 1着馬</td><td>1着 1人気 1:10.0 500kg <a>テスト騎手</a> 56.0</td></tr></table></html>";
+        return new Response(new TextEncoder().encode(html),{status:200});
+      }
+      if(url.hostname==="jra.jp"||url.hostname==="www.jra.go.jp")return new Response("blocked",{status:403});
+      return new Response("not found",{status:404});
+    };
+    const profileResponse=await worker.fetch(new Request("https://uma-test.example/profiles?cname="+encodeURIComponent(desktopCname)),{});
+    const profilePayload=await profileResponse.json();
+    assert.equal(profileResponse.status,200);
+    assert.equal(profilePayload.data.profiles[0].ok,true);
+    assert.equal(profilePayload.data.profiles[0].resolvedProfileCname,mobileCname,
+      "a desktop JRA profile HTTP 403 must automatically fall back to the equivalent official mobile CNAME");
+    assert.equal(profilePayload.data.profiles[0].runs.length,1);
+
+    globalThis.fetch = async (input, options={}) => {
       const [date,venue,no] = target.key.split("|");
       const response = await worker.fetch(new Request(
         "https://uma-test.example/entries?date=" + date + "&venue=" + encodeURIComponent(venue) + "&no=" + no
