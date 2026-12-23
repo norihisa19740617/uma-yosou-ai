@@ -1961,9 +1961,24 @@ function runGoingBacktest(){
 
 
 
+function jraDateKey(value){
+ const text=String(value||'').trim();
+ const iso=text.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+ const jp=text.match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日/);
+ const match=iso||jp;
+ return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
+}
+// Historical race evaluation must never use same-day or later results from a horse profile.
+function jraRunsBeforeRaceDate(runs,raceDate){
+ const cutoff=jraDateKey(raceDate);
+ if(!cutoff||!Array.isArray(runs))return [];
+ return runs.filter(run=>{const date=jraDateKey(run?.date);return date>0&&date<cutoff;});
+}
 async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
  if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
+ const targetRaceDate=$('raceDate')?.value||'';
+ if(!jraDateKey(targetRaceDate)){status.textContent='対象レースの開催日を確認してください。';return;}
  const targets=horses.filter(h=>h.jraProfileCname);
  if(!targets.length){status.textContent='JRA公式プロフィール連携情報がありません。出馬表を再取得して登録してください。';return;}
  if(targets.length!==horses.length){
@@ -1981,6 +1996,8 @@ async function fetchJraHorseProfiles() {
   let success=0;
   profiles.forEach(profile=>{
    if(!profile.ok||!Array.isArray(profile.runs))return;
+    profile.runs=jraRunsBeforeRaceDate(profile.runs,targetRaceDate);
+    if(!profile.runs.length){profile.ok=false;profile.error='対象レース以前の過去成績がありません';return;}
    const horse=horses.find(h=>h.jraProfileCname===profile.profileCname);
    if(!horse)return;
    horse.jraPastRuns=profile.runs;
