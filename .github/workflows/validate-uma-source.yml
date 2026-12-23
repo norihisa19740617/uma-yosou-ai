@@ -272,7 +272,53 @@ jobs:
           console.log("DIAGNOSTICS 2026-12-06 entries: " + JSON.stringify(entriesPayload1206.diagnostics || {}));
           console.log("DIAGNOSTICS 2026-12-06 race: " + JSON.stringify(racePayload1206.data.fallbackReason || ""));
           const profiles1206 = await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
-          // Run the actual app scoring helpers against live JRA profiles after applying the historical cutoff.
+          // Enrich all 32 live profiles with JRA official margin/corner/lap result rows, matching the app fetch path.
+          const normalizeJraName = value => String(value||"").normalize("NFKC")
+            .replace(/[（(【\\[].*?[）)】\\]]/g,"")
+            .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
+            .replace(/[\\s　]+/g,"").replace(/[・･]/g,"").trim();
+          async function enrichLiveProfiles(label, profiles) {
+            const names = new Set();
+            profiles.filter(profile=>profile.ok).forEach(profile=>(profile.runs||[]).slice(0,15).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
+            const raceCnames = [...names];
+            const marginResults = {};
+            for(let i=0;i<raceCnames.length;i+=12){
+              const batch=raceCnames.slice(i,i+12);
+              const response=await fetch(base+"/margins?cname="+encodeURIComponent(batch.join(",")),{signal:AbortSignal.timeout(180000)});
+              const body=await response.text();let payload=null;try{payload=JSON.parse(body);}catch{}
+              if(!response.ok||!payload?.ok||!payload.data?.results)throw new Error(label+" JRA margins batch failed HTTP "+response.status+": "+body.slice(0,500));
+              Object.assign(marginResults,payload.data.results);
+            }
+            let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0;
+            profiles.filter(profile=>profile.ok).forEach(profile=>{
+              const key=normalizeJraName(profile.name);
+              (profile.runs||[]).slice(0,15).forEach((run,index)=>{
+                if(!run.raceCname)return;
+                const rows=marginResults[run.raceCname];if(!rows)return;
+                let row=rows[key];
+                if(!row)row=Object.entries(rows).find(([name])=>normalizeJraName(name)===key)?.[1];
+                if(index<10&&!row?.marginNotApplicable)marginTargets++;
+                if(index<10&&row?.marginFetched===true){Object.assign(run,row);marginMatched++;}
+                if(index>=10||index<10){
+                  if(row?.paceFetched===true){
+                    Object.assign(run,{horseNo:row.horseNo,cornerPositions:row.cornerPositions,cornerNumbers:row.cornerNumbers,
+                      last3F:row.last3F,lapTimes:row.lapTimes,paceFetched:true});
+                    paceMatched++;
+                  }
+                  paceTargets++;
+                }
+              });
+            });
+            console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({racePages:raceCnames.length,
+              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets}));
+            return {marginMatched,marginTargets,paceMatched,paceTargets};
+          }
+          const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213);
+          const coverage1206 = await enrichLiveProfiles("2026-12-06 Lapis Lazuli Stakes",profiles1206);
+          if(coverage1213.marginMatched===0||coverage1206.marginMatched===0||coverage1213.paceMatched===0||coverage1206.paceMatched===0){
+            throw new Error("Live JRA result pages returned no usable margin/pace data for one of the target races.");
+          }
+                    // Run the actual app scoring helpers against live JRA profiles after applying the historical cutoff.
           const fs = await import("node:fs");
           const vm = await import("node:vm");
           const appSource = fs.readFileSync("app.js", "utf8");
