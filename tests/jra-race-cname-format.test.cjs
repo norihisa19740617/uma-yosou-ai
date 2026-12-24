@@ -42,7 +42,7 @@ for (const cname of [eventSelectionCname, legacyEventSelectionCname]) {
 assert.match(source, /CNAME=\(\?:sw\|pw\)01dde/i);
 assert.ok(source.includes(String.raw`01d(?:dd|rl)`),
   "JRA selector CNAME extraction must accept both ddd and drl");
-assert.ok(source.includes(String.raw`01drl(\\d{4})\\d{8}(\\d{8})`),
+assert.ok(source.includes(String.raw`01drl(\d{4})\d{8}(\d{8})`),
   "live JRA drl meeting CNAME date and venue pattern must be implemented");
 assert.ok(source.includes('cname.includes("01drl")') && source.includes("eventMatch[1].slice(-2)"),
   "drl four-digit venue key must be normalized to the two-digit JRA venue code");
