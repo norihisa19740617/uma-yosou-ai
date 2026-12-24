@@ -19,6 +19,9 @@ async function main() {
     "https://www.jra.go.jp/datafile/seiseki/report/2026/2026-5nakayama2.pdf");
   assert.throws(() => findJraResultsPdf(html, "2026-12-13", "東京"), /確認できません/);
   assert.throws(() => findJraResultsPdf(html, "bad-date", "中山"), /開催日または競馬場/);
-  console.log("JRA official results PDF lookup: date and venue scoped links OK");
+  const olderYearHtml = '<h3>12月6日（土曜）</h3><a href="/datafile/seiseki/report/2025/2025-5nakayama1.pdf">5回 中山1日（PDF：729KB）</a>';
+  assert.equal(findJraResultsPdf(olderYearHtml, "2025-12-06", "中山"),
+    "https://www.jra.go.jp/datafile/seiseki/report/2025/2025-5nakayama1.pdf");
+  console.log("JRA official results PDF lookup: date, venue and year scoped links OK");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
