@@ -1178,10 +1178,12 @@ async function getJraHorseProfiles(cnames) {
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
       const candidates=jraProfileCandidates(cname);
+      const attemptedHosts=[];
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
         const profileBases=jraProfileBases(candidate);
         for(const profileBase of profileBases){
+        attemptedHosts.push({candidate,host:new URL(profileBase).hostname});
         for(let attempt=0;attempt<2;attempt++){
           try{
             if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
@@ -1201,14 +1203,18 @@ async function getJraHorseProfiles(cnames) {
             const bytes=await response.arrayBuffer();
             const html=new TextDecoder("shift_jis").decode(bytes);
             const parsed=parseJraHorseProfile(html);
+            if(!parsed.name){
+              lastError="競走馬名を確認できませんでした（"+new URL(profileBase).hostname+"）";
+              continue;
+            }
             if(!parsed.runs.length){
-              lastError="過去成績テーブルを確認できませんでした";
+              lastError="過去成績テーブルを確認できませんでした（"+new URL(profileBase).hostname+"）";
               if(candidateIndex+1<candidates.length)break;
               continue;
             }
             return {
               ok:true,profileCname:cname,resolvedProfileCname:candidate,sourceHost:new URL(profileBase).hostname,
-              name:parsed.name,runs:parsed.runs,count:parsed.runs.length
+              attemptedHosts,runs:parsed.runs,name:parsed.name,count:parsed.runs.length
             };
           }catch(error){
             lastError=String(error?.message||error).slice(0,120);
@@ -1216,7 +1222,7 @@ async function getJraHorseProfiles(cnames) {
         }
         }
       }
-      return {ok:false,profileCname:cname,error:lastError};
+      return {ok:false,profileCname:cname,error:lastError,attemptedHosts};
     }));
     results.push(...fetched);
     if(i+4<valid.length)await new Promise(resolve=>setTimeout(resolve,800));
