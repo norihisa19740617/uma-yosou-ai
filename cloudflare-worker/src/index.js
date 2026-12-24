@@ -132,7 +132,7 @@ async function getRaceInfo(date, venue, raceNo) {
       ...[...selectionHtml.matchAll(
         /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
       )].map(match => match[1]),
-      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl)[^&"'<> \t\r\n]+)/gi)].map(match => match[1])
+      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl)[^&"'<> \s]+)/gi)].map(match => match[1])
     ];
     const matchedCname = selectionCnames.find(cname => {
       const eventMatch = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}\d{2}(\d{8})\//) ||
