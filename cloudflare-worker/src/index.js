@@ -1442,7 +1442,7 @@ export default {
             ...cors,
             "Content-Type":"application/pdf",
             "Content-Length":String(bytes.byteLength),
-            "Content-Disposition":"inline; filename=\\"jra-results-" + date + "-" + encodeURIComponent(venue) + ".pdf\\"",
+            "Content-Disposition":"inline; filename=jra-results-" + date + "-" + encodeURIComponent(venue) + ".pdf",
             "X-UMA-Source":"JRA official race results PDF"
           }
         });
