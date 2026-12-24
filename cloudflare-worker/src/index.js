@@ -3,8 +3,13 @@ import { findJraResultsPdf } from "./jra-results-pdf.js";
 import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
+function jraRaceResultBases(cname) {
+  return String(cname||"").startsWith("sw")
+    ? ["https://sp.jra.jp","https://app.jra.jp"]
+    : [JRA_RESULT_BASE,JRA_BASE];
+}
 function jraRaceResultBase(cname) {
-  return String(cname||"").startsWith("sw") ? "https://app.jra.jp" : JRA_RESULT_BASE;
+  return jraRaceResultBases(cname)[0];
 }
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
@@ -849,28 +854,31 @@ function parseJraRaceProfileCnames(html) {
 }
 async function getJraRaceFieldProfiles(raceCname) {
   if(!/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レースIDが不正です。");
-  let html=null,lastError="JRA公式結果ページを取得できませんでした";
-  for(let attempt=0;attempt<5;attempt++){
-    try{
-      if(attempt>0)await new Promise(resolve=>setTimeout(resolve,1500*attempt));
-      const raceBase=jraRaceResultBase(raceCname);
-      const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
-        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
-        cf:{cacheTtl:0,cacheEverything:false}
-      });
-      if(!response.ok){
-        lastError="JRA公式結果ページ取得 HTTP "+response.status;
-        if(response.status===403)break;
-        continue;
-      }
-      html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-      break;
-    }catch(error){lastError=String(error?.message||error).slice(0,120);}
+  let html=null,lastError="JRA公式結果ページを取得できませんでした",sourceHost="";
+  for(const raceBase of jraRaceResultBases(raceCname)){
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        if(attempt>0)await new Promise(resolve=>setTimeout(resolve,1200*attempt));
+        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+          headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
+          cf:{cacheTtl:0,cacheEverything:false}
+        });
+        if(!response.ok){
+          lastError="JRA公式結果ページ取得 HTTP "+response.status;
+          if(response.status===403)break;
+          continue;
+        }
+        html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        sourceHost=new URL(raceBase).hostname;
+        break;
+      }catch(error){lastError=String(error?.message||error).slice(0,120);}
+    }
+    if(html)break;
   }
   if(!html)throw new Error(lastError);
   const profileCnames=parseJraRaceProfileCnames(html);
   if(!profileCnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
-  return {raceCname,entrantCount:profileCnames.length,profileCnames};
+  return {raceCname,entrantCount:profileCnames.length,profileCnames,sourceHost};
 }
 function parseJraCornerPositionsForHorse(cornerSection, horseNo) {
   const positions = [];
@@ -1032,17 +1040,24 @@ async function fetchJraRaceMargins(cnames) {
   const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
   const fetchOne=async cname=>{
     let lastError="結果ページを解析できませんでした";
-    try{
-      const raceBase=jraRaceResultBase(cname);
-      const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
-        cf:{cacheTtl:0,cacheEverything:false}
-      });
-      if(!response.ok)return {map:null,error:"HTTP "+response.status};
-      const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-      const parsed=parseJraRaceMargins(html);
-      return parsed.size?{map:parsed,error:""}:{map:null,error:"結果ページは取得できましたが着差表を解析できませんでした"};
-    }catch(error){return {map:null,error:String(error?.message||error).slice(0,120)};}
+    for(const raceBase of jraRaceResultBases(cname)){
+      try{
+        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
+          headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
+          cf:{cacheTtl:0,cacheEverything:false}
+        });
+        if(!response.ok){lastError="HTTP "+response.status;continue;}
+        const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        const parsed=parseJraRaceMargins(html);
+        if(parsed.size){
+          const sourceHost=new URL(raceBase).hostname;
+          parsed.forEach(value=>{value.sourceHost=sourceHost;});
+          return {map:parsed,error:""};
+        }
+        lastError="結果ページは取得できましたが着差表を解析できませんでした";
+      }catch(error){lastError=String(error?.message||error).slice(0,120);}
+    }
+    return {map:null,error:lastError};
   };
   // First pass is strictly sequential with a pause between pages; do not fan out requests to JRA.
   for(let i=0;i<unique.length;i++){
@@ -1296,28 +1311,27 @@ function parseJraTrifectaResult(html){
  return [...unique.values()];
 }
 async function getJraTrifectaResult(raceCname){
- if(!/^pw01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レース結果IDが不正です。");
- let lastError="JRA公式レース結果を取得できませんでした",html="";
- for(let attempt=0;attempt<4;attempt++){
-  try{
-   if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
-   const response=await fetchJraWithRetry(jraRaceResultBase(raceCname)+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
-    headers:{
-     "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-     "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-     "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-     "Referer":jraRaceResultBase(raceCname)+"/"
-    }
-   });
-   if(!response.ok){lastError="JRA公式結果ページ取得 HTTP "+response.status;continue;}
-   html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-   break;
-  }catch(error){lastError=String(error?.message||error).slice(0,120);}
- }
- if(!html)throw new Error(lastError);
- const combinations=parseJraTrifectaResult(html);
- if(!combinations.length)throw new Error("JRA公式ページは取得できましたが、確定した3連複払戻を確認できません。結果発表前、またはページ形式変更の可能性があります。");
- return {raceCname,combinations,fetchedAt:new Date().toISOString(),source:"JRA公式レース結果・払戻金"};
+  if(!/^pw01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レース結果IDが不正です。");
+  let lastError="JRA公式レース結果を取得できませんでした",html="";
+  for(const raceBase of jraRaceResultBases(raceCname)){
+    try{
+      const response=await fetchJraWithRetry(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+        headers:{
+          "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+          "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+          "Referer":raceBase+"/"
+        }
+      });
+      if(!response.ok){lastError="JRA公式結果ページ取得 HTTP "+response.status;continue;}
+      html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+      break;
+    }catch(error){lastError=String(error?.message||error).slice(0,120);}
+  }
+  if(!html)throw new Error(lastError);
+  const combinations=parseJraTrifectaResult(html);
+  if(!combinations.length)throw new Error("JRA公式ページは取得できましたが、確定した3連複払戻を確認できません。結果発表前、またはページ形式変更の可能性があります。");
+  return {raceCname,combinations,fetchedAt:new Date().toISOString(),source:"JRA公式レース結果・払戻金"};
 }
 async function getJraTrifectaOdds(date,venue,raceNo) {
   const race=await getRaceInfo(date,venue,raceNo);
@@ -1382,7 +1396,7 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
-export { parseNetkeibaRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases };
+export { parseNetkeibaRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceResultBase };
 
 export default {
   async fetch(request) {
