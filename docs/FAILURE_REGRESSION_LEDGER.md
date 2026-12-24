@@ -114,3 +114,12 @@
 - Separate live-source limitation: the track-state job failed because the JRA track index itself returned HTTP 403. This is an upstream access denial, not evidence that JRA track data is absent; keep that live check explicitly unverified until an authorized/alternate retrieval path is validated.
 
 - Follow-up edge case: a PR can advance through documentation/workflow-only commits without triggering a new Worker preview. The smoke test now permits the latest successful preview commit only when GitHub confirms it is an ancestor of the current PR head and the intervening diff contains no deployable app/Worker files (`app.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `wrangler.toml`, or `cloudflare-worker/**`). Any such code change still requires an exact-head preview.
+
+
+## 2026-12-24 — JRA smartphone horse profiles were not the first retrieval source
+
+- Symptom: The profile retrieval path handled `sj01ude...` mobile CNAMEs but sent them to `app.jra.jp` first; desktop `pw01dud...` CNAMEs were attempted before their equivalent mobile CNAME. This did not follow the required source priority (JRA smartphone site first, PC site second).
+- Evidence: Official JRA smartphone horse-profile pages at `https://sp.jra.jp/JRADB/accessU.html?CNAME=...` are reachable and include the past-performance table, horse name, date, venue, race, distance, going, field size, finish, odds/rating where published, body weight and jockey. A live page was inspected; its table contained individual historical runs.
+- Root cause: The fallback implementation treated `app.jra.jp` as the mobile destination and did not include `sp.jra.jp` in the profile host list. Candidate ordering also preferred the desktop CNAME before the equivalent mobile CNAME.
+- Fix: For desktop CNAMEs, try the mapped/equivalent `sj01ude...` CNAME first; request it from `sp.jra.jp` first and use `app.jra.jp` only as an official-host fallback. Keep desktop CNAME hosts after the mobile path. Add an explicit source-priority regression test and run it in Actions.
+- Required verification: Live profile fetches must prove that `sp.jra.jp` returned HTTP success, parsed a non-empty history, and that horse identity matches the requested runner. Merely testing helper order or reaching `app.jra.jp` is not a live smartphone-source success.
