@@ -421,6 +421,8 @@ jobs:
           }
 
           NODE
+      - name: Test JRA app horse-name normalization
+        run: node tests/jra-horse-name-normalization.test.cjs
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
       - name: Test JRA jockey compatibility sample safeguards
