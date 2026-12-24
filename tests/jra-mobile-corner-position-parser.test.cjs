@@ -109,3 +109,32 @@ assert.deepEqual(
 );
 console.log("PASS JRA corner parser: real mobile whitespace and * marker regression");
 
+
+
+// Regression: the two-cell JRA mobile horse-profile layout must preserve
+// official non-starter labels instead of silently converting them to null finish.
+{
+  const profileStart=source.indexOf("function parseJraHorseProfile(");
+  const profileEnd=source.indexOf("\nfunction jraMarginLengths(",profileStart);
+  assert.ok(profileStart>=0&&profileEnd>profileStart,"JRA horse-profile parser must exist");
+  const profileContext={
+    jraCellText:value=>String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\\s+/g," ").trim(),
+    classElementBlock:(html,tag,className)=>{
+      const re=new RegExp("<"+tag+"\\\\b[^>]*class=[\\\"']([^\\\"']*)[\\\"'][^>]*>([\\s\\S]*?)</"+tag+">","i");
+      const m=String(html||"").match(re);
+      return m&&new RegExp("\\\\b"+className+"\\\\b").test(m[1])?m[0]:"";
+    }
+  };
+  vm.createContext(profileContext);
+  vm.runInContext(source.slice(profileStart,profileEnd)+"\\nthis.parseJraHorseProfile=parseJraHorseProfile;",profileContext);
+  const profileHtml='<h2>競走馬情報モンドプリューム</h2><table><tr>'+
+    '<td>2026年9月12日 中山 ラジオ日本賞 <a href="/JRADB/accessS.html?CNAME=sw01sde1006202604031120260912/C5">レース</a> ダ 1200m 良 15頭</td>'+
+    '<td>除外 57.0 武藤雅</td></tr></table>';
+  const profile=profileContext.parseJraHorseProfile(profileHtml);
+  assert.equal(profile.name,"モンドプリューム");
+  assert.equal(profile.runs.length,1);
+  assert.equal(profile.runs[0].finish,null);
+  assert.equal(profile.runs[0].finishText,"除外");
+  assert.equal(profile.runs[0].nonStarter,true);
+  console.log("PASS JRA mobile horse-profile parser: exclusion status retained separately from numeric finish");
+}
