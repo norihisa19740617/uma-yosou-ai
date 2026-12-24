@@ -287,8 +287,10 @@ jobs:
             });
             const totals = coverage.reduce((sum,item) => ({runs:sum.runs+item.runCount,margin:sum.margin+item.marginRuns,pace:sum.pace+item.paceRuns}),
               {runs:0,margin:0,pace:0});
-            console.log("PROFILE_DETAIL " + label + " " + JSON.stringify(coverage));
-            console.log("PROFILE_DATA_COVERAGE " + label + " " + JSON.stringify(totals));
+            console.log("PROFILE_DETAIL_BASE_HISTORY_ONLY " + label + " " + JSON.stringify(coverage));
+            // /profiles intentionally returns the raw JRA horse-history table only.
+            // Margin/corner/lap fields are joined afterward through /margins, as the app does.
+            console.log("PROFILE_BASE_HISTORY_ONLY_COVERAGE " + label + " " + JSON.stringify(totals));
             if (!usable.length && errors.length && errors.every(error => /HTTP 403/.test(error))) {
               console.warn("SKIP " + label + " JRA profile content: upstream JRA HTTP 403 for sampled profiles.");
               return;
