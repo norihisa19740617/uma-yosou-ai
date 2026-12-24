@@ -47,6 +47,7 @@ const mobileResultFixture = `
 <table>
 <tr><td>1</td><td>7</td><td>7</td><td>モンブランミノル 1番人気 1:50.0 / 不明 / 35.5 510kg</td></tr>
 <tr><td>2</td><td>8</td><td>8</td><td>メイショウズイウン 2番人気 1:50.1 / 不明 / 35.6 500kg</td></tr>
+<tr><td>除外</td><td>-</td><td>13</td><td>モンドプリューム 除外</td></tr>
 </table>
 <div>コーナー通過順位
 1コーナー 7,8
@@ -62,8 +63,13 @@ assert.deepEqual(JSON.parse(JSON.stringify(preservedHorse7.cornerPositions)), [1
 assert.equal(preservedHorse8.marginFetched, false);
 assert.equal(preservedHorse8.paceFetched, true);
 assert.equal(preservedHorse7.paceFetched, true);
+const excludedHorse=parsedMobile.get("モンドプリューム");
+assert.equal(excludedHorse.status,"除外");
+assert.equal(excludedHorse.marginFetched,false);
+assert.equal(excludedHorse.marginNotApplicable,true,
+  "JRA official exclusion must be classified as non-applicable, not an unmatched/missing margin");
 
-console.log("PASS JRA mobile result parser: pace positions survive unparseable margins");
+console.log("PASS JRA mobile result parser: pace positions survive unparseable margins and exclusions are classified separately");
 
 // Full-field regression: 2026-11-08 みやこステークス official corner order.
 // Expected positions are transcribed from the official result data.
