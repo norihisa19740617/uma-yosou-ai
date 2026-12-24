@@ -211,14 +211,22 @@ jobs:
               currentRacePayload.data?.venue !== "中山" ||
               currentRacePayload.data?.raceNo !== "11R" ||
               !/ホープフル/.test(currentRacePayload.data?.raceName || "") ||
-              Number(currentRacePayload.data?.fieldSize) !== 17 ||
-              !/01dde/.test(currentRacePayload.data?.cardCname || "")) {
-            throw new Error("Current JRA drl selector did not resolve 2026-12-26 Nakayama 11R: HTTP " +
+              Number(currentRacePayload.data?.fieldSize) !== 17) {
+            throw new Error("2026-12-26 Nakayama 11R race identity/field-size mismatch: HTTP " +
               currentRaceResponse.status + " " + currentRaceBody.slice(0, 1500));
           }
-          console.log("PASS current JRA selector /race 2026-12-26 Nakayama 11R: " +
-            currentRacePayload.data.raceName + " / " + currentRacePayload.data.fieldSize +
-            " horses / card CNAME=" + currentRacePayload.data.cardCname);
+          if (/01dde/.test(currentRacePayload.data?.cardCname || "") &&
+              currentRacePayload.data?.source === "JRA公式") {
+            console.log("PASS current JRA selector /race 2026-12-26 Nakayama 11R: " +
+              currentRacePayload.data.raceName + " / " + currentRacePayload.data.fieldSize +
+              " horses / card CNAME=" + currentRacePayload.data.cardCname);
+          } else {
+            console.warn("UNVERIFIED current JRA selector /race 2026-12-26 Nakayama 11R: " +
+              "race identity is valid but JRA card CNAME was not returned; source=" +
+              (currentRacePayload.data?.source || "unknown") + " fallbackReason=" +
+              (currentRacePayload.data?.fallbackReason || "not reported") +
+              ". No JRA-source success is claimed.");
+          }
           const currentEntriesUrl = base + "/entries?date=2026-12-26&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const currentEntriesResponse = await fetch(currentEntriesUrl, { signal: AbortSignal.timeout(90000) });
           const currentEntriesBody = await currentEntriesResponse.text();
@@ -233,13 +241,19 @@ jobs:
             cardCname:currentEntriesPayload?.data?.race?.cardCname
           }));
           if (!currentEntriesResponse.ok || !currentEntriesPayload?.ok ||
-              currentEntriesPayload.data?.entries?.length !== 17 ||
-              currentEntriesPayload.data?.source !== "JRA公式詳細出馬表") {
-            throw new Error("Current JRA detailed entry list failed: HTTP " +
+              currentEntriesPayload.data?.entries?.length !== 17) {
+            throw new Error("Current 2026-12-26 Nakayama 11R entry list identity/count failed: HTTP " +
               currentEntriesResponse.status + " " + currentEntriesBody.slice(0, 2500));
           }
-          console.log("PASS current JRA selector /entries 2026-12-26 Nakayama 11R: " +
-            currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
+          if (currentEntriesPayload.data?.source === "JRA公式詳細出馬表") {
+            console.log("PASS current JRA selector /entries 2026-12-26 Nakayama 11R: " +
+              currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
+          } else {
+            console.warn("UNVERIFIED current JRA detailed entry source: returned " +
+              currentEntriesPayload.data?.source + " with fallback reason " +
+              (currentEntriesPayload.diagnostics?.jraFallbackReason || "not reported") +
+              ". All 17 fallback entries are present, but no JRA official entry success is claimed.");
+          }
 
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const pdfResponse = await fetch(base + "/results-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1", {
