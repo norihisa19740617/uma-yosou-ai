@@ -103,3 +103,12 @@
 - Actions run 51592917414 のログで追加fixtureが \`null !== 38.1\` となり失敗したことを確認。原因は修正後の正規表現が、個別上がり3Fの後ろに馬体重（例：\`466kg\`）が続く実データ形式を許容していなかったこと。
 - 正規表現を、上がり3F数値の後ろが次のスラッシュ・馬体重表記・文字列末尾のいずれかである場合に認識するよう変更。着差分数の最初のスラッシュは引き続き除外する。
 - Worker修正コミット：\`99425e593cc48e8fa7f7b6388c0b00864d18acad\`。ただし、このコミットに対する parser test のActions実行結果はまだ取得できていない。成功判定・実データ全頭照合は未完了。
+
+
+## 2026-12-24 — PR preview smoke test reused stale event commit after rerun
+
+- Symptom: Re-running workflow run `51593726844` used `EXPECTED_COMMIT=99425e593cc48e8fa7f7b6388c0b00864d18acad`, although the current PR head had advanced to `03e623517a6e490663b8872140244d9893ce7d41` and Cloudflare had published the newer preview. The smoke test failed before contacting the preview: no deployment URL matched the stale commit SHA.
+- Root cause: the workflow trusted the immutable `github.event.pull_request.head.sha` from the original run payload. A manual rerun reuses that old event payload and does not refresh the PR head SHA.
+- Fix: fetch the current PR metadata from the GitHub Pull Requests API at job runtime, then match the Cloudflare deployment row against the current `head.sha`. Grant only `contents: read` and `pull-requests: read` workflow permissions.
+- Regression check: rerun an older PR workflow after the PR head advances; it must log the latest PR head SHA and select that exact Cloudflare preview deployment. It must never fall back to the stale event SHA.
+- Separate live-source limitation: the track-state job failed because the JRA track index itself returned HTTP 403. This is an upstream access denial, not evidence that JRA track data is absent; keep that live check explicitly unverified until an authorized/alternate retrieval path is validated.
