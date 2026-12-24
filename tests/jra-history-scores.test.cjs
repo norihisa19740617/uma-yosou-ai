@@ -22,6 +22,12 @@ const dom = {
 };
 const context = vm.createContext({ Math, Number, Object, String, Array, adjustments: {g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1}, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
 vm.runInContext(source.slice(classStart, classEnd) + source.slice(helperStart, scoreEnd) + source.slice(goingStart, goingEnd), context);
+
+const ratingStart = source.indexOf("function jraRatingAssessment(h){");
+const ratingEnd = source.indexOf("function styleLabel(h){", ratingStart);
+assert.ok(ratingStart >= 0 && ratingEnd > ratingStart, "JRA rating score helpers exist");
+vm.runInContext(source.slice(ratingStart, ratingEnd), context);
+
 const cutoffStart = source.indexOf("function jraDateKey(value){");
 const cutoffEnd = source.indexOf("async function fetchJraHorseProfiles()", cutoffStart);
 assert.ok(cutoffStart >= 0 && cutoffEnd > cutoffStart, "historical race date cutoff helper exists");
