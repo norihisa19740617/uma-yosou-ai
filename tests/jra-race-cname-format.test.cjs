@@ -156,11 +156,11 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   assert.ok(source.includes("const raceBase=jraRaceResultBase(raceCname);"),"race-field fetch must use the result host resolver");
   assert.ok(source.includes("fetchJraWithRetry(jraRaceResultBase(raceCname)+"),"payout fetch must use the result host resolver");
   const oddsStart=source.indexOf("async function postJraOdds(cname)");
-  const oddsEnd=source.indexOf("\\nfunction parseJraTrifectaOdds",oddsStart);
+  const oddsEnd=source.indexOf("\nfunction parseJraTrifectaOdds",oddsStart);
   const oddsBlock=source.slice(oddsStart,oddsEnd);
   assert.ok(oddsBlock.includes('"Referer":JRA_BASE+"/"'),"odds POST must retain its own odds host referer");
   const payoutStart=source.indexOf("async function getJraTrifectaResult(raceCname)");
-  const payoutEnd=source.indexOf("\\nasync function getJraTrifectaOdds",payoutStart);
+  const payoutEnd=source.indexOf("\nasync function getJraTrifectaOdds",payoutStart);
   const payoutBlock=source.slice(payoutStart,payoutEnd);
   assert.ok(payoutBlock.includes('"Referer":jraRaceResultBase(raceCname)+"/"'),"payout result must use the result host referer");
 }
