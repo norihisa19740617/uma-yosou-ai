@@ -151,7 +151,7 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   vm.runInContext(source.slice(helperStart,source.indexOf("\nconst VENUES",helperStart))+"\nthis.jraRaceResultBase=jraRaceResultBase;this.jraRaceResultBases=jraRaceResultBases;",context);
   assert.equal(context.jraRaceResultBase("pw01sde1009202601071120260314/E7"),"https://jra.jp");
   assert.equal(context.jraRaceResultBase("sw01sde1006202603081020260419/E2"),"https://sp.jra.jp");
-  assert.deepEqual(Array.from(context.jraRaceResultBases("sw01sde1006202603081020260419/E2")),["https://sp.jra.jp","https://app.jra.jp"]);
+  assert.deepEqual(Array.from(context.jraRaceResultBases("sw01sde1006202603081020260419/E2")),["https://sp.jra.jp","https://www.jra.go.jp","https://app.jra.jp"]);
   assert.deepEqual(Array.from(context.jraRaceResultBases("pw01sde1009202601071120260314/E7")),["https://jra.jp","https://www.jra.go.jp"]);
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(cname);"),"margin fetch must use the result host resolver");
