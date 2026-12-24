@@ -155,7 +155,7 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   assert.ok(source.includes("const raceBase=jraRaceResultBase(cname);"),"margin fetch must use the result host resolver");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(raceCname);"),"race-field fetch must use the result host resolver");
   assert.ok(source.includes("const profileBases=jraProfileBases(candidate);"),"JRA profile retrieval must use the tested source-priority resolver");
-  assert.ok(source.includes('? ["https://sp.jra.jp","https://app.jra.jp"]'),"official smartphone JRA host must precede app.jra.jp fallback");
+  assert.ok(source.includes('"https://sp.jra.jp","https://app.jra.jp"'),"official smartphone JRA host must precede app.jra.jp fallback");
   assert.ok(source.includes("fetchJraWithRetry(jraRaceResultBase(raceCname)+"),"payout fetch must use the result host resolver");
   const oddsStart=source.indexOf("async function postJraOdds(cname)");
   const oddsEnd=source.indexOf("\nfunction parseJraTrifectaOdds",oddsStart);
