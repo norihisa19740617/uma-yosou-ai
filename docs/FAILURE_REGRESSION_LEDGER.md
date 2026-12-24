@@ -121,7 +121,7 @@
 - Symptom: The profile retrieval path handled `sj01ude...` mobile CNAMEs but sent them to `app.jra.jp` first; desktop `pw01dud...` CNAMEs were attempted before their equivalent mobile CNAME. This did not follow the required source priority (JRA smartphone site first, PC site second).
 - Evidence: Official JRA smartphone horse-profile pages at `https://sp.jra.jp/JRADB/accessU.html?CNAME=...` are reachable and include the past-performance table, horse name, date, venue, race, distance, going, field size, finish, odds/rating where published, body weight and jockey. A live page was inspected; its table contained individual historical runs.
 - Root cause: The fallback implementation treated `app.jra.jp` as the mobile destination and did not include `sp.jra.jp` in the profile host list. Candidate ordering also preferred the desktop CNAME before the equivalent mobile CNAME.
-- Fix: For desktop CNAMEs, try the mapped/equivalent `sj01ude...` CNAME first; request it from `sp.jra.jp` first and use `app.jra.jp` only as an official-host fallback. Keep desktop CNAME hosts after the mobile path. Add an explicit source-priority regression test and run it in Actions.
+- Fix: For desktop CNAMEs, try the mapped/equivalent `sj01ude...` CNAME first; request it from `sp.jra.jp` first, the JRA PC host second, and `app.jra.jp` only as an official-host fallback. Keep desktop CNAME hosts after the mobile path. Add an explicit source-priority regression test and run it in Actions.
 - Required verification: Live profile fetches must prove that `sp.jra.jp` returned HTTP success, parsed a non-empty history, and that horse identity matches the requested runner. Merely testing helper order or reaching `app.jra.jp` is not a live smartphone-source success.
 
 
@@ -129,5 +129,5 @@
 
 - Evidence: Official result pages with `sw01sde...` CNAMEs are published directly under `https://sp.jra.jp/JRADB/accessS.html?CNAME=...` and expose the official result table. The prior resolver sent these CNAMEs only to `app.jra.jp` and stopped on HTTP 403 without trying the smartphone host.
 - Root cause: The result-page host resolver treated `app.jra.jp` as the primary mobile host and all result fetch paths shared that single host choice.
-- Fix: `sw01sde...` result pages now try `sp.jra.jp` first and `app.jra.jp` second. PC result CNAMEs retain `jra.jp` first and `www.jra.go.jp` as fallback. Race-field-profile, margin/corner/lap, and trifecta-result retrieval all use the ordered host list. Successful result rows report the actual source host.
+- Fix: `sw01sde...` result pages now try `sp.jra.jp` first, the JRA PC host second, and `app.jra.jp` as the official-host fallback. PC result CNAMEs retain `jra.jp` first and `www.jra.go.jp` as fallback. Race-field-profile, margin/corner/lap, and trifecta-result retrieval all use the ordered host list. Successful result rows report the actual source host.
 - Regression check: assert smartphone host order and fallback host; live workflow logs exact profile-source and result-source host counts. A page is counted only when it parses usable rows; HTTP 403 is recorded as blocked and does not mean the data is absent.
