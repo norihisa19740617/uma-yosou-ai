@@ -292,6 +292,7 @@ jobs:
           const profiles1206 = await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
           // Enrich all 32 live profiles with JRA official margin/corner/lap result rows, matching the app fetch path.
           const normalizeJraName = value => String(value||"").normalize("NFKC")
+            .replace(/^(?:マルガイ|カクチ|マルチ)\\s*/,"")
             .replace(/[（(【\\[].*?[）)】\\]]/g,"")
             .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
             .replace(/[\\s　]+/g,"").replace(/[・･]/g,"").trim();
@@ -301,12 +302,14 @@ jobs:
             selectedProfiles.forEach(profile=>(profile.runs||[]).slice(0,10).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
             const raceCnames = [...names];
             const marginResults = {};
+            const marginFailures = {};
             for(let i=0;i<raceCnames.length;i+=12){
               const batch=raceCnames.slice(i,i+12);
               const response=await fetch(base+"/margins?cname="+encodeURIComponent(batch.join(",")),{signal:AbortSignal.timeout(180000)});
               const body=await response.text();let payload=null;try{payload=JSON.parse(body);}catch{}
               if(!response.ok||!payload?.ok||!payload.data?.results)throw new Error(label+" JRA margins batch failed HTTP "+response.status+": "+body.slice(0,500));
               Object.assign(marginResults,payload.data.results);
+              if(payload.data.failures)Object.assign(marginFailures,payload.data.failures);
             }
             let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0;
             const unmatchedRows=[];
@@ -330,7 +333,8 @@ jobs:
               });
             });
             console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({horses: selectedProfiles.length+"/16",racePages:raceCnames.length,
-              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,unmatched:unmatchedRows.slice(0,20)}));
+              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,
+              failures:Object.entries(marginFailures).slice(0,12),unmatched:unmatchedRows.slice(0,20)}));
             return {marginMatched,marginTargets,paceMatched,paceTargets};
           }
           const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213);
