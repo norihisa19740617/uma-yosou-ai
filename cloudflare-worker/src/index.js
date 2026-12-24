@@ -1192,7 +1192,7 @@ async function getJraHorseProfiles(cnames) {
               continue;
             }
             return {
-              ok:true,profileCname:cname,resolvedProfileCname:candidate,
+              ok:true,profileCname:cname,resolvedProfileCname:candidate,sourceHost:new URL(profileBase).hostname,
               name:parsed.name,runs:parsed.runs,count:parsed.runs.length
             };
           }catch(error){
