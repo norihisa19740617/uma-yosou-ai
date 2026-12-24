@@ -54,6 +54,8 @@ jobs:
         run: node tests/jra-mobile-corner-position-parser.test.cjs
       - name: Test JRA smartphone profile source priority
         run: node tests/jra-mobile-profile-priority.test.cjs
+      - name: Test JRA profile identity fallback
+        run: node tests/jra-profile-identity-fallback.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA official results PDF lookup
