@@ -9,6 +9,7 @@ on:
       - "index.html"
       - "sw.js"
       - "cloudflare-worker/src/index.js"
+      - "cloudflare-worker/src/jra-results-pdf.js"
       - "tests/**"
       - ".github/workflows/validate-uma-source.yml"
   pull_request:
@@ -48,6 +49,8 @@ jobs:
         run: node tests/jra-mobile-corner-position-parser.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
+      - name: Test JRA official results PDF lookup
+        run: node tests/jra-results-pdf-lookup.test.cjs
       - name: Test JRA 2-week archive PDF lookup
         run: node tests/jra-archive-pdf-lookup.test.cjs
       - name: Test JRA archive PDF route with Shift_JIS and relative links
@@ -209,6 +212,21 @@ jobs:
           }
           console.log("PASS current JRA selector /entries 2026-12-26 Nakayama 11R: " +
             currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
+
+          for (const date of ["2026-12-13", "2026-12-06"]) {
+            const pdfResponse = await fetch(base + "/results-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1", {
+              signal:AbortSignal.timeout(90000)
+            });
+            const pdfBytes = new Uint8Array(await pdfResponse.arrayBuffer());
+            const pdfType = pdfResponse.headers.get("content-type") || "";
+            if (!pdfResponse.ok || !pdfType.toLowerCase().includes("application/pdf") ||
+                pdfBytes.length < 1000 || new TextDecoder().decode(pdfBytes.slice(0,5)) !== "%PDF-") {
+              throw new Error("JRA official results PDF fallback failed for " + date + ": HTTP " +
+                pdfResponse.status + " type=" + pdfType + " bytes=" + pdfBytes.length);
+            }
+            console.log("PASS JRA official results PDF fallback " + date +
+              " bytes=" + pdfBytes.length + " source=" + pdfResponse.headers.get("X-UMA-Source"));
+          }
 
           const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
