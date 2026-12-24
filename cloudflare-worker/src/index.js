@@ -1408,7 +1408,7 @@ export default {
       const date = url.searchParams.get("date") || "";
       const venue = url.searchParams.get("venue") || "";
       try {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !VENUES.includes(venue)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VENUES.includes(venue)) {
           throw new Error("開催日または競馬場が正しくありません。");
         }
         const indexUrl = JRA_BASE + "/datafile/seiseki/report/";
