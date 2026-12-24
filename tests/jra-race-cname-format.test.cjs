@@ -154,7 +154,8 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(cname);"),"margin fetch must use the result host resolver");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(raceCname);"),"race-field fetch must use the result host resolver");
-  assert.ok(source.includes('candidate.startsWith("sj01ude")?["https://app.jra.jp"]'),"mobile JRA profiles must use app.jra.jp");
+  assert.ok(source.includes("const profileBases=jraProfileBases(candidate);"),"JRA profile retrieval must use the tested source-priority resolver");
+  assert.ok(source.includes('? ["https://sp.jra.jp","https://app.jra.jp"]'),"official smartphone JRA host must precede app.jra.jp fallback");
   assert.ok(source.includes("fetchJraWithRetry(jraRaceResultBase(raceCname)+"),"payout fetch must use the result host resolver");
   const oddsStart=source.indexOf("async function postJraOdds(cname)");
   const oddsEnd=source.indexOf("\nfunction parseJraTrifectaOdds",oddsStart);
@@ -165,4 +166,4 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   const payoutBlock=source.slice(payoutStart,payoutEnd);
   assert.ok(payoutBlock.includes('"Referer":jraRaceResultBase(raceCname)+"/"'),"payout result must use the result host referer");
 }
-console.log("PASS JRA result host routing: pw CNAMEs use jra.jp and sw CNAMEs use app.jra.jp");
+console.log("PASS JRA result host routing: result pages and smartphone-first profile routing are distinct");
