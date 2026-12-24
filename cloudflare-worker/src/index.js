@@ -919,8 +919,16 @@ function parseJraRaceMargins(html) {
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
       const statusMatch=finishCell.match(/^(取消|除外|中止|失格|競走中止)$/);
-      const horseName=nameMatch?.[1]?.trim()||
-        (statusMatch?mobileHorseText.match(/^(.+?)(?=\s+(?:\d+番人気|取消|除外|中止|失格|競走中止))/)?.[1]?.trim():"")||"";
+      // Equipment icons are emitted as image alt text before the horse-name link.
+      // Prefer the official accessU anchor text to avoid contaminating horse identity.
+      const horseAnchor=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+        .find(match=>/accessU\.html/i.test((match[1].match(/href="([^"]+)"/i)||[])[1]||""));
+      const linkedHorseName=horseAnchor?jraCellText(horseAnchor[2]):"";
+      const fallbackHorseName=(nameMatch?.[1]||
+        (statusMatch?mobileHorseText.match(/^(.+?)(?=\s+(?:\d+番人気|取消|除外|中止|失格|競走中止))/)?.[1]:"")||"")
+        .replace(/^(?:(?:ブリンカー|チークピーシズ|シャドーロール|ホライゾネット|メンコ|リングハミ|クロス鼻革)\s+)+/,"")
+        .trim();
+      const horseName=linkedHorseName||fallbackHorseName;
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
       if(statusMatch&&horseName){
