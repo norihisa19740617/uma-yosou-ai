@@ -1023,6 +1023,7 @@ async function fetchJraRaceMargins(cnames) {
 }
 function normalizeJraHorseName(value) {
   return String(value||"").normalize("NFKC")
+    .replace(/^(?:マルガイ|カクチ|マルチ)\s*/,"")
     .replace(/[（(【\[].*?[）)】\]]/g,"")
     .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
     .replace(/[\s　]+/g,"")
