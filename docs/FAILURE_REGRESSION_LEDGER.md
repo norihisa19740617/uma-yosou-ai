@@ -131,3 +131,11 @@
 - Root cause: The result-page host resolver treated `app.jra.jp` as the primary mobile host and all result fetch paths shared that single host choice.
 - Fix: `sw01sde...` result pages now try `sp.jra.jp` first, the JRA PC host second, and `app.jra.jp` as the official-host fallback. PC result CNAMEs use canonical `www.jra.go.jp` first and `jra.jp` as fallback. Race-field-profile, margin/corner/lap, and trifecta-result retrieval all use the ordered host list. Successful result rows report the actual source host.
 - Regression check: assert smartphone host order and fallback host; live workflow logs exact profile-source and result-source host counts. A page is counted only when it parses usable rows; HTTP 403 is recorded as blocked and does not mean the data is absent.
+
+
+## 2026-12-24 — Profile parser accepted a history table before confirming horse identity
+
+- Symptom: Live JRA profile validation found 8/16 profiles with past-run rows but blank horse names. The workflow correctly stopped before claiming identity matching or scoring success.
+- Root cause: `getJraHorseProfiles` accepted the first HTTP-200 host response when it contained run rows, even if `parseJraHorseProfile` could not identify the horse name. It returned early and did not try the remaining official hosts/CNAME candidates.
+- Fix: A profile response is now accepted only when both a horse name and history rows are parsed. A missing name continues to the next official host and then the next verified CNAME candidate. The response records attempted hosts for diagnostics.
+- Regression check: Live validation logs entry name, parsed profile name, resolved CNAME, source host, attempted hosts, error and run count for every runner. Missing identity is a hard failure; no score is treated as valid without horse-name reconciliation.
