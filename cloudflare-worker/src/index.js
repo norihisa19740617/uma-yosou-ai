@@ -1205,12 +1205,11 @@ async function getJraHorseProfiles(cnames) {
             const parsed=parseJraHorseProfile(html);
             if(!parsed.name){
               lastError="競走馬名を確認できませんでした（"+new URL(profileBase).hostname+"）";
-              continue;
+              break;
             }
             if(!parsed.runs.length){
               lastError="過去成績テーブルを確認できませんでした（"+new URL(profileBase).hostname+"）";
-              if(candidateIndex+1<candidates.length)break;
-              continue;
+              break;
             }
             return {
               ok:true,profileCname:cname,resolvedProfileCname:candidate,sourceHost:new URL(profileBase).hostname,
