@@ -137,7 +137,7 @@ console.log("PASS JRA corner parser: real mobile whitespace and * marker regress
 
 // Equipment icon alt text must not be included in the matched horse name.
 {
-  const equipmentFixture = '<table><tr><td>8</td><td>1</td><td>1</td><td><img src="blink.gif" alt="ブリンカー"> <a href="/JRADB/accessU.html?CNAME=pw01dud102020100061/91">オオタニズスマイル</a> 10番人気 1:54.2 (１ 1/4) / 38.1 466kg(-2)</td></tr></table><div>コーナー通過順位 1コーナー 12(10,11,13)5,3(4,7,9)(2,6,8)-1 2コーナー 12(10,11)13(3,5)(4,9)7(2,6)-8,1 3コーナー 6,7,9(1,4,5,10,8)(2,3)11 4コーナー 6(7,9)(5,10,8)(1,3,11)(2,4) 払戻金</div>';
+  const equipmentFixture = '<table><tr><td>1</td><td>1</td><td>1</td><td><img src="blink.gif" alt="ブリンカー"> <a href="/JRADB/accessU.html?CNAME=pw01dud102020100061/91">オオタニズスマイル</a> 10番人気 1:54.2 (１ 1/4) / 38.1 466kg(-2)</td></tr></table><div>コーナー通過順位 1コーナー 12(10,11,13)5,3(4,7,9)(2,6,8)-1 2コーナー 12(10,11)13(3,5)(4,9)7(2,6)-8,1 3コーナー 6,7,9(1,4,5,10,8)(2,3)11 4コーナー 6(7,9)(5,10,8)(1,3,11)(2,4) 払戻金</div>';
   const equipmentParsed = parserContext.parseJraRaceMargins(equipmentFixture);
   assert.ok(equipmentParsed.has("オオタニズスマイル"), "official horse-profile anchor text must be used as the horse name");
   assert.equal(equipmentParsed.has("ブリンカー オオタニズスマイル"), false, "equipment image alt text must not contaminate the horse name");
