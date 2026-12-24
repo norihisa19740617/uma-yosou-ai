@@ -957,7 +957,7 @@ function parseJraRaceMargins(html) {
         continue;
       }
       cumulative=finish===1?0:cumulative+gap;
-      const last3FMatch=afterTime.match(/\/\s*(\d+(?:\.\d+)?)(?=\s*(?:\/|$))/);
+      const last3FMatch=afterTime.match(/\/\s*(\d+(?:\.\d+)?)(?=\s*(?:\/|\d+kg|$))/);
       const ratingMatch=afterTime.match(/\/\s*\d+(?:\.\d+)?\s*\/\s*(\d+)\s*$/);
       const bodyWeightMatch=mobileHorseText.match(/(\d+)kg/);
       const popularityMatch=mobileHorseText.match(/(\d+)番人気/);
