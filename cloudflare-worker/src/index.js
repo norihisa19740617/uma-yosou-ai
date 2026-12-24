@@ -6,7 +6,7 @@ const JRA_RESULT_BASE = "https://jra.jp";
 function jraRaceResultBases(cname) {
   return String(cname||"").startsWith("sw")
     ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]
-    : [JRA_RESULT_BASE,JRA_BASE];
+    : [JRA_BASE,JRA_RESULT_BASE];
 }
 function jraRaceResultBase(cname) {
   return jraRaceResultBases(cname)[0];
@@ -1150,7 +1150,7 @@ function jraProfileCandidates(cname) {
 function jraProfileBases(candidate) {
   return candidate.startsWith("sj01ude")
     ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]
-    : ["https://jra.jp",JRA_BASE];
+    : [JRA_BASE,"https://jra.jp"];
 }
 const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
