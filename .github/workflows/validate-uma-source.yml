@@ -347,7 +347,7 @@ jobs:
             }))));
             const errors = profiles.map(profile => profile.error || "").filter(Boolean);
             const normalizeHorseName = value => String(value || "").normalize("NFKC")
-              .replace(/^(?:マルガイ|カクチ)\\s*/, "").replace(/[\\s　]+/g, "").replace(/[・･]/g, "");
+              .replace(/^(?:マルガイ|カクチ)\s*/, "").replace(/[\s　]+/g, "").replace(/[・･]/g, "");
             const nameMismatches = profiles.map(profile => {
               const entry = linked.find(item => item.profileCname === profile.profileCname);
               return !entry || (profile.name && normalizeHorseName(entry.name) !== normalizeHorseName(profile.name))
