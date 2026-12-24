@@ -146,11 +146,13 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   const helperStart=source.indexOf("function jraRaceResultBase(");
   const helperEnd=source.indexOf("\n}",helperStart)+2;
   assert.ok(helperStart>=0&&helperEnd>helperStart,"JRA race-result host resolver must exist");
-  const context={JRA_RESULT_BASE:"https://jra.jp"};
+  const context={JRA_RESULT_BASE:"https://jra.jp",JRA_BASE:"https://www.jra.go.jp"};
   vm.createContext(context);
-  vm.runInContext(source.slice(helperStart,helperEnd)+"\nthis.jraRaceResultBase=jraRaceResultBase;",context);
+  vm.runInContext(source.slice(helperStart,source.indexOf("\nconst VENUES",helperStart))+"\nthis.jraRaceResultBase=jraRaceResultBase;this.jraRaceResultBases=jraRaceResultBases;",context);
   assert.equal(context.jraRaceResultBase("pw01sde1009202601071120260314/E7"),"https://jra.jp");
-  assert.equal(context.jraRaceResultBase("sw01sde1006202603081020260419/E2"),"https://app.jra.jp");
+  assert.equal(context.jraRaceResultBase("sw01sde1006202603081020260419/E2"),"https://sp.jra.jp");
+  assert.deepEqual(Array.from(context.jraRaceResultBases("sw01sde1006202603081020260419/E2")),["https://sp.jra.jp","https://app.jra.jp"]);
+  assert.deepEqual(Array.from(context.jraRaceResultBases("pw01sde1009202601071120260314/E7")),["https://jra.jp","https://www.jra.go.jp"]);
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(cname);"),"margin fetch must use the result host resolver");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(raceCname);"),"race-field fetch must use the result host resolver");
@@ -166,4 +168,4 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   const payoutBlock=source.slice(payoutStart,payoutEnd);
   assert.ok(payoutBlock.includes('"Referer":jraRaceResultBase(raceCname)+"/"'),"payout result must use the result host referer");
 }
-console.log("PASS JRA result host routing: result pages and smartphone-first profile routing are distinct");
+console.log("PASS JRA result host routing: sw result pages prioritize sp.jra.jp; PC fallback retained");
