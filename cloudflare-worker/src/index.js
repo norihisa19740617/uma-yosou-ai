@@ -1,4 +1,5 @@
 import { findJraArchivePdf } from "./jra-archive.js";
+import { findJraResultsPdf } from "./jra-results-pdf.js";
 import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
@@ -1401,6 +1402,52 @@ export default {
         return Response.json({ ok:true, data:{ profiles, successCount, requestedCount:cnames.length, source:"JRA公式競走馬プロフィール" } }, { headers:cors });
       } catch (error) {
         return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
+      }
+    }
+    if (url.pathname === "/results-pdf") {
+      const date = url.searchParams.get("date") || "";
+      const venue = url.searchParams.get("venue") || "";
+      try {
+        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !VENUES.includes(venue)) {
+          throw new Error("開催日または競馬場が正しくありません。");
+        }
+        const indexUrl = JRA_BASE + "/datafile/seiseki/report/";
+        const indexResponse = await fetchJraWithRetry(indexUrl, {
+          headers: {
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+            "Accept":"text/html,application/xhtml+xml",
+            "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+            "Referer":JRA_BASE + "/"
+          }
+        });
+        const indexHtml = new TextDecoder("shift_jis").decode(await indexResponse.arrayBuffer());
+        const pdfUrl = findJraResultsPdf(indexHtml, date, venue);
+        const pdfResponse = await fetchJraWithRetry(pdfUrl, {
+          headers: {
+            "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+            "Accept":"application/pdf,*/*",
+            "Referer":indexUrl
+          }
+        });
+        const declaredLength = Number(pdfResponse.headers.get("content-length") || 0);
+        if (declaredLength > 20 * 1024 * 1024) throw new Error("JRA公式成績表PDFが上限サイズ20MBを超えています。");
+        const bytes = await pdfResponse.arrayBuffer();
+        if (bytes.byteLength < 5 || bytes.byteLength > 20 * 1024 * 1024 ||
+            new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
+          throw new Error("JRA公式成績表PDFの形式またはサイズが不正です。");
+        }
+        return new Response(bytes, {
+          status:200,
+          headers:{
+            ...cors,
+            "Content-Type":"application/pdf",
+            "Content-Length":String(bytes.byteLength),
+            "Content-Disposition":"inline; filename=\\"jra-results-" + date + "-" + encodeURIComponent(venue) + ".pdf\\"",
+            "X-UMA-Source":"JRA official race results PDF"
+          }
+        });
+      } catch (error) {
+        return Response.json({ok:false,error:error.message},{status:502,headers:cors});
       }
     }
     if (url.pathname === "/archive-pdf") {
