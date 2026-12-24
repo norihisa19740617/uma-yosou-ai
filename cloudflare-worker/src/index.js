@@ -1468,7 +1468,7 @@ export default {
         if (isPastRaceDate(date)) {
           const reason = "過去開催日のためJRA現行開催選択画面は検索対象外です。過去開催用データ経路を使用しました。";
           if (cached) {
-            data = { ...cached.race, snapshot:true, sourceFetchedAt:cached.race.fetchedAt, fallbackReason:reason, sourceName:"netkeiba保存データ（JRA公式過去結果リンク照合対象）" };
+            data = { ...cached.race, snapshot:true, sourceFetchedAt:cached.race.fetchedAt, fallbackReason:reason, sourceName:"netkeiba保存データ" };
           } else {
             const fallback = await getNetkeibaRaceData(date, venue, raceNo);
             data = { ...fallback.race, fallbackReason:reason };
