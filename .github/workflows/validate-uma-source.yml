@@ -52,6 +52,8 @@ jobs:
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA official results PDF lookup
         run: node tests/jra-results-pdf-lookup.test.cjs
+      - name: Test JRA official results PDF route
+        run: node tests/jra-results-pdf-route.test.cjs
       - name: Test JRA 2-week archive PDF lookup
         run: node tests/jra-archive-pdf-lookup.test.cjs
       - name: Test JRA archive PDF route with Shift_JIS and relative links
