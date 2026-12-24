@@ -168,6 +168,40 @@ jobs:
             console.log("PASS " + check.path + " content-type=" + type + " bytes=" + Buffer.byteLength(body));
           }
 
+          // Live current/upcoming selector regression: JRA currently emits drl event CNAMEs.
+          // 2026-12-26 Nakayama 11R is the 21-horse Hopeful Stakes.
+          const currentRaceUrl = base + "/race?date=2026-12-26&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const currentRaceResponse = await fetch(currentRaceUrl, { signal: AbortSignal.timeout(60000) });
+          const currentRaceBody = await currentRaceResponse.text();
+          let currentRacePayload = null;
+          try { currentRacePayload = JSON.parse(currentRaceBody); } catch {}
+          if (!currentRaceResponse.ok || !currentRacePayload?.ok ||
+              currentRacePayload.data?.date !== "2026-12-26" ||
+              currentRacePayload.data?.venue !== "中山" ||
+              currentRacePayload.data?.raceNo !== "11R" ||
+              !/ホープフル/.test(currentRacePayload.data?.raceName || "") ||
+              Number(currentRacePayload.data?.fieldSize) !== 21 ||
+              !/01dde/.test(currentRacePayload.data?.cardCname || "")) {
+            throw new Error("Current JRA drl selector did not resolve 2026-12-26 Nakayama 11R: HTTP " +
+              currentRaceResponse.status + " " + currentRaceBody.slice(0, 1500));
+          }
+          console.log("PASS current JRA selector /race 2026-12-26 Nakayama 11R: " +
+            currentRacePayload.data.raceName + " / " + currentRacePayload.data.fieldSize +
+            " horses / card CNAME=" + currentRacePayload.data.cardCname);
+          const currentEntriesUrl = base + "/entries?date=2026-12-26&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const currentEntriesResponse = await fetch(currentEntriesUrl, { signal: AbortSignal.timeout(90000) });
+          const currentEntriesBody = await currentEntriesResponse.text();
+          let currentEntriesPayload = null;
+          try { currentEntriesPayload = JSON.parse(currentEntriesBody); } catch {}
+          if (!currentEntriesResponse.ok || !currentEntriesPayload?.ok ||
+              currentEntriesPayload.data?.entries?.length !== 21 ||
+              currentEntriesPayload.data?.source !== "JRA公式詳細出馬表") {
+            throw new Error("Current JRA detailed entry list failed: HTTP " +
+              currentEntriesResponse.status + " " + currentEntriesBody.slice(0, 1500));
+          }
+          console.log("PASS current JRA selector /entries 2026-12-26 Nakayama 11R: " +
+            currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
+
           const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
           const raceBody = await raceResponse.text();
