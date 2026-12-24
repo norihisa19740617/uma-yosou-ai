@@ -78,6 +78,20 @@ function classifyRace(title, block) {
   }
   return { type:"", raceClass:"" };
 }
+// The JRA event selector only exposes the active/upcoming meeting window.
+// Historical races must use the verified archive/cache + JRA result/profile path,
+// not be treated as missing because they are absent from the current selector.
+function jstDateKey(value = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(value);
+  const part = type => parts.find(item => item.type === type)?.value || "";
+  return part("year") + "-" + part("month") + "-" + part("day");
+}
+function isPastRaceDate(date, now = new Date()) {
+  return /^\\d{4}-\\d{2}-\\d{2}$/.test(String(date || "")) && date < jstDateKey(now);
+}
+
 async function getRaceInfo(date, venue, raceNo) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VENUE_CODES[venue] || !/^(?:[1-9]|1[0-2])R$/.test(raceNo)) {
     throw new Error("開催日・競馬場・レース番号を確認してください。");
@@ -618,7 +632,9 @@ function attachJraProfileCnames(entries, officialEntries) {
 async function getRaceEntries(date, venue, raceNo) {
   let jraError = "";
   let jraProfileEntries = [];
-  try {
+  if (isPastRaceDate(date)) {
+    jraError = "過去開催日のため、JRA現行開催選択画面は検索対象外です。保存済み出走表とJRA公式過去結果・競走馬プロフィールを照合します。";
+  } else try {
     const race = await getRaceInfo(date, venue, raceNo);
     const response = await fetch(race.source, {
       headers:{
@@ -1448,16 +1464,26 @@ export default {
       const raceNo = url.searchParams.get("no") || "";
       try {
         let data;
-        try {
-          data = await getRaceInfo(date, venue, raceNo);
-        } catch (jraError) {
-          const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
+        const cached = HISTORICAL_RACE_CACHE[date + "|" + venue + "|" + raceNo];
+        if (isPastRaceDate(date)) {
+          const reason = "過去開催日のためJRA現行開催選択画面は検索対象外です。過去開催用データ経路を使用しました。";
           if (cached) {
-            data = { ...cached.race, snapshot:true, sourceFetchedAt:cached.race.fetchedAt, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
+            data = { ...cached.race, snapshot:true, sourceFetchedAt:cached.race.fetchedAt, fallbackReason:reason, sourceName:"netkeiba保存データ（JRA公式過去結果リンク照合対象）" };
           } else {
             const fallback = await getNetkeibaRaceData(date, venue, raceNo);
-            data = fallback.race;
-            data.fallbackReason = String(jraError.message || jraError);
+            data = { ...fallback.race, fallbackReason:reason };
+          }
+        } else {
+          try {
+            data = await getRaceInfo(date, venue, raceNo);
+          } catch (jraError) {
+            if (cached) {
+              data = { ...cached.race, snapshot:true, sourceFetchedAt:cached.race.fetchedAt, fallbackReason:String(jraError.message || jraError), sourceName:"netkeiba保存データ" };
+            } else {
+              const fallback = await getNetkeibaRaceData(date, venue, raceNo);
+              data = fallback.race;
+              data.fallbackReason = String(jraError.message || jraError);
+            }
           }
         }
         return Response.json({ ok:true, data }, { headers:cors });
