@@ -2,6 +2,9 @@ import { findJraArchivePdf } from "./jra-archive.js";
 import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
+function jraRaceResultBase(cname) {
+  return String(cname||"").startsWith("sw") ? "https://sp.jra.jp" : JRA_RESULT_BASE;
+}
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
 // 開催日照合は getTrack 側で必ず行い、別日の情報は保存しない。
@@ -847,7 +850,7 @@ async function getJraRaceFieldProfiles(raceCname) {
   for(let attempt=0;attempt<5;attempt++){
     try{
       if(attempt>0)await new Promise(resolve=>setTimeout(resolve,1500*attempt));
-      const raceBase=raceCname.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
+      const raceBase=jraRaceResultBase(raceCname);
       const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
         headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
         cf:{cacheTtl:0,cacheEverything:false}
@@ -1008,7 +1011,7 @@ async function fetchJraRaceMargins(cnames) {
   const fetchOne=async cname=>{
     let lastError="結果ページを解析できませんでした";
     try{
-      const raceBase=cname.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
+      const raceBase=jraRaceResultBase(cname);
       const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
         headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
         cf:{cacheTtl:0,cacheEverything:false}
@@ -1194,7 +1197,7 @@ async function postJraOdds(cname) {
       "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
       "Origin":JRA_BASE,
-      "Referer":JRA_BASE+"/",
+      "Referer":jraRaceResultBase(raceCname)+"/",
       "Content-Type":"application/x-www-form-urlencoded"
     },
     body:"cname="+encodeURIComponent(cname)
@@ -1264,7 +1267,7 @@ async function getJraTrifectaResult(raceCname){
  for(let attempt=0;attempt<4;attempt++){
   try{
    if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
-   const response=await fetchJraWithRetry(JRA_BASE+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+   const response=await fetchJraWithRetry(jraRaceResultBase(raceCname)+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
     headers:{
      "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
      "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
