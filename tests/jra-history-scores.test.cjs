@@ -17,7 +17,8 @@ const dom = {
   raceSurface: { value: "芝" },
   raceDistance: { value: "1800m" },
   raceType: { value: "平場" },
-  raceClass: { value: "1勝クラス" }
+  raceClass: { value: "1勝クラス" },
+  raceDate: { value: "2026-12-06" }
 };
 const context = vm.createContext({ Math, Number, Object, String, Array, adjustments: {g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1}, defaultFieldValues: { ability: 8, course: 5, form: 5, pace: 5, condition: 5, jockeyScore: 2, draw: 5, bias: 7 }, $: id => dom[id] });
 vm.runInContext(source.slice(classStart, classEnd) + source.slice(helperStart, scoreEnd) + source.slice(goingStart, goingEnd), context);
@@ -173,4 +174,26 @@ assert.equal(context.goingFitAdjustment({...goingHorse,goingFit:"firm"}),-0.5,
 assert.equal(context.goingFitAdjustment({...goingHorse,goingFit:"unknown"}),wetAssessment.value,
   "unknown manual setting should fall back to automatic JRA going history");
 
-console.log("PASS: JRA history scoring, automatic going suitability, class inference, and manual overrides.");
+
+const ratedHistoryHorse = {
+  jraPastRuns: [
+    {date:"2026年12月05日",rating:105,raceName:"ステイヤーズS"},
+    {date:"2026年12月06日",rating:120,raceName:"対象当日レース"},
+    {date:"2026年12月13日",rating:125,raceName:"未来のレース"},
+    {date:"日付不明",rating:130,raceName:"日付不明"}
+  ]
+};
+const historicalRating = context.jraRatingAssessment(ratedHistoryHorse);
+assert.equal(historicalRating.rating,105,
+  "historical JRA rating must use the best verified rating strictly before the target date");
+assert.equal(historicalRating.source,"JRA公式過去走Rt");
+assert.equal(context.ratingPoints(ratedHistoryHorse),9.375,
+  "historical official rating must enter the existing 15-point conversion");
+assert.equal(context.jraRatingAssessment({...ratedHistoryHorse,rating:108,ratingSource:"JRA公式プレレーティング"}).rating,108,
+  "a confirmed race-week JRA pre-rating must take precedence over historical run ratings");
+dom.raceDate.value="";
+assert.equal(context.jraRatingAssessment(ratedHistoryHorse),null,
+  "missing target race date must fail closed and not use historical ratings");
+dom.raceDate.value="2026-12-06";
+
+console.log("PASS: JRA history and rating scoring, automatic going suitability, class inference, and manual overrides.");
