@@ -1124,6 +1124,19 @@ async function enrichJraHorseMargins(profiles) {
     profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
 }
+function jraProfileCandidates(cname) {
+  const mobileEquivalent=cname.startsWith("pw01dud")?cname.replace(/^pw01dud/,"sj01ude"):null;
+  return [...new Set([
+    ...(JRA_PROFILE_ALTERNATES.get(cname)||[]),
+    ...(mobileEquivalent?[mobileEquivalent]:[]),
+    cname
+  ])];
+}
+function jraProfileBases(candidate) {
+  return candidate.startsWith("sj01ude")
+    ? ["https://sp.jra.jp","https://app.jra.jp"]
+    : ["https://jra.jp",JRA_BASE];
+}
 const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
   // is independently verified and contains the complete past-performance table.
@@ -1149,11 +1162,10 @@ async function getJraHorseProfiles(cnames) {
     const batch = valid.slice(i,i+4);
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
-      const mobileEquivalent=cname.startsWith("pw01dud")?cname.replace(/^pw01dud/,"sj01ude"):null;
-      const candidates=[...new Set([cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[]),...(mobileEquivalent?[mobileEquivalent]:[])])];
+      const candidates=jraProfileCandidates(cname);
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
-        const profileBases=candidate.startsWith("sj01ude")?["https://app.jra.jp"]:["https://jra.jp",JRA_BASE];
+        const profileBases=jraProfileBases(candidate);
         for(const profileBase of profileBases){
         for(let attempt=0;attempt<2;attempt++){
           try{
@@ -1370,7 +1382,7 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
-export { parseNetkeibaRaceEntries, getNetkeibaRaceData };
+export { parseNetkeibaRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases };
 
 export default {
   async fetch(request) {
