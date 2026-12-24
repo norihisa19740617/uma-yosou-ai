@@ -78,7 +78,7 @@ function classifyRace(title, block) {
   }
   return { type:"", raceClass:"" };
 }
-// The JRA event selector only exposes the active/upcoming meeting window.
+// The JRA event selector only exposes the active/upcoming meeting window; its current event CNAME uses drl.
 // Historical races must use the verified archive/cache + JRA result/profile path,
 // not be treated as missing because they are absent from the current selector.
 function jstDateKey(value = new Date()) {
