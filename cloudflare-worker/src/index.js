@@ -5,7 +5,7 @@ const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
 function jraRaceResultBases(cname) {
   return String(cname||"").startsWith("sw")
-    ? ["https://sp.jra.jp","https://app.jra.jp"]
+    ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]
     : [JRA_RESULT_BASE,JRA_BASE];
 }
 function jraRaceResultBase(cname) {
@@ -1149,7 +1149,7 @@ function jraProfileCandidates(cname) {
 }
 function jraProfileBases(candidate) {
   return candidate.startsWith("sj01ude")
-    ? ["https://sp.jra.jp","https://app.jra.jp"]
+    ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]
     : ["https://jra.jp",JRA_BASE];
 }
 const JRA_PROFILE_ALTERNATES = new Map([
