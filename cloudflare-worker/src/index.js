@@ -130,13 +130,18 @@ async function getRaceInfo(date, venue, raceNo) {
     }
     const selectionCnames = [
       ...[...selectionHtml.matchAll(
-        /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
+        /doAction\\(\\s*['"]\\/JRADB\\/accessD\\.html['"]\\s*,\\s*['"]([^'"]+)['"]/gi
       )].map(match => match[1]),
-      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01ddd[^&"'<>\s]+)/gi)].map(match => match[1])
+      ...[...selectionHtml.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl)[^&"'<>\\s]+)/gi)].map(match => match[1])
     ];
     const matchedCname = selectionCnames.find(cname => {
-      const match = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}\d{2}(\d{8})\//);
-      return match && match[1] === wantedVenue && match[2] === compactDate;
+      const eventMatch = cname.match(/^(?:sw|pw)01ddd\\d{2}(\\d{2})\\d{4}\\d{2}\\d{2}\\d{2}(\\d{8})\\//) ||
+        cname.match(/^(?:sw|pw)01drl(\\d{4})\\d{8}(\\d{8})\\//);
+      if (!eventMatch) return false;
+      // Current JRA selector uses drl + a four-digit venue key (0006 = Nakayama).
+      // Older selector pages used ddd + separate two-digit venue field.
+      const venueCode = cname.includes("01drl") ? eventMatch[1].slice(-2) : eventMatch[1];
+      return venueCode === wantedVenue && eventMatch[2] === compactDate;
     }) || "";
     selectionDiagnostics.push({
       selectorCname,
