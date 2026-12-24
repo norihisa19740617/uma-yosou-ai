@@ -2041,7 +2041,7 @@ async function fetchJraHorseProfiles() {
    const cacheEntries=Object.entries(raceCache).slice(-400);
    localStorage.setItem(raceCacheKey,JSON.stringify({version:1,updatedAt:new Date().toISOString(),races:Object.fromEntries(cacheEntries)}));
   }catch{ /* キャッシュ保存に失敗しても今回の取得結果は利用する */ }
-  const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+  const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/^(?:マルガイ|カクチ|マルチ)\s*/,'').replace(/[（(【\[].*?[）)】\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
   const pageCount=Object.keys(marginResults).length;
   const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
@@ -2201,7 +2201,7 @@ async function fetchJraHorseProfiles() {
   try{
    localStorage.setItem(raceCacheKey,JSON.stringify({version:1,updatedAt:new Date().toISOString(),races:Object.fromEntries(Object.entries(raceCache).slice(-400))}));
   }catch{}
-  const normalizeArchiveHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+  const normalizeArchiveHorseName=value=>String(value||'').normalize('NFKC').replace(/^(?:マルガイ|カクチ|マルチ)\s*/,'').replace(/[（(【\[].*?[）)】\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
   let fieldEnrichedProfileCount=0;
   archiveProfiles.forEach(profile=>{
    const horseKey=normalizeArchiveHorseName(profile.name);
