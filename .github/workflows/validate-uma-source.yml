@@ -337,8 +337,11 @@ jobs:
               const pace = runs.filter(run => run.paceFetched === true && Array.isArray(run.cornerPositions) &&
                 Array.isArray(run.cornerNumbers) && run.cornerNumbers.length === run.cornerPositions.length &&
                 Array.isArray(run.lapTimes) && run.lapTimes.length >= 6 && Number.isFinite(Number(run.last3F))).length;
-              return {name:profile.name||"",runCount:runs.length,marginRuns:margin,paceRuns:pace};
+              return {name:profile.name||"",sourceHost:profile.sourceHost||"unreported",runCount:runs.length,marginRuns:margin,paceRuns:pace};
             });
+            const profileHostCounts=coverage.reduce((counts,item)=>{counts[item.sourceHost]=(counts[item.sourceHost]||0)+1;return counts;},{});
+            console.log("JRA_PROFILE_SOURCE_HOSTS " + label + " " + JSON.stringify(profileHostCounts));
+            if(coverage.some(item=>item.sourceHost==="unreported"))throw new Error(label+" JRA profile source host was not recorded.");
             const totals = coverage.reduce((sum,item) => ({runs:sum.runs+item.runCount,margin:sum.margin+item.marginRuns,pace:sum.pace+item.paceRuns}),
               {runs:0,margin:0,pace:0});
             console.log("PROFILE_DETAIL_BASE_HISTORY_ONLY " + label + " " + JSON.stringify(coverage));
