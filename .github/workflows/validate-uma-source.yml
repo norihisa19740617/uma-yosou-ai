@@ -83,7 +83,16 @@ jobs:
           node --input-type=module <<'NODE'
           import { getNetkeibaRaceData, parseNetkeibaRaceEntries } from "./cloudflare-worker/src/index.js";
           for (const date of ["2026-12-13", "2026-12-06"]) {
-            const result = await getNetkeibaRaceData(date, "中山", "11R");
+            let result;
+            try {
+              result = await getNetkeibaRaceData(date, "中山", "11R");
+            } catch (error) {
+              if (/HTTP 403|HTTP 429/.test(String(error?.message || error))) {
+                console.log("SKIP live netkeiba " + date + ": upstream access blocked (HTTP 403/429); saved entries and parser fixtures are validated independently.");
+                continue;
+              }
+              throw error;
+            }
             const parsed = parseNetkeibaRaceEntries(result.cardHtml, result.race.fieldSize);
             if (!parsed.complete) {
               throw new Error(date + " parser mismatch: " + JSON.stringify({
