@@ -52,6 +52,8 @@ jobs:
         run: node tests/pace-simulation.test.cjs
       - name: Test JRA mobile corner-position parsing
         run: node tests/jra-mobile-corner-position-parser.test.cjs
+      - name: Test JRA smartphone profile source priority
+        run: node tests/jra-mobile-profile-priority.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA official results PDF lookup
