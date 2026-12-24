@@ -165,4 +165,4 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   const payoutBlock=source.slice(payoutStart,payoutEnd);
   assert.ok(payoutBlock.includes('"Referer":jraRaceResultBase(raceCname)+"/"'),"payout result must use the result host referer");
 }
-console.log("PASS JRA result host routing: pw CNAMEs use jra.jp and sw CNAMEs use sp.jra.jp");
+console.log("PASS JRA result host routing: pw CNAMEs use jra.jp and sw CNAMEs use app.jra.jp");
