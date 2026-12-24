@@ -139,3 +139,11 @@
 - Root cause: `getJraHorseProfiles` accepted the first HTTP-200 host response when it contained run rows, even if `parseJraHorseProfile` could not identify the horse name. It returned early and did not try the remaining official hosts/CNAME candidates.
 - Fix: A profile response is now accepted only when both a horse name and history rows are parsed. A missing name continues to the next official host and then the next verified CNAME candidate. The response records attempted hosts for diagnostics.
 - Regression check: Live validation logs entry name, parsed profile name, resolved CNAME, source host, attempted hosts, error and run count for every runner. Missing identity is a hard failure; no score is treated as valid without horse-name reconciliation.
+
+
+## 2026-12-24 — Cloudflare Worker subrequest quota truncated full-field profile retrieval
+
+- Symptom: The 2026-12-13 live profile probe returned 8/16 complete horse histories; the remaining 8 failed with Cloudflare's `Too many subrequests by single Worker invocation`. The first eight successes were real and matched the entry names; the rest were not evidence of missing JRA data.
+- Root cause: A single `/profiles` invocation attempted up to three CNAME candidates, multiple official hosts and two retries for each of 16 horses. Cloudflare counts all outbound subrequests across the entire invocation, not per horse or per internal Promise batch. The same risk existed for 12-race `/margins` batches with host fallbacks and retries.
+- Fix: Limit `/profiles` to two horses per Worker invocation and `/margins` to four race pages. The Android app now sends profile batches of two and margin batches of four; the live validation workflow uses the same limits. The Worker processes profile batches of two internally as an additional guard.
+- Regression check: a dedicated test asserts the limits and batch sizes are consistent across Worker routes, app calls and live validation. Full-field success must be 16/16 across the separate invocations; no one-shot 16-horse request is permitted.
