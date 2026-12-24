@@ -193,11 +193,19 @@ jobs:
           const currentEntriesBody = await currentEntriesResponse.text();
           let currentEntriesPayload = null;
           try { currentEntriesPayload = JSON.parse(currentEntriesBody); } catch {}
+          console.log("CURRENT_JRA_ENTRY_DIAGNOSTICS " + JSON.stringify({
+            source:currentEntriesPayload?.data?.source,
+            count:currentEntriesPayload?.data?.entries?.length,
+            jraFallbackReason:currentEntriesPayload?.diagnostics?.jraFallbackReason,
+            profileLinks:currentEntriesPayload?.diagnostics?.jraProfileLinkCount,
+            raceSource:currentEntriesPayload?.data?.race?.source,
+            cardCname:currentEntriesPayload?.data?.race?.cardCname
+          }));
           if (!currentEntriesResponse.ok || !currentEntriesPayload?.ok ||
               currentEntriesPayload.data?.entries?.length !== 17 ||
               currentEntriesPayload.data?.source !== "JRA公式詳細出馬表") {
             throw new Error("Current JRA detailed entry list failed: HTTP " +
-              currentEntriesResponse.status + " " + currentEntriesBody.slice(0, 1500));
+              currentEntriesResponse.status + " " + currentEntriesBody.slice(0, 2500));
           }
           console.log("PASS current JRA selector /entries 2026-12-26 Nakayama 11R: " +
             currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
