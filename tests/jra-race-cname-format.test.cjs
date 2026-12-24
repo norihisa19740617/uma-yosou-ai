@@ -166,6 +166,6 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   const payoutStart=source.indexOf("async function getJraTrifectaResult(raceCname)");
   const payoutEnd=source.indexOf("\nasync function getJraTrifectaOdds",payoutStart);
   const payoutBlock=source.slice(payoutStart,payoutEnd);
-  assert.ok(payoutBlock.includes('"Referer":jraRaceResultBase(raceCname)+"/"'),"payout result must use the result host referer");
+  assert.ok(payoutBlock.includes('"Referer":raceBase+"/"'),"payout result must use the result host referer");
 }
 console.log("PASS JRA result host routing: sw result pages prioritize sp.jra.jp; PC fallback retained");
