@@ -1422,7 +1422,7 @@ export default {
       const raw = url.searchParams.get("cname") || "";
       const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
       try {
-        if (!cnames.length || cnames.length > 12) throw new Error("着差取得対象は1〜12レースにしてください。");
+        if (!cnames.length || cnames.length > 4) throw new Error("着差取得対象は1〜4レースにしてください（Worker subrequest budget）。");
         const fetched = await fetchJraRaceMargins(cnames);
         const results = {};
         for (const [cname, rows] of fetched.results.entries()) results[cname] = Object.fromEntries(rows.entries());
@@ -1435,7 +1435,7 @@ export default {
       const raw = url.searchParams.get("cname") || "";
       const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
       try {
-        if (!cnames.length || cnames.length > 18) throw new Error("プロフィール取得対象は1〜18頭にしてください。");
+        if (!cnames.length || cnames.length > 2) throw new Error("プロフィール取得対象は1〜2頭にしてください（Worker subrequest budget）。");
         const profiles = await getJraHorseProfiles(cnames);
         const successCount = profiles.filter(profile => profile.ok).length;
         return Response.json({ ok:true, data:{ profiles, successCount, requestedCount:cnames.length, source:"JRA公式競走馬プロフィール" } }, { headers:cors });
