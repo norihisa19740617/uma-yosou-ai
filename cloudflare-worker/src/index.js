@@ -89,7 +89,7 @@ function jstDateKey(value = new Date()) {
   return part("year") + "-" + part("month") + "-" + part("day");
 }
 function isPastRaceDate(date, now = new Date()) {
-  return /^\\d{4}-\\d{2}-\\d{2}$/.test(String(date || "")) && date < jstDateKey(now);
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) && date < jstDateKey(now);
 }
 
 async function getRaceInfo(date, venue, raceNo) {
