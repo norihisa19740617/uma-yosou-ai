@@ -154,8 +154,14 @@ jobs:
               try {
                 const deployment = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
                 const rows = deployment.rows || [];
-                const exact = rows.find(item => item.commit_hash === expectedCommit && item.deployment_urls?.length);
-                let selected = exact || rows.find(item => item.commit_hash && item.deployment_urls?.length);
+                const exactRow = rows.find(item => item.commit_hash === expectedCommit);
+                const exact = exactRow?.deployment_urls?.length ? exactRow : null;
+                let selected = exact;
+                const exactStillBuilding = exactRow && !exact &&
+                  /building|pending|queued|deploying/i.test(String(exactRow.status || ""));
+                if (!selected && !exactStillBuilding) {
+                  selected = rows.find(item => item.commit_hash && item.deployment_urls?.length);
+                }
                 if (selected && selected.commit_hash !== expectedCommit) {
                   const compareUrl = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/compare/${selected.commit_hash}...${expectedCommit}`;
                   const compareResponse = await fetch(compareUrl, { headers });
