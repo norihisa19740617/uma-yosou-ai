@@ -917,9 +917,20 @@ function parseJraRaceMargins(html) {
       const finishCell=(cells[0]||"").trim();
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
-      const horseName=nameMatch?.[1]?.trim()||"";
+      const statusMatch=finishCell.match(/^(取消|除外|中止|失格|競走中止)$/);
+      const horseName=nameMatch?.[1]?.trim()||
+        (statusMatch?mobileHorseText.match(/^(.+?)(?=\s+(?:\d+番人気|取消|除外|中止|失格|競走中止))/)?.[1]?.trim():"")||"";
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+      if(statusMatch&&horseName){
+        const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
+        const value={marginFetched:false,marginNotApplicable:true,status:statusMatch[1],horseNo,
+          cornerPositions:corners.cornerPositions,cornerNumbers:corners.cornerNumbers,
+          last3F:null,lapTimes,paceFetched:corners.cornerPositions.length>0||lapTimes.length>0};
+        result.set(horseName,value);
+        result.set(normalizeJraHorseName(horseName),value);
+        continue;
+      }
       if(!/^\d+$/.test(finishCell)||!horseName||!Number.isFinite(finish))continue;
       const timeMatch=mobileHorseText.match(/\d+:\d+\.\d+/);
       const afterTime=timeMatch?mobileHorseText.slice(timeMatch.index+timeMatch[0].length):"";
