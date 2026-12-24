@@ -11,6 +11,8 @@ assert.match(worker, /cnames\.length\s*>\s*2[^\n]*プロフィール取得対象
 assert.match(worker, /cnames\.length\s*>\s*4[^\n]*着差取得対象は1〜4レース/);
 assert.match(worker, /for\(let i=0;i<valid\.length;i\+=2\)/);
 assert.match(app, /for\(let i=0;i<targets\.length;i\+=2\)/);
+assert.match(app, /normalizeHorseName\(horse\.name\)!==normalizeHorseName\(profile\.name\)/);
+assert.match(app, /horse\.jraProfileSourceHost=profile\.sourceHost/);
 assert.match(app, /for\(let i=0;i<missingRaceCnames\.length;i\+=4\)/);
 assert.match(workflow, /for \(let i=0;i<linked\.length;i\+=2\)/);
 assert.match(workflow, /for\(let i=0;i<raceCnames\.length;i\+=4\)/);
