@@ -3,7 +3,7 @@ import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
 function jraRaceResultBase(cname) {
-  return String(cname||"").startsWith("sw") ? "https://sp.jra.jp" : JRA_RESULT_BASE;
+  return String(cname||"").startsWith("sw") ? "https://app.jra.jp" : JRA_RESULT_BASE;
 }
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
@@ -1131,7 +1131,7 @@ async function getJraHorseProfiles(cnames) {
       const candidates=[...new Set([cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[]),...(mobileEquivalent?[mobileEquivalent]:[])])];
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
-        const profileBases=candidate.startsWith("sj01ude")?["https://sp.jra.jp"]:["https://jra.jp",JRA_BASE];
+        const profileBases=candidate.startsWith("sj01ude")?["https://app.jra.jp"]:["https://jra.jp",JRA_BASE];
         for(const profileBase of profileBases){
         for(let attempt=0;attempt<2;attempt++){
           try{
