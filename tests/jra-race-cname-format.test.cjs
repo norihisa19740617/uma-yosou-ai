@@ -150,10 +150,11 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   vm.createContext(context);
   vm.runInContext(source.slice(helperStart,helperEnd)+"\nthis.jraRaceResultBase=jraRaceResultBase;",context);
   assert.equal(context.jraRaceResultBase("pw01sde1009202601071120260314/E7"),"https://jra.jp");
-  assert.equal(context.jraRaceResultBase("sw01sde1006202603081020260419/E2"),"https://sp.jra.jp");
+  assert.equal(context.jraRaceResultBase("sw01sde1006202603081020260419/E2"),"https://app.jra.jp");
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(cname);"),"margin fetch must use the result host resolver");
   assert.ok(source.includes("const raceBase=jraRaceResultBase(raceCname);"),"race-field fetch must use the result host resolver");
+  assert.ok(source.includes('candidate.startsWith("sj01ude")?["https://app.jra.jp"]'),"mobile JRA profiles must use app.jra.jp");
   assert.ok(source.includes("fetchJraWithRetry(jraRaceResultBase(raceCname)+"),"payout fetch must use the result host resolver");
   const oddsStart=source.indexOf("async function postJraOdds(cname)");
   const oddsEnd=source.indexOf("\nfunction parseJraTrifectaOdds",oddsStart);
