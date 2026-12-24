@@ -1411,7 +1411,7 @@ export default {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VENUES.includes(venue)) {
           throw new Error("開催日または競馬場が正しくありません。");
         }
-        const indexUrl = JRA_BASE + "/datafile/seiseki/report/";
+        const indexUrl = JRA_BASE + "/datafile/seiseki/report/" + date.slice(0, 4) + ".html";
         const indexResponse = await fetchJraWithRetry(indexUrl, {
           headers: {
             "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
