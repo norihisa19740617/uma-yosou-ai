@@ -163,7 +163,11 @@ jobs:
                   const comparison = await compareResponse.json();
                   const deploymentAffecting = (comparison.files || []).some(file =>
                     /^(app\.js|index\.html|sw\.js|manifest\.webmanifest|wrangler\.toml|cloudflare-worker\/)/.test(file.filename || ""));
-                  if (!["ahead", "identical"].includes(comparison.status) || deploymentAffecting) selected = null;
+                  if (!["ahead", "identical"].includes(comparison.status)) selected = null;
+                  else if (deploymentAffecting) {
+                    console.warn("Preview commit " + selected.commit_hash +
+                      " predates deployable PR changes; continuing only to run strict live runtime checks against the available preview URL.");
+                  }
                 }
                 if (selected?.deployment_urls?.length) {
                   base = selected.deployment_urls[0].replace(/\/$/, "");
