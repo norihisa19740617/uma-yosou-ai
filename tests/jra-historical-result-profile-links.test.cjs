@@ -41,7 +41,7 @@ const assert = require("node:assert/strict");
     const mobileCname="sj01ude102026100001/01";
     globalThis.fetch=async input=>{
       const url=new URL(String(input));
-      if(url.hostname==="sp.jra.jp"&&url.searchParams.get("CNAME")===mobileCname){
+      if(url.hostname==="app.jra.jp"&&url.searchParams.get("CNAME")===mobileCname){
         const html="<html><h1>競走馬情報 テストホース</h1><table><tr><td>2026年1月1日 中山 テスト競走 芝1200m 良 16頭 1着馬</td><td>1着 1人気 1:10.0 500kg <a>テスト騎手</a> 56.0</td></tr></table></html>";
         return new Response(new TextEncoder().encode(html),{status:200});
       }
