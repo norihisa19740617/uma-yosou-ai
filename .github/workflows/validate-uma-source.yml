@@ -157,9 +157,9 @@ jobs:
                 const exactRow = rows.find(item => item.commit_hash === expectedCommit);
                 const exact = exactRow?.deployment_urls?.length ? exactRow : null;
                 let selected = exact;
-                const exactStillBuilding = exactRow && !exact &&
-                  /building|pending|queued|deploying/i.test(String(exactRow.status || ""));
-                if (!selected && !exactStillBuilding) {
+                const latestBuildingRow = rows.find(item =>
+                  /building|pending|queued|deploying/i.test(String(item.status || "")));
+                if (!selected && !latestBuildingRow) {
                   selected = rows.find(item => item.commit_hash && item.deployment_urls?.length);
                 }
                 if (selected && selected.commit_hash !== expectedCommit) {
