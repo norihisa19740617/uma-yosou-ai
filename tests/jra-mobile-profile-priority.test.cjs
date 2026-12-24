@@ -1,0 +1,24 @@
+const assert = require("node:assert/strict");
+
+(async () => {
+  const { jraProfileCandidates, jraProfileBases } = await import("../cloudflare-worker/src/index.js");
+
+  const desktopCname = "pw01dud102026100001/01";
+  const mobileCname = "sj01ude102026100001/01";
+  assert.deepEqual(jraProfileCandidates(desktopCname), [mobileCname, desktopCname],
+    "an equivalent official smartphone CNAME must be attempted before the desktop CNAME");
+  assert.deepEqual(jraProfileBases(mobileCname), ["https://sp.jra.jp", "https://app.jra.jp"],
+    "the JRA official smartphone site must be the first profile host, with the official app host only as fallback");
+  assert.deepEqual(jraProfileBases(desktopCname), ["https://jra.jp", "https://www.jra.go.jp"],
+    "desktop profile hosts remain available only after the mobile CNAME path");
+
+  const alreadyMobile = "sj01ude102022106610/02";
+  assert.deepEqual(jraProfileCandidates(alreadyMobile), [alreadyMobile],
+    "an official smartphone CNAME must not be rewritten or demoted");
+  assert.equal(jraProfileBases(alreadyMobile)[0], "https://sp.jra.jp");
+
+  console.log("JRA smartphone profile priority: PASS (mobile CNAME and sp.jra.jp precede desktop fallbacks)");
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
