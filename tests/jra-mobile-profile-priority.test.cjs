@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
     "desktop profile hosts remain available only after the mobile CNAME path");
 
   const resultCname = "sw01sde1009202206070320221224/5C";
-  assert.deepEqual(jraRaceResultBases(resultCname), ["https://sp.jra.jp", "https://app.jra.jp"],
+  assert.deepEqual(jraRaceResultBases(resultCname), ["https://sp.jra.jp", "https://www.jra.go.jp", "https://app.jra.jp"],
     "official smartphone result pages must be attempted before the app host fallback");
 
   const alreadyMobile = "sj01ude102022106610/02";
