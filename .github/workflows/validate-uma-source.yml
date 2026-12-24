@@ -340,6 +340,12 @@ jobs:
               if(response.status===403){console.warn("SKIP "+label+" JRA profile content: upstream JRA HTTP 403.");return;}
               throw new Error(label+" JRA profile probe returned no valid payload after retries.");
             }
+            console.log("JRA_PROFILE_IDENTITY_DIAGNOSTICS " + label + " " + JSON.stringify(payload.data.profiles.map(profile => ({
+              entryName:linked.find(item=>item.profileCname===profile.profileCname)?.name||"",
+              profileName:profile.name||"",ok:profile.ok===true,sourceHost:profile.sourceHost||"",
+              resolvedProfileCname:profile.resolvedProfileCname||"",attemptedHosts:profile.attemptedHosts||[],
+              error:profile.error||"",runCount:Array.isArray(profile.runs)?profile.runs.length:0
+            }))));
             const errors = payload.data.profiles.map(profile => profile.error || "").filter(Boolean);
             const normalizeHorseName = value => String(value || "").normalize("NFKC")
               .replace(/^(?:マルガイ|カクチ)\s*/, "").replace(/[\s　]+/g, "").replace(/[・･]/g, "");
