@@ -300,13 +300,16 @@ jobs:
               Object.assign(marginResults,payload.data.results);
             }
             let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0;
+            const unmatchedRows=[];
             selectedProfiles.forEach(profile=>{
               const key=normalizeJraName(profile.name);
               (profile.runs||[]).slice(0,10).forEach((run,index)=>{
                 if(!run.raceCname)return;
-                const rows=marginResults[run.raceCname];if(!rows)return;
+                const rows=marginResults[run.raceCname];
+                if(!rows){unmatchedRows.push({horse:profile.name,raceCname:run.raceCname,reason:"race-result-page-not-returned"});return;}
                 let row=rows[key];
                 if(!row)row=Object.entries(rows).find(([name])=>normalizeJraName(name)===key)?.[1];
+                if(!row)unmatchedRows.push({horse:profile.name,raceCname:run.raceCname,reason:"horse-name-not-matched",availableNames:Object.keys(rows).slice(0,8)});
                 if(index<10&&!row?.marginNotApplicable)marginTargets++;
                 if(index<10&&row?.marginFetched===true){Object.assign(run,row);marginMatched++;}
                 if(row?.paceFetched===true){
@@ -318,7 +321,7 @@ jobs:
               });
             });
             console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({horses: selectedProfiles.length+"/16",racePages:raceCnames.length,
-              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets}));
+              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,unmatched:unmatchedRows.slice(0,20)}));
             return {marginMatched,marginTargets,paceMatched,paceTargets};
           }
           const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213);
