@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
   const workerModule = await import("../cloudflare-worker/src/index.js");
   const worker = workerModule.default;
   const cases = [
-    { key:"2026-12-13|中山|11R", raceId:"202606050411", raceName:"カペラS" },
-    { key:"2026-12-06|中山|11R", raceId:"202606050211", raceName:"ラピスラズリ" }
+    { key:"2026-12-13|中山|11R", raceId:"202606050411", raceName:"カペラS", profileCount:0 },
+    { key:"2026-12-06|中山|11R", raceId:"202606050211", raceName:"ラピスラズリ", profileCount:16 }
   ];
   for (const item of cases) {
     const cached = HISTORICAL_RACE_CACHE[item.key];
@@ -15,8 +15,11 @@ const assert = require("node:assert/strict");
     assert.equal(cached.race.raceName, item.raceName);
     assert.equal(cached.entries.length, 16);
     assert.equal(new Set(cached.entries.map(entry => entry.no)).size, 16);
-    assert.ok(cached.entries.every(entry => entry.profileCname === ""),
-      "cached profile CNAMEs are resolved from each official result page, not hand-maintained IDs");
+    assert.equal(cached.entries.filter(entry => /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname || "")).length,item.profileCount);
+    if(item.profileCount===16){
+      assert.ok(cached.entries.every(entry=>entry.profileCnameSource==="JRA公式過去レース結果"),
+        "cached profile IDs must retain their verified official-result provenance");
+    }
   }
 
   const originalFetch = globalThis.fetch;
@@ -45,6 +48,8 @@ const assert = require("node:assert/strict");
     assert.equal(entriesPayload.data.sourceFetchedAt, "2026-12-19T07:49:13.160Z");
     assert.equal(entriesPayload.data.entries.length, 16);
     assert.equal(entriesPayload.data.entries[0].name, "ロードフォアエース");
+    assert.equal(entriesPayload.data.entries.filter(entry=>entry.profileCnameSource==="JRA公式過去レース結果").length,16,
+      "all Dec 6 cached entries retain their verified official JRA profile links");
   } finally {
     globalThis.fetch = originalFetch;
   }
