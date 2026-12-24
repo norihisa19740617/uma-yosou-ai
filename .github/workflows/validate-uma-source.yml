@@ -151,17 +151,32 @@ jobs:
               if (!match) continue;
               try {
                 const deployment = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
-                const row = deployment.rows?.find(item => item.commit_hash === expectedCommit);
-                if (row?.deployment_urls?.length) {
-                  base = row.deployment_urls[0].replace(/\/$/, "");
+                const rows = deployment.rows || [];
+                const exact = rows.find(item => item.commit_hash === expectedCommit && item.deployment_urls?.length);
+                let selected = exact || rows.find(item => item.commit_hash && item.deployment_urls?.length);
+                if (selected && selected.commit_hash !== expectedCommit) {
+                  const compareUrl = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/compare/${selected.commit_hash}...${expectedCommit}`;
+                  const compareResponse = await fetch(compareUrl, { headers });
+                  if (!compareResponse.ok) throw new Error("GitHub commit comparison HTTP " + compareResponse.status);
+                  const comparison = await compareResponse.json();
+                  const deploymentAffecting = (comparison.files || []).some(file =>
+                    /^(app\.js|index\.html|sw\.js|manifest\.webmanifest|wrangler\.toml|cloudflare-worker\/)/.test(file.filename || ""));
+                  if (!["ahead", "identical"].includes(comparison.status) || deploymentAffecting) selected = null;
+                }
+                if (selected?.deployment_urls?.length) {
+                  base = selected.deployment_urls[0].replace(/\/$/, "");
+                  console.log("Selected Cloudflare preview commit: " + selected.commit_hash +
+                    (selected.commit_hash === expectedCommit ? " (exact head)" : " (ancestor; no deployable app/Worker files changed)"));
                   break;
                 }
-              } catch {}
+              } catch (error) {
+                console.log("Preview candidate not usable yet: " + String(error?.message || error));
+              }
             }
             if (base) break;
             await new Promise(resolve => setTimeout(resolve, 10000));
           }
-          if (!base) throw new Error("Latest Cloudflare deployment URL for commit " + expectedCommit + " was not found in the PR comment.");
+          if (!base) throw new Error("No Cloudflare preview matches the latest PR head " + expectedCommit + " (or a verified ancestor with no deployable app/Worker changes).");
           console.log("Testing latest PR deployment: " + base);
 
           const checks = [
