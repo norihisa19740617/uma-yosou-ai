@@ -169,7 +169,7 @@ jobs:
           }
 
           // Live current/upcoming selector regression: JRA currently emits drl event CNAMEs.
-          // 2026-12-26 Nakayama 11R is the 21-horse Hopeful Stakes.
+          // 2026-12-26 Nakayama 11R is the 17-horse Hopeful Stakes (JRA final entry list).
           const currentRaceUrl = base + "/race?date=2026-12-26&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const currentRaceResponse = await fetch(currentRaceUrl, { signal: AbortSignal.timeout(60000) });
           const currentRaceBody = await currentRaceResponse.text();
@@ -180,7 +180,7 @@ jobs:
               currentRacePayload.data?.venue !== "中山" ||
               currentRacePayload.data?.raceNo !== "11R" ||
               !/ホープフル/.test(currentRacePayload.data?.raceName || "") ||
-              Number(currentRacePayload.data?.fieldSize) !== 21 ||
+              Number(currentRacePayload.data?.fieldSize) !== 17 ||
               !/01dde/.test(currentRacePayload.data?.cardCname || "")) {
             throw new Error("Current JRA drl selector did not resolve 2026-12-26 Nakayama 11R: HTTP " +
               currentRaceResponse.status + " " + currentRaceBody.slice(0, 1500));
@@ -194,7 +194,7 @@ jobs:
           let currentEntriesPayload = null;
           try { currentEntriesPayload = JSON.parse(currentEntriesBody); } catch {}
           if (!currentEntriesResponse.ok || !currentEntriesPayload?.ok ||
-              currentEntriesPayload.data?.entries?.length !== 21 ||
+              currentEntriesPayload.data?.entries?.length !== 17 ||
               currentEntriesPayload.data?.source !== "JRA公式詳細出馬表") {
             throw new Error("Current JRA detailed entry list failed: HTTP " +
               currentEntriesResponse.status + " " + currentEntriesBody.slice(0, 1500));
