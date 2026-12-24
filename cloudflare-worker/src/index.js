@@ -1173,8 +1173,8 @@ async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
   if (!valid.length || valid.length !== cnames.length) throw new Error("競走馬プロフィール連携情報が不正です。");
   const results = [];
-  for (let i=0; i<valid.length; i+=4) {
-    const batch = valid.slice(i,i+4);
+  for (let i=0; i<valid.length; i+=2) {
+    const batch = valid.slice(i,i+2);
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
       const candidates=jraProfileCandidates(cname);
