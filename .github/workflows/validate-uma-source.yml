@@ -327,7 +327,7 @@ jobs:
                 ? {entry:entry?.name||"",profile:profile.name||"",cname:profile.profileCname||""} : null;
             }).filter(Boolean);
             const blankProfileNames = payload.data.profiles.filter(profile => !profile.name).map(profile => profile.profileCname);
-            if (blankProfileNames.length) console.warn("UNPARSED JRA profile display names " + label + ": " + JSON.stringify(blankProfileNames));
+            if (blankProfileNames.length) throw new Error(label + " JRA profile display names missing; cannot verify horse identity: " + JSON.stringify(blankProfileNames));
             if (nameMismatches.length) {
               throw new Error(label + " JRA profile/entry horse-name mismatch: " + JSON.stringify(nameMismatches));
             }
