@@ -25,6 +25,10 @@ on:
       - ".github/workflows/validate-uma-source.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pull-requests: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -123,19 +127,23 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           node --input-type=module <<'NODE'
+          const headers = {
+            "Accept": "application/vnd.github+json",
+            "Authorization": "Bearer " + process.env.GITHUB_TOKEN,
+            "X-GitHub-Api-Version": "2022-11-28"
+          };
+          const prApi = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/pulls/${process.env.PR_NUMBER}`;
+          const prResponse = await fetch(prApi, { headers });
+          if (!prResponse.ok) throw new Error("GitHub PR metadata HTTP " + prResponse.status);
+          const expectedCommit = (await prResponse.json()).head?.sha;
+          if (!expectedCommit) throw new Error("Latest PR head commit SHA is unavailable.");
+          console.log("Validating latest PR head commit: " + expectedCommit);
           const api = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`;
           let base = "";
           for (let attempt = 0; attempt < 18; attempt++) {
-            const commentsResponse = await fetch(api, {
-              headers: {
-                "Accept": "application/vnd.github+json",
-                "Authorization": "Bearer " + process.env.GITHUB_TOKEN,
-                "X-GitHub-Api-Version": "2022-11-28"
-              }
-            });
+            const commentsResponse = await fetch(api, { headers });
             if (!commentsResponse.ok) throw new Error("GitHub PR comments HTTP " + commentsResponse.status);
             const comments = await commentsResponse.json();
             for (const comment of comments.slice().reverse()) {
@@ -143,7 +151,7 @@ jobs:
               if (!match) continue;
               try {
                 const deployment = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
-                const row = deployment.rows?.find(item => item.commit_hash === process.env.EXPECTED_COMMIT);
+                const row = deployment.rows?.find(item => item.commit_hash === expectedCommit);
                 if (row?.deployment_urls?.length) {
                   base = row.deployment_urls[0].replace(/\/$/, "");
                   break;
@@ -153,7 +161,7 @@ jobs:
             if (base) break;
             await new Promise(resolve => setTimeout(resolve, 10000));
           }
-          if (!base) throw new Error("Latest Cloudflare deployment URL for commit " + process.env.EXPECTED_COMMIT + " was not found in the PR comment.");
+          if (!base) throw new Error("Latest Cloudflare deployment URL for commit " + expectedCommit + " was not found in the PR comment.");
           console.log("Testing latest PR deployment: " + base);
 
           const checks = [
