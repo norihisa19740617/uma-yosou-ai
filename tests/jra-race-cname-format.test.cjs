@@ -144,11 +144,11 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
 // JRA race-result CNAMEs use the results domain, not the meeting-selector host.
 {
   const helperStart=source.indexOf("function jraRaceResultBase(");
-  const helperEnd=source.indexOf("\\nfunction ",helperStart+10);
+  const helperEnd=source.indexOf("\n}",helperStart)+2;
   assert.ok(helperStart>=0&&helperEnd>helperStart,"JRA race-result host resolver must exist");
   const context={JRA_RESULT_BASE:"https://jra.jp"};
   vm.createContext(context);
-  vm.runInContext(source.slice(helperStart,helperEnd)+"\\nthis.jraRaceResultBase=jraRaceResultBase;",context);
+  vm.runInContext(source.slice(helperStart,helperEnd)+"\nthis.jraRaceResultBase=jraRaceResultBase;",context);
   assert.equal(context.jraRaceResultBase("pw01sde1009202601071120260314/E7"),"https://jra.jp");
   assert.equal(context.jraRaceResultBase("sw01sde1006202603081020260419/E2"),"https://sp.jra.jp");
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
