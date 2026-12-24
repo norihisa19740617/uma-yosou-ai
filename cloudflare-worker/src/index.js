@@ -747,6 +747,7 @@ function parseJraHorseProfile(html) {
       const raceCname=raceAnchor?raceAnchor[1].replace(/&amp;/g,"&"):"";
       const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\s+(?:芝|ダ|障害)/)[0].trim();
       const finishMatch=second.match(/(\d+)着/);
+      const statusMatch=second.match(/(除外|取消|競走中止|中止|失格)/);
       const popularityMatch=second.match(/(\d+)人気/);
       const timeMatch=second.match(/\b(\d+:\d+(?:\.\d+)?)\b/);
       const bodyWeightMatch=second.match(/(\d+)kg/);
@@ -764,6 +765,7 @@ function parseJraHorseProfile(html) {
         distance:Number(distanceMatch[2].replace(/,/g,"")),going:distanceMatch[3]||"",
         fieldSize:Number(distanceMatch[4])||null,
         popularity:Number(popularityMatch?.[1])||null,finish:Number(finishMatch?.[1])||null,
+        finishText:statusMatch?.[1]||"",nonStarter:Boolean(statusMatch),
         jockey,carriedWeight:Number(weightMatch?.[1])||null,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,time:timeMatch?.[1]||"",
         rating:Number(ratingText)||null,winner:first.slice(winnerStart).trim()
