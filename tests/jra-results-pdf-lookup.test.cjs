@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+const assert = require("node:assert/strict");
 
 async function main() {
   const { findJraResultsPdf } = await import("../cloudflare-worker/src/jra-results-pdf.js");
