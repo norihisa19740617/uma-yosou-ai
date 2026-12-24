@@ -395,7 +395,15 @@ function jraRatingAssessment(h){
  // JRA公式プロフィールの各過去走に掲載されたRtから、対象レース当日より前の最高値を採用。
  // プロフィール上部の年間レーティングは対象レース後の値を含み得るため使用しない。
  const raceDate=$('raceDate')?.value||'';
- const prior=jraRunsBeforeRaceDate(Array.isArray(h?.jraPastRuns)?h.jraPastRuns:[],raceDate)
+ const dateKey=value=>{
+  const text=String(value||'').trim();
+  const match=text.match(/^(?:([0-9]{4})-([0-9]{2})-([0-9]{2})|([0-9]{4})年([0-9]{1,2})月([0-9]{1,2})日)/);
+  return match?Number(match[1]||match[4])*10000+Number(match[2]||match[5])*100+Number(match[3]||match[6]):0;
+ };
+ const cutoff=dateKey(raceDate);
+ if(!cutoff)return null;
+ const prior=(Array.isArray(h?.jraPastRuns)?h.jraPastRuns:[])
+  .filter(run=>{const date=dateKey(run?.date);return date>0&&date<cutoff;})
   .filter(run=>Number.isFinite(Number(run.rating))&&Number(run.rating)>0)
   .sort((a,b)=>Number(b.rating)-Number(a.rating));
  if(!prior.length)return null;
