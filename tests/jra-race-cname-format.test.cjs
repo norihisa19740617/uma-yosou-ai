@@ -154,11 +154,11 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   assert.deepEqual(Array.from(context.jraRaceResultBases("sw01sde1006202603081020260419/E2")),["https://sp.jra.jp","https://www.jra.go.jp","https://app.jra.jp"]);
   assert.deepEqual(Array.from(context.jraRaceResultBases("pw01sde1009202601071120260314/E7")),["https://jra.jp","https://www.jra.go.jp"]);
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
-  assert.ok(source.includes("const raceBase=jraRaceResultBase(cname);"),"margin fetch must use the result host resolver");
-  assert.ok(source.includes("const raceBase=jraRaceResultBase(raceCname);"),"race-field fetch must use the result host resolver");
+  assert.ok(source.includes("for(const raceBase of jraRaceResultBases(cname))"),"margin fetch must use the result host resolver");
+  assert.ok(source.includes("for(const raceBase of jraRaceResultBases(raceCname))"),"race-field fetch must use the result host resolver");
   assert.ok(source.includes("const profileBases=jraProfileBases(candidate);"),"JRA profile retrieval must use the tested source-priority resolver");
-  assert.ok(source.includes('"https://sp.jra.jp","https://app.jra.jp"'),"official smartphone JRA host must precede app.jra.jp fallback");
-  assert.ok(source.includes("fetchJraWithRetry(jraRaceResultBase(raceCname)+"),"payout fetch must use the result host resolver");
+  assert.ok(source.includes('["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]'),"official smartphone JRA host must precede app.jra.jp fallback");
+  assert.ok(source.includes("for(const raceBase of jraRaceResultBases(raceCname))"),"payout fetch must use the result host resolver");
   const oddsStart=source.indexOf("async function postJraOdds(cname)");
   const oddsEnd=source.indexOf("\nfunction parseJraTrifectaOdds",oddsStart);
   const oddsBlock=source.slice(oddsStart,oddsEnd);
