@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { jraProfileCandidates, jraProfileBases } = await import("../cloudflare-worker/src/index.js");
+  const { jraProfileCandidates, jraProfileBases, jraRaceResultBases } = await import("../cloudflare-worker/src/index.js");
 
   const desktopCname = "pw01dud102026100001/01";
   const mobileCname = "sj01ude102026100001/01";
@@ -11,6 +11,10 @@ const assert = require("node:assert/strict");
     "the JRA official smartphone site must be the first profile host, with the official app host only as fallback");
   assert.deepEqual(jraProfileBases(desktopCname), ["https://jra.jp", "https://www.jra.go.jp"],
     "desktop profile hosts remain available only after the mobile CNAME path");
+
+  const resultCname = "sw01sde1009202206070320221224/5C";
+  assert.deepEqual(jraRaceResultBases(resultCname), ["https://sp.jra.jp", "https://app.jra.jp"],
+    "official smartphone result pages must be attempted before the app host fallback");
 
   const alreadyMobile = "sj01ude102022106610/02";
   assert.deepEqual(jraProfileCandidates(alreadyMobile), [alreadyMobile],
