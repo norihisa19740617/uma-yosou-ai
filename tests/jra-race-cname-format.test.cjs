@@ -100,3 +100,26 @@ assert.equal(mergedHistoricalEntries[1].profileCname, "",
 assert.equal(mergedHistoricalEntries[2].profileCname, "pw01dud102020100061/79",
   "normalized full-width spaces may be matched safely");
 console.log("PASS historical netkeiba entries: JRA profile links attach only on horse-number and name match");
+
+
+// Historical dates are routed using Japan local date, not the current JRA meeting selector.
+{
+  const helperStart=source.indexOf("function jstDateKey(");
+  const helperEnd=source.indexOf("\nasync function getRaceInfo(",helperStart);
+  assert.ok(helperStart>=0&&helperEnd>helperStart,"JST historical-date helpers must exist");
+  const context={};
+  vm.createContext(context);
+  vm.runInContext(source.slice(helperStart,helperEnd)+"\nthis.jstDateKey=jstDateKey;this.isPastRaceDate=isPastRaceDate;",context);
+  assert.equal(context.jstDateKey(new Date("2026-12-23T15:30:00.000Z")),"2026-12-24");
+  assert.equal(context.isPastRaceDate("2026-12-13",new Date("2026-12-24T03:00:00.000Z")),true);
+  assert.equal(context.isPastRaceDate("2026-12-24",new Date("2026-12-24T03:00:00.000Z")),false);
+  assert.equal(context.isPastRaceDate("2026-12-26",new Date("2026-12-24T03:00:00.000Z")),false);
+  assert.equal(context.isPastRaceDate("invalid",new Date("2026-12-24T03:00:00.000Z")),false);
+  const entriesStart=source.indexOf("async function getRaceEntries(");
+  const entriesEnd=source.indexOf("\nfunction ",entriesStart);
+  const entriesBlock=source.slice(entriesStart,entriesEnd);
+  assert.ok(entriesBlock.indexOf("if (isPastRaceDate(date))")<entriesBlock.indexOf("const race = await getRaceInfo(date, venue, raceNo)"));
+  const raceRoute=source.slice(source.indexOf('if (url.pathname === "/race")'));
+  assert.ok(raceRoute.indexOf("if (isPastRaceDate(date))")<raceRoute.indexOf("data = await getRaceInfo(date, venue, raceNo)"));
+}
+console.log("PASS historical race routing: JST past dates bypass the current JRA selector.");
