@@ -40,6 +40,10 @@ const context = vm.createContext({
   render:()=>{}
 });
 vm.runInContext(source.slice(classStart,helperStart)+source.slice(helperStart,jockeyStart),context);
+const effectiveStart = source.indexOf("function effectiveHistoryField(h,key){");
+const effectiveEnd = source.indexOf("function firstRecordedCornerRate(run){", effectiveStart);
+assert.ok(effectiveStart >= 0 && effectiveEnd > effectiveStart, "actual effective history field resolver exists");
+vm.runInContext(source.slice(effectiveStart,effectiveEnd),context);
 vm.runInContext(source.slice(persistStart,persistEnd),context);
 context.persist();
 
