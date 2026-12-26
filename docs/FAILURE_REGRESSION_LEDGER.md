@@ -171,3 +171,11 @@
 - Fix: Call `persist()` after the enrichment try/catch, so both successful enrichment and partial expansion failures save the active race-card histories in their current verified state. The save remains separate from the optional validation archive.
 - Regression check: `tests/jra-enrichment-persistence.test.cjs` verifies that the final save occurs after the enrichment path and that margin, corner positions, last-3F, and lap times survive serialization/reload. The test is included in the PR validation workflow.
 - Status: Code and regression test added to PR #5; Actions verification and live preview check pending. Android device persistence remains unverified.
+
+
+## 2026-12-26 — Verify the active race-card save/reload path reaches JRA scoring
+
+- Goal: Close the remaining gap between isolated persistence tests and isolated scoring tests. The regression must execute the app's actual `persist()`, serialize the active horse list to a localStorage-compatible store, reload the JSON, and pass the restored horse into the actual JRA history scoring helpers.
+- Test: `tests/jra-active-card-score-persistence.test.cjs` executes the real app `persist()` implementation in a controlled VM, reloads the saved `uma_horses` payload, then verifies that margin/corner/lap fields remain present and that ability, form, and historical-style calculations consume the restored data.
+- Workflow: Added the test to `.github/workflows/validate-uma-source.yml`.
+- Status: New test and workflow registration committed to PR #5. Actions verification pending; this is a controlled localStorage/VM integration test, not Android-device verification.
