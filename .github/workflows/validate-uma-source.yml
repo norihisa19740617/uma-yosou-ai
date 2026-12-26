@@ -62,6 +62,8 @@ jobs:
         run: node tests/jra-history-persistence.test.cjs
       - name: Test persistence after JRA margin and pace enrichment
         run: node tests/jra-enrichment-persistence.test.cjs
+      - name: Test active card persistence through JRA scoring after reload
+        run: node tests/jra-active-card-score-persistence.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA official results PDF lookup
