@@ -411,6 +411,9 @@ jobs:
           console.log("DIAGNOSTICS 2026-12-06 entries: " + JSON.stringify(entriesPayload1206.diagnostics || {}));
           console.log("DIAGNOSTICS 2026-12-06 race: " + JSON.stringify(racePayload1206.data.fallbackReason || ""));
           const profiles1206 = await probeJraProfiles("2026-12-06 Nakayama 11R", entriesPayload1206.data.entries);
+          if (!profiles1213 || !profiles1206) {
+            throw new Error("JRA official historical profile links were blocked or unavailable after smartphone-first/PC fallback attempts; no missing-data conclusion is made.");
+          }
           // Enrich all 32 live profiles with JRA official margin/corner/lap result rows, matching the app fetch path.
           const normalizeJraName = value => String(value||"").normalize("NFKC")
             .replace(/^(?:マルガイ|カクチ|マルチ)\s*/,"")
