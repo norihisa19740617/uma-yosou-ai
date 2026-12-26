@@ -1,5 +1,6 @@
 // Live diagnostic only: compare JRA's smartphone result-page hosts and inspect
 // the actual profile CNAMEs embedded in the returned horse rows.
+(async () => {
 const raceCname = "pw01sde0106202605041120261213/75";
 const mobileRaceCname = raceCname.replace(/^pw01sde/, "sw01sde");
 const hosts = ["https://app.jra.jp", "https://sp.jra.jp", "https://www.jra.go.jp", "https://jra.jp"];
@@ -36,3 +37,4 @@ for (const host of hosts) {
     }));
   }
 }
+})().catch(error => { console.error(error); process.exitCode = 1; });
