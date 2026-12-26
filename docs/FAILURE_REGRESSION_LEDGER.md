@@ -202,3 +202,11 @@
 - External-source limitation: live JRA archive-index request returned HTTP 403 in this runner, so the live-index step was skipped; the date/venue lookup fixtures and PDF route tests passed. The live PDF fetch through the Worker succeeded. Live netkeiba race-entry checks passed for both dates (16/16).
 - Backtest JRA historical pace styles remains intentionally skipped in this workflow; no new backtest result is claimed.
 - Status: Actions #620 successful. PR #5 remains open and unmerged; no production deployment. Android-device verification remains pending.
+
+
+## 2026-12-26 — Live JRA result enrichment still exceeded Worker subrequest budget at four races per call
+
+- Live Actions #622 showed that the four-race `/margins` request still exceeded Cloudflare's subrequest budget for a small number of result pages. The errors were explicit `Too many subrequests by single Worker invocation`, not missing race data. The 12/13 run had two affected result pages and the 12/06 run had one; the other pages were retrieved and matched.
+- Root cause: each race CNAME may try multiple official JRA hosts/CNAME variants and then retry failed pages. A four-race batch multiplied those fallback requests inside one Worker invocation; the previous unit test only checked the configured batch count and did not prove the live upstream request budget.
+- Fix: reduce the `/margins` Worker limit and all app/live-validation margin calls to one race CNAME per invocation. This intentionally favors reliable full-field enrichment over request throughput.
+- Required verification: rerun the targeted 12/13 and 12/06 live enrichment; confirm no Worker subrequest-budget failures and report exact fetched/matched/unmatched counts. If one-page requests still exceed quota, isolate and optimize per-CNAME host/retry strategy rather than claiming data is absent.
