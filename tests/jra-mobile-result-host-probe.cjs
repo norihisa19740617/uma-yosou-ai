@@ -1,9 +1,10 @@
-// Live diagnostic: use independently verified JRA smartphone result CNAMEs.
-// Do not derive sw CNAMEs from pw IDs; their check digits differ.
+// Live integration diagnostic using exact JRA smartphone CNAMEs from official pages.
+// It verifies result parsing and the 16 corresponding mobile horse profiles.
 (async () => {
+const { parseJraRaceMargins, getJraHorseProfiles } = await import("../cloudflare-worker/src/index.js");
 const races = [
-  { date: "2026-12-13", name: "カペラステークス", cname: "sw01sde0106202605041120261213/02" },
-  { date: "2026-12-06", name: "ラピスラズリS", cname: "sw01sde1006202605021120261206/D8" }
+  { date: "2026-12-13", name: "カペラステークス", cname: "sw01sde0106202605041120261213/02", expectedMarginRows: 15 },
+  { date: "2026-12-06", name: "ラピスラズリS", cname: "sw01sde1006202605021120261206/D8", expectedMarginRows: 16 }
 ];
 const hosts = ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"];
 const headers = {
@@ -12,6 +13,7 @@ const headers = {
   "Accept-Language": "ja,en-US;q=0.9,en;q=0.8"
 };
 for (const race of races) {
+  let appPageVerified = false;
   for (const host of hosts) {
     const url = host + "/JRADB/accessS.html?CNAME=" + encodeURIComponent(race.cname);
     try {
@@ -30,6 +32,11 @@ for (const race of races) {
       const horseRows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
         .filter(match => /accessU\.html/i.test(match[1])).length;
       const hasRace = html.includes(race.name);
+      const dateMatch = race.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const expectedDateText = dateMatch
+        ? Number(dateMatch[1]) + "年" + Number(dateMatch[2]) + "月" + Number(dateMatch[3]) + "日"
+        : "";
+      const containsExpectedDate = Boolean(expectedDateText && html.includes(expectedDateText));
       console.log("JRA_MOBILE_RESULT_HOST_PROBE " + JSON.stringify({
         date: race.date, raceName: race.name, raceCname: race.cname,
         requestedHost: host, finalUrl: response.url, status: response.status,
@@ -38,15 +45,50 @@ for (const race of races) {
         mobileProfileLinkCount: mobileLinks.length, desktopProfileLinkCount: desktopLinks.length,
         horseProfileRows: horseRows,
         mobileProfileLinks: mobileLinks.slice(0, 5), desktopProfileLinks: desktopLinks.slice(0, 5),
-        containsRaceName: hasRace,
-        containsExpectedDate: html.includes(race.date.replace(/-/g, "年").replace(/(\d{4})年(\d{2})年(\d{2})$/, "$1年$2月$3日"))
+        containsRaceName: hasRace, containsExpectedDate
       }));
+      if (host === "https://app.jra.jp") {
+        if (response.status !== 200 || !hasRace || !containsExpectedDate || mobileLinks.length !== 16 || horseRows !== 16) {
+          throw new Error(race.date + " official smartphone result page did not yield 16 profile links: " +
+            JSON.stringify({status:response.status,hasRace,containsExpectedDate,mobileLinks:mobileLinks.length,horseRows}));
+        }
+        const parsed = parseJraRaceMargins(html);
+        const resultNames = [...new Set([...parsed.keys()].filter(key => key && !/^\d/.test(key)))];
+        const marginRows = resultNames.filter(name => parsed.get(name)?.marginFetched).length;
+        const paceRows = resultNames.filter(name => parsed.get(name)?.paceFetched).length;
+        if (resultNames.length !== 16 || marginRows < race.expectedMarginRows || paceRows !== 16) {
+          throw new Error(race.date + " live smartphone result parser mismatch: " +
+            JSON.stringify({resultNames:resultNames.length,marginRows,paceRows,expectedMarginRows:race.expectedMarginRows}));
+        }
+        const profiles = await getJraHorseProfiles(mobileLinks.map(item => item.cname));
+        const profileFailures = profiles.filter((profile,index) =>
+          !profile.ok || !profile.name || !profile.runs?.length ||
+          profile.name.replace(/\s/g, "") !== mobileLinks[index].text.replace(/\s/g, "")
+        );
+        if (profiles.length !== 16 || profileFailures.length) {
+          throw new Error(race.date + " live mobile profiles did not match all 16 runners: " +
+            JSON.stringify(profileFailures.map(profile => ({cname:profile.profileCname,name:profile.name,error:profile.error,sourceHost:profile.sourceHost}))));
+        }
+        const profileHosts = profiles.reduce((counts,profile) => {
+          counts[profile.sourceHost] = (counts[profile.sourceHost] || 0) + 1;
+          return counts;
+        }, {});
+        console.log("JRA_MOBILE_RESULT_FULL_CHECK " + JSON.stringify({
+          date:race.date, resultRows:resultNames.length, marginRows, paceRows,
+          mobileProfileLinks:mobileLinks.length, mobileProfiles:profiles.length,
+          profilesWithHistory:profiles.filter(profile=>profile.runs.length>0).length,
+          profileHosts
+        }));
+        appPageVerified = true;
+      }
     } catch (error) {
-      console.log("JRA_MOBILE_RESULT_HOST_PROBE " + JSON.stringify({
-        date: race.date, raceCname: race.cname, requestedHost: host,
-        error: String(error?.message || error).slice(0, 180)
+      console.log("JRA_MOBILE_RESULT_HOST_PROBE_ERROR " + JSON.stringify({
+        date:race.date, raceCname:race.cname, requestedHost:host,
+        error:String(error?.message||error).slice(0,300)
       }));
+      if (host === "https://app.jra.jp") throw error;
     }
   }
+  if (!appPageVerified) throw new Error(race.date + " JRA smartphone app host did not verify.");
 }
 })().catch(error => { console.error(error); process.exitCode = 1; });
