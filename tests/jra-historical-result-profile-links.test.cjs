@@ -18,62 +18,51 @@ const assert = require("node:assert/strict");
       String(21000000 + index).slice(-8) + '/' + (index+16).toString(16).toUpperCase() +
       '">' + entry.name + '</a></td></tr>'
     ).join("");
-    fixtures.set(target.cname, '<html><body><table>' + rows + '</table></body></html>');
+    fixtures.set(target.cname.replace(/^pw01sde/,"sw01sde"),
+      '<html><body><table>' + rows + '</table></body></html>');
+    cached.entries.forEach(entry=>{delete entry.profileCname;delete entry.profileCnameSource;});
   }
 
-  // The fixture is UTF-8; preserve the production Shift_JIS decode call while decoding this test fixture as UTF-8.
+  const calls=[];
   globalThis.TextDecoder = class extends NativeTextDecoder {
     constructor(label, options) { super(label === "shift_jis" ? "utf-8" : label, options); }
   };
-  globalThis.fetch = async (input, options={}) => {
-    const url = String(input);
-    if (url.includes("/JRADB/accessS.html?CNAME=")) {
-      assert.equal(new URL(url).hostname, "jra.jp", "historical result page must use verified JRA host");
-      const cname = decodeURIComponent(url.split("CNAME=")[1] || "");
-      const html = fixtures.get(cname);
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    calls.push({host:url.hostname,cname:url.searchParams.get("CNAME")});
+    if (url.hostname === "sp.jra.jp" && url.pathname === "/JRADB/accessS.html") {
+      const html = fixtures.get(url.searchParams.get("CNAME"));
       if (html) return new Response(new TextEncoder().encode(html), {status:200});
     }
-    return new Response("not found",{status:404});
+    return new Response("blocked or not found",{status:403});
   };
 
   try {
-    const desktopCname="pw01dud102026100001/01";
-    const mobileCname="sj01ude102026100001/01";
-    globalThis.fetch=async input=>{
-      const url=new URL(String(input));
-      if(url.hostname==="app.jra.jp"&&url.searchParams.get("CNAME")===mobileCname){
-        const html="<html><h1>競走馬情報 テストホース</h1><table><tr><td>2026年1月1日 中山 テスト競走 芝1200m 良 16頭 1着馬</td><td>1着 1人気 1:10.0 500kg <a>テスト騎手</a> 56.0</td></tr></table></html>";
-        return new Response(new TextEncoder().encode(html),{status:200});
-      }
-      if(url.hostname==="jra.jp"||url.hostname==="www.jra.go.jp")return new Response("blocked",{status:403});
-      return new Response("not found",{status:404});
-    };
-    const profileResponse=await worker.fetch(new Request("https://uma-test.example/profiles?cname="+encodeURIComponent(desktopCname)),{});
-    const profilePayload=await profileResponse.json();
-    assert.equal(profileResponse.status,200);
-    assert.equal(profilePayload.data.profiles[0].ok,true);
-    assert.equal(profilePayload.data.profiles[0].resolvedProfileCname,mobileCname,
-      "a desktop JRA profile HTTP 403 must automatically fall back to the equivalent official mobile CNAME");
-    assert.equal(profilePayload.data.profiles[0].runs.length,1);
-
-    globalThis.fetch = async (input, options={}) => {
+    for (const target of targets) {
       const [date,venue,no] = target.key.split("|");
       const response = await worker.fetch(new Request(
-        "https://uma-test.example/entries?date=" + date + "&venue=" + encodeURIComponent(venue) + "&no=" + no
-      ), {});
+        "https://uma-test.example/entries?date=" + date + "&venue=" +
+        encodeURIComponent(venue) + "&no=" + no
+      ),{});
       const payload = await response.json();
       assert.equal(response.status,200);
       assert.equal(payload.data.entries.length,16);
       assert.equal(payload.diagnostics.jraProfileLinkCount,16);
       assert.equal(payload.diagnostics.resultProfileDiagnostics.linkedCount,16);
+      assert.equal(payload.diagnostics.resultProfileDiagnostics.sourceHost,"sp.jra.jp");
+      assert.equal(payload.diagnostics.resultProfileDiagnostics.resultCname,
+        target.cname.replace(/^pw01sde/,"sw01sde"));
       assert.ok(payload.data.entries.every(entry =>
         /^pw01dud[0-9A-Za-z/]+$/.test(entry.profileCname) &&
         entry.profileCnameSource === "JRA公式過去レース結果"
-      ), "both archived race fields must resolve all profile CNAMEs from their official result rows");
+      ),"all 16 archived runners must map to official JRA profile CNAMEs by horse name");
     }
+    assert.equal(calls.length,2,"the mobile JRA result host should satisfy both lookups without PC fallback");
+    assert.ok(calls.every(call=>call.host==="sp.jra.jp"&&call.cname.startsWith("sw01sde")),
+      "the transformed JRA smartphone result CNAME must be attempted first");
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.TextDecoder = NativeTextDecoder;
   }
-  console.log("JRA historical result profile links: 12/6 and 12/13 both map all 16 cached runners by horse name");
+  console.log("PASS JRA smartphone historical result lookup: 12/6 and 12/13 each map all 16 cached runners by name");
 })().catch(error=>{console.error(error);process.exitCode=1;});
