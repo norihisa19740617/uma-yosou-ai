@@ -179,3 +179,5 @@
 - Test: `tests/jra-active-card-score-persistence.test.cjs` executes the real app `persist()` implementation in a controlled VM, reloads the saved `uma_horses` payload, then verifies that margin/corner/lap fields remain present and that ability, form, and historical-style calculations consume the restored data.
 - Workflow: Added the test to `.github/workflows/validate-uma-source.yml`.
 - Status: New test and workflow registration committed to PR #5. Actions verification pending; this is a controlled localStorage/VM integration test, not Android-device verification.
+
+- Test-harness correction: first CI run exposed that the test had not loaded the actual `effectiveHistoryField()` and `historicalStyleProfile()` helper declarations into its VM context. The test setup was corrected to load both app functions explicitly. This was a test harness failure, not evidence of an app runtime defect; rerun required.
