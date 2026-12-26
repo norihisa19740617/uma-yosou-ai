@@ -181,3 +181,12 @@
 - Status: New test and workflow registration committed to PR #5. Actions verification pending; this is a controlled localStorage/VM integration test, not Android-device verification.
 
 - Test-harness correction: first CI run exposed that the test had not loaded the actual `effectiveHistoryField()` and `historicalStyleProfile()` helper declarations into its VM context. The test setup was corrected to load both app functions explicitly. This was a test harness failure, not evidence of an app runtime defect; rerun required.
+
+
+## 2026-12-26 — JRA rating points must not affect a partially rated field
+
+- Finding: The total-score function added each horse's JRA rating points independently. This could change the ranking when only some horses had a verified official rating, even though the agreed scoring rule is to use JRA ratings only when every registered horse in the race has a rating.
+- Fix: Added a single all-horse gate. If any registered horse lacks a verified rating, all JRA rating values remain reference-only and no horse receives rating points. Only a fully rated field adds the official rating conversion (maximum 15 points) to each horse's UMA score.
+- Display: Partial coverage is now explicitly labeled 「参考・採点未反映」 and the rating coverage note states the all-horse requirement.
+- Regression: Extended `tests/jra-active-card-score-persistence.test.cjs` to exercise the actual persisted/reloaded JRA histories through `rawScore()`, `score()`, ranking, and the production trifecta combination generator. It checks unrated fields, partially rated fields, fully rated fields, and the 1-axis/5-opponent/10-combination output.
+- Status: Changes committed to PR #5 branch; GitHub Actions rerun required. No production deployment or merge performed.
