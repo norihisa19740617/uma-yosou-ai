@@ -865,11 +865,12 @@ function parseJraRaceProfileCnames(html) {
 async function getJraRaceFieldProfiles(raceCname) {
   if(!/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(raceCname))throw new Error("JRA公式レースIDが不正です。");
   let html=null,lastError="JRA公式結果ページを取得できませんでした",sourceHost="";
-  for(const raceBase of jraRaceResultBases(raceCname)){
+  for(const target of jraRaceResultTargets(raceCname)){
+    const raceBase=target.base;
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(attempt>0)await new Promise(resolve=>setTimeout(resolve,1200*attempt));
-        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(raceCname),{
+        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(target.cname),{
           headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
           cf:{cacheTtl:0,cacheEverything:false}
         });
@@ -1050,9 +1051,10 @@ async function fetchJraRaceMargins(cnames) {
   const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
   const fetchOne=async cname=>{
     let lastError="結果ページを解析できませんでした";
-    for(const raceBase of jraRaceResultBases(cname)){
+    for(const target of jraRaceResultTargets(cname)){
       try{
-        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
+        const raceBase=target.base;
+        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(target.cname),{
           headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
           cf:{cacheTtl:0,cacheEverything:false}
         });
