@@ -218,3 +218,16 @@
 - Root cause found in repository configuration: Cloudflare Workers Builds reads the root `wrangler.toml`, which had an empty `[previews]` block but did not explicitly enable `preview_urls`. The nested `cloudflare-worker/wrangler.toml` already enabled it, but the root config is the project-level config used by the root build.
 - Fix: explicitly set `preview_urls = true` in the root `wrangler.toml` so the PR Worker preview can expose its preview URL. This affects isolated preview access, not the production deployment URL or production code path.
 - Required verification: wait for the exact latest PR commit's Cloudflare Workers Builds check and bot comment to publish a preview URL, then run the 12/13 and 12/06 one-race-at-a-time margin enrichment checks against that preview. Do not mark complete until those live checks pass.
+
+
+## 2026-12-26 — JRAスマートフォン結果CNAMEの誤変換とホスト誤設定を修正
+
+- 誤った診断：PC結果CNAMEの先頭を `pw01sde` から `sw01sde` に置き換え、チェックデジットをそのまま流用していた。また、スマートフォン結果・プロフィールの先頭ホストを `sp.jra.jp` にしていた。
+- 根本原因：PC版とスマートフォン版ではCNAME末尾のチェックデジットが異なり、接頭辞置換だけでは同じレースを指さない。さらに、実際に検証済みのスマートフォン用ホストは `app.jra.jp` であり、`sp.jra.jp` を第一取得先とする実装は誤り。
+- JRA公式スマートフォンページで確認した実CNAME：
+  - 2026-12-13 中山11R カペラS：`sw01sde0106202605041120261213/02`（PC版は `pw01sde0106202605041120261213/75`）
+  - 2026-12-06 中山11R ラピスラズリS：`sw01sde1006202605021120261206/D8`（PC版は `pw01sde1006202605021120261206/4B`）
+- 公式スマートフォン結果ページは `https://app.jra.jp/JRADB/accessS.html?CNAME=...` で取得でき、馬番・馬名・着順・着差・個別上がり・ハロンタイム・コーナー通過順位を掲載。各馬のプロフィールリンクは `sj01ude...` 形式で、プロフィールページにも過去走が掲載されていることを確認。
+- 修正：`sw` 結果・プロフィールは `app.jra.jp` を第一取得先、`pw` は `jra.jp` を第一取得先に変更。PC CNAMEからスマートフォンCNAMEを推測生成する処理を削除。プロフィールIDも、実際に確認済みの別名対応表以外は接頭辞置換で生成しない。
+- 回帰テスト：実CNAMEをそのまま維持すること、PC/スマートフォンのホスト優先順位、2つの実レースCNAMEのライブ取得を検証する診断を追加。
+- 注意：今回のコード変更はPRブランチ上。Actionsの全体完了・ライブログで両レースの16頭プロフィールリンク取得・既存過去走データへの保存/採点反映を確認するまでは完成扱いにしない。本番未反映。
