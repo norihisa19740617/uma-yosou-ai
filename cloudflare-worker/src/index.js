@@ -10,11 +10,22 @@ function jraRaceResultBases(cname) {
     ? ["https://app.jra.jp","https://sp.jra.jp",JRA_RESULT_BASE,JRA_BASE]
     : [JRA_RESULT_BASE,JRA_BASE];
 }
+const JRA_RESULT_CNAME_ALTERNATES = new Map([
+  // Independently verified on the official JRA smartphone result pages.
+  ["pw01sde0106202605041120261213/75",["sw01sde0106202605041120261213/02"]],
+  ["sw01sde0106202605041120261213/02",["pw01sde0106202605041120261213/75"]],
+  ["pw01sde1006202605021120261206/4B",["sw01sde1006202605021120261206/D8"]],
+  ["sw01sde1006202605021120261206/D8",["pw01sde1006202605021120261206/4B"]]
+]);
 function jraRaceResultTargets(cname) {
   // sw/pw CNAMEs have different check digits. Never fabricate a mobile CNAME
-  // by replacing the prefix; only use the exact CNAME found on an official page.
+  // by replacing the prefix; use only exact aliases independently verified on JRA pages.
   const value=String(cname||"");
-  return jraRaceResultBases(value).map(base=>({cname:value,base}));
+  const aliases=JRA_RESULT_CNAME_ALTERNATES.get(value)||[];
+  const candidates=value.startsWith("pw")?[...aliases,value]:[value,...aliases];
+  return [...new Set(candidates)].flatMap(candidate=>
+    jraRaceResultBases(candidate).map(base=>({cname:candidate,base}))
+  );
 }
 function jraRaceResultBase(cname) {
   return jraRaceResultBases(cname)[0];
