@@ -147,3 +147,18 @@
 - Root cause: A single `/profiles` invocation attempted up to three CNAME candidates, multiple official hosts and two retries for each of 16 horses. Cloudflare counts all outbound subrequests across the entire invocation, not per horse or per internal Promise batch. The same risk existed for 12-race `/margins` batches with host fallbacks and retries.
 - Fix: Limit `/profiles` to two horses per Worker invocation and `/margins` to four race pages. The Android app now sends profile batches of two and margin batches of four; the live validation workflow uses the same limits. The Worker processes profile batches of two internally as an additional guard.
 - Regression check: a dedicated test asserts the limits and batch sizes are consistent across Worker routes, app calls and live validation. Full-field success must be 16/16 across the separate invocations; no one-shot 16-horse request is permitted.
+
+
+## 2026-12-26 — Historical profile-link recovery skipped the smartphone result route; secondary app batches exceeded Worker limits
+
+- Symptom: The 2026-12-26 live preview check returned the saved 2026-12-13 entry list with 16/16 runners, but no JRA profile CNAMEs. Diagnostics showed the official result-link lookup failed with HTTP 403. The workflow then passed a null profile set into margin/pace enrichment and ended with an unhelpful null dereference. A separate code-path review found that later field-expansion profile requests still sent batches of 18 to a Worker endpoint that now accepts at most two.
+- Root causes:
+  1. Historical result-profile lookup used only `https://jra.jp`; it did not attempt the official smartphone result CNAME/host first, nor the normal PC/app fallback sequence.
+  2. The first profile-fetch loop had been reduced to two horses, but the later `missingFieldProfiles` expansion loop still used 18.
+  3. The live verifier returned `null` on upstream HTTP 403 and later dereferenced it, obscuring the actual source denial.
+- Fixes:
+  1. Convert historical `pw01sde...` result CNAMEs to their `sw01sde...` smartphone equivalents and try `sp.jra.jp` first, followed by official PC/app/alternate JRA hosts; retain the original PC CNAME as fallback. Apply the same ordered result-source candidates to profile-link extraction, margin/corner/lap retrieval and race-field profile retrieval.
+  2. Reduce the app's `missingFieldProfiles` requests to two horses per Worker invocation, matching the endpoint's enforced limit.
+  3. Expose the actual result source host and resolved result CNAME in diagnostics; make live verification stop with an explicit upstream-blocked message instead of a null dereference.
+- Regression checks: smartphone-first historical CNAME order; both 12/6 and 12/13 cached race cards resolve all 16 horse links against a mocked JRA smartphone result page; every app profile request stays at two; Actions live check must still prove actual 16/16 JRA profile retrieval and history scoring. Mocked tests passing is not proof that JRA's live smartphone endpoint is currently reachable.
+- Status at entry: code/test changes are in PR #5. Live validation of the new historical smartphone result fallback is still pending; HTTP 403 must not be interpreted as absent JRA data.
