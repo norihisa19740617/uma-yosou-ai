@@ -3,33 +3,35 @@ const assert = require("node:assert/strict");
 (async () => {
   const { jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceResultTargets } = await import("../cloudflare-worker/src/index.js");
 
-  const desktopCname = "pw01dud102026100001/01";
-  const mobileCname = "sj01ude102026100001/01";
-  assert.deepEqual(jraProfileCandidates(desktopCname), [mobileCname, desktopCname],
-    "an equivalent official smartphone CNAME must be attempted before the desktop CNAME");
-  assert.deepEqual(jraProfileBases(mobileCname), ["https://sp.jra.jp", "https://www.jra.go.jp", "https://app.jra.jp"],
-    "the JRA official smartphone site must be the first profile host, with the official app host only as fallback");
-  assert.deepEqual(jraProfileBases(desktopCname), ["https://www.jra.go.jp", "https://jra.jp"],
-    "desktop profile hosts remain available only after the mobile CNAME path");
+  const desktopProfileCname = "pw01dud102026100001/01";
+  const mobileProfileCname = "sj01ude102023110090/1C";
+  assert.deepEqual(jraProfileCandidates(desktopProfileCname), [desktopProfileCname],
+    "desktop profile IDs must not be converted into guessed smartphone IDs");
+  assert.deepEqual(jraProfileBases(mobileProfileCname), ["https://app.jra.jp", "https://sp.jra.jp", "https://www.jra.go.jp"],
+    "verified smartphone profiles must use app.jra.jp first");
+  assert.deepEqual(jraProfileBases(desktopProfileCname), ["https://jra.jp", "https://www.jra.go.jp"],
+    "desktop profile IDs must use the verified PC host first");
 
-  const resultCname = "sw01sde1009202206070320221224/5C";
-  assert.deepEqual(jraRaceResultBases(resultCname), ["https://sp.jra.jp", "https://www.jra.go.jp", "https://app.jra.jp", "https://jra.jp"],
-    "official smartphone result pages must be attempted before the app host fallback");
+  const mobileResultCname = "sw01sde0106202605041120261213/02";
+  assert.deepEqual(jraRaceResultBases(mobileResultCname), ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"],
+    "smartphone result CNAMEs must use app.jra.jp first");
+  const mobileTargets = jraRaceResultTargets(mobileResultCname);
+  assert.deepEqual(mobileTargets.map(item => item.cname), [mobileResultCname, mobileResultCname, mobileResultCname, mobileResultCname],
+    "an official smartphone result CNAME must be preserved exactly");
 
-  const historicalDesktopResult = "pw01sde0106202605041120261213/75";
-  const resultTargets = jraRaceResultTargets(historicalDesktopResult);
-  assert.equal(resultTargets[0].cname, historicalDesktopResult.replace(/^pw01sde/, "sw01sde"));
-  assert.equal(resultTargets[0].base, "https://sp.jra.jp",
-    "a historical PC result CNAME must be converted to its official smartphone equivalent and tried first");
-  assert.equal(resultTargets.at(-1).cname, historicalDesktopResult,
-    "the original PC CNAME must remain as a fallback");
+  const desktopResultCname = "pw01sde0106202605041120261213/75";
+  const desktopTargets = jraRaceResultTargets(desktopResultCname);
+  assert.deepEqual(desktopTargets.map(item => item.cname), [desktopResultCname, desktopResultCname],
+    "desktop result CNAME must not be converted by changing only its prefix");
+  assert.deepEqual(desktopTargets.map(item => item.base), ["https://jra.jp", "https://www.jra.go.jp"],
+    "desktop result CNAMEs must use the verified PC host first");
 
-  const alreadyMobile = "sj01ude102022106610/02";
-  assert.deepEqual(jraProfileCandidates(alreadyMobile), [alreadyMobile],
-    "an official smartphone CNAME must not be rewritten or demoted");
-  assert.equal(jraProfileBases(alreadyMobile)[0], "https://sp.jra.jp");
+  const secondMobileResult = "sw01sde1006202605021120261206/D8";
+  assert.equal(jraRaceResultTargets(secondMobileResult)[0].cname, secondMobileResult,
+    "a second independently verified smartphone CNAME must be passed through unchanged");
+  assert.equal(jraRaceResultTargets(secondMobileResult)[0].base, "https://app.jra.jp");
 
-  console.log("JRA smartphone profile priority: PASS (mobile CNAME and sp.jra.jp precede desktop fallbacks)");
+  console.log("JRA smartphone profile/result priority: PASS (verified app host first; no guessed CNAME conversion)");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
