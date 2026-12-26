@@ -156,12 +156,18 @@ console.log("PASS historical race routing: JST past dates bypass the current JRA
   assert.equal(context.jraRaceResultBase(""),"https://jra.jp");
   const mobileCname="sw01sde0106202605041120261213/02";
   const mobileTargets=Array.from(context.jraRaceResultTargets(mobileCname));
-  assert.deepEqual(mobileTargets.map(item=>item.cname),[mobileCname,mobileCname,mobileCname,mobileCname]);
+  assert.deepEqual(mobileTargets.map(item=>item.cname),[mobileCname,mobileCname,mobileCname,mobileCname,"pw01sde0106202605041120261213/75","pw01sde0106202605041120261213/75"]);
   assert.equal(mobileTargets[0].base,"https://app.jra.jp");
   const desktopCname="pw01sde0106202605041120261213/75";
   const desktopTargets=Array.from(context.jraRaceResultTargets(desktopCname));
-  assert.deepEqual(desktopTargets.map(item=>item.cname),[desktopCname,desktopCname]);
-  assert.equal(desktopTargets[0].base,"https://jra.jp");
+  assert.deepEqual(desktopTargets.map(item=>item.cname),[mobileCname,mobileCname,mobileCname,mobileCname,desktopCname,desktopCname]);
+  assert.equal(desktopTargets[0].base,"https://app.jra.jp");
+  const unknownDesktop="pw01sde0106202605041020261213/C0";
+  const unknownTargets=Array.from(context.jraRaceResultTargets(unknownDesktop));
+  assert.deepEqual(unknownTargets.map(item=>item.cname),[unknownDesktop,unknownDesktop],
+    "unverified PC CNAMEs must never be converted by prefix substitution");
+  assert.equal(unknownTargets[0].base,"https://jra.jp");
+  assert.ok(source.includes("JRA_RESULT_CNAME_ALTERNATES"),"only independently verified result CNAME aliases may be mapped");
   assert.ok(source.includes("for(const target of jraRaceResultTargets(cname))"),"margin fetch must use the verified exact result CNAME and host order");
   assert.ok(source.includes("for(const target of jraRaceResultTargets(raceCname))"),"race-field fetch must use the verified exact result CNAME and host order");
   assert.ok(source.includes("const profileBases=jraProfileBases(candidate);"),"JRA profile retrieval must use the tested source-priority resolver");
