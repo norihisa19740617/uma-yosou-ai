@@ -16,8 +16,10 @@ const assert = require("node:assert/strict");
   assert.deepEqual(jraRaceResultBases(mobileResultCname), ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"],
     "smartphone result CNAMEs must use app.jra.jp first");
   const mobileTargets = jraRaceResultTargets(mobileResultCname);
-  assert.deepEqual(mobileTargets.map(item => item.cname), [mobileResultCname, mobileResultCname, mobileResultCname, mobileResultCname],
-    "an official smartphone result CNAME must be preserved exactly");
+  assert.deepEqual(mobileTargets.map(item => item.cname), [
+    mobileResultCname, mobileResultCname, mobileResultCname, mobileResultCname,
+    "pw01sde0106202605041120261213/75", "pw01sde0106202605041120261213/75"
+  ], "the exact smartphone CNAME must be tried first, with its independently verified PC alias only as fallback");
 
   const desktopResultCname = "pw01sde0106202605041020261213/C0";
   const desktopTargets = jraRaceResultTargets(desktopResultCname);
