@@ -5,8 +5,17 @@ const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
 function jraRaceResultBases(cname) {
   return String(cname||"").startsWith("sw")
-    ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]
+    ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp",JRA_RESULT_BASE]
     : [JRA_BASE,JRA_RESULT_BASE];
+}
+function jraRaceResultTargets(cname) {
+  const value=String(cname||"");
+  const candidates=/^pw01sde/.test(value)
+    ? [value.replace(/^pw01sde/,"sw01sde"),value]
+    : [value];
+  return [...new Set(candidates)].flatMap(candidate=>
+    jraRaceResultBases(candidate).map(base=>({cname:candidate,base}))
+  );
 }
 function jraRaceResultBase(cname) {
   return jraRaceResultBases(cname)[0];
@@ -578,58 +587,59 @@ async function getNetkeibaRaceData(date, venue, raceNo) {
 }
 
 async function getJraResultProfileCnames(raceCname, entries) {
-  if (!/^pw01sde[0-9A-Za-z/]+$/.test(raceCname || "")) {
+  if (!/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(raceCname || "")) {
     return { entries, linkedCount:0, error:"JRA公式レース結果IDが未登録です。" };
   }
-  let html = "";
   let lastError = "JRA公式レース結果を取得できませんでした";
-  try {
-    const response = await fetchJraWithRetry(
-      JRA_RESULT_BASE + "/JRADB/accessS.html?CNAME=" + encodeURIComponent(raceCname),
-      {
+  for (const target of jraRaceResultTargets(raceCname)) {
+    try {
+      const response = await fetch(target.base + "/JRADB/accessS.html?CNAME=" +
+        encodeURIComponent(target.cname), {
         headers:{
           "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
           "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-          "Referer":JRA_BASE + "/"
+          "Referer":target.base + "/"
+        },
+        cf:{cacheTtl:0,cacheEverything:false}
+      });
+      if (!response.ok) {
+        lastError = "JRA公式結果ページ取得 HTTP " + response.status + " (" + new URL(target.base).hostname + ")";
+        continue;
+      }
+      const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+      const byName = new Map();
+      const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+      for (const row of rows) {
+        const anchors = [...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+        for (const anchor of anchors) {
+          const href = (anchor[1].match(/href=["']([^"']+)["']/i) || [,""])[1].replace(/&amp;/g,"&");
+          const cnameMatch = href.match(/[?&]CNAME=((?:pw01dud|sj01ude)[^&"'#]+)/i);
+          if (!cnameMatch) continue;
+          const normalized = normalizeJraHorseName(htmlText(anchor[2]));
+          if (!normalized) continue;
+          const profileCname = decodeURIComponent(cnameMatch[1]);
+          if (!byName.has(normalized)) byName.set(normalized, profileCname);
         }
       }
-    );
-    html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-  } catch (error) {
-    lastError = String(error?.message || error).slice(0,160);
-    return { entries, linkedCount:0, error:lastError };
-  }
-
-  const byName = new Map();
-  const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
-  for (const row of rows) {
-    const anchors = [...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
-    for (const anchor of anchors) {
-      const href = (anchor[1].match(/href=[\"']([^\"']+)[\"']/i) || [,""])[1].replace(/&amp;/g,"&");
-      const cnameMatch = href.match(/[?&]CNAME=((?:pw01dud|sj01ude)[^&\"'#]+)/i);
-      if (!cnameMatch) continue;
-      const name = htmlText(anchor[2]);
-      const normalized = normalizeJraHorseName(name);
-      if (!normalized) continue;
-      const profileCname = decodeURIComponent(cnameMatch[1]);
-      if (!byName.has(normalized)) byName.set(normalized, profileCname);
+      let linkedCount = 0;
+      const mapped = entries.map(entry => {
+        const cname = byName.get(normalizeJraHorseName(entry.name));
+        if (!cname) return entry;
+        linkedCount++;
+        return { ...entry, profileCname:cname, profileCnameSource:"JRA公式過去レース結果" };
+      });
+      if (linkedCount === entries.length) {
+        return { entries:mapped, linkedCount, error:"", sourceHost:new URL(target.base).hostname,
+          resultCname:target.cname };
+      }
+      lastError = "JRA公式結果ページの馬名リンク照合が不足しています（" +
+        linkedCount + "/" + entries.length + "頭、" + new URL(target.base).hostname + "）。";
+    } catch (error) {
+      lastError = String(error?.message || error).slice(0,160);
     }
   }
-
-  let linkedCount = 0;
-  const mapped = entries.map(entry => {
-    const cname = byName.get(normalizeJraHorseName(entry.name));
-    if (!cname) return entry;
-    linkedCount++;
-    return { ...entry, profileCname:cname, profileCnameSource:"JRA公式過去レース結果" };
-  });
-  return {
-    entries:mapped,
-    linkedCount,
-    error:linkedCount === entries.length ? "" :
-      "JRA公式結果ページの馬名リンク照合が不足しています（" + linkedCount + "/" + entries.length + "頭）。"
-  };
+  return { entries, linkedCount:0, error:lastError };
 }
 
 function attachJraProfileCnames(entries, officialEntries) {
