@@ -56,7 +56,7 @@ const styleEnd = source.indexOf("function inferredRunningStyle(h){", styleStart)
 assert.ok(styleStart >= 0 && styleEnd > styleStart, "actual historical style resolver exists");
 vm.runInContext(source.slice(styleStart,styleEnd),context);
 const rawAbilityStart=source.indexOf("function rawAbility(h){");
-const rawAbilityEnd=source.indexOf("\\n",rawAbilityStart);
+const rawAbilityEnd=source.indexOf("\n",rawAbilityStart);
 assert.ok(rawAbilityStart>=0&&rawAbilityEnd>rawAbilityStart,"actual rawAbility scoring function exists");
 vm.runInContext(source.slice(rawAbilityStart,rawAbilityEnd),context);
 const rawScoreStart=source.indexOf("function rawScore(h){");
@@ -64,7 +64,7 @@ const styleLabelStart=source.indexOf("function styleLabel(h){",rawScoreStart);
 assert.ok(rawScoreStart>=0&&styleLabelStart>rawScoreStart,"actual total score and JRA rating functions exist");
 vm.runInContext(source.slice(rawScoreStart,styleLabelStart),context);
 const combosStart=source.indexOf("function combos(arr){");
-const combosEnd=source.indexOf("\\n",combosStart);
+const combosEnd=source.indexOf("\n",combosStart);
 assert.ok(combosStart>=0&&combosEnd>combosStart,"actual trifecta combination generator exists");
 vm.runInContext(source.slice(combosStart,combosEnd),context);
 vm.runInContext(source.slice(persistStart,persistEnd),context);
