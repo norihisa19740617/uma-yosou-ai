@@ -210,3 +210,11 @@
 - Root cause: each race CNAME may try multiple official JRA hosts/CNAME variants and then retry failed pages. A four-race batch multiplied those fallback requests inside one Worker invocation; the previous unit test only checked the configured batch count and did not prove the live upstream request budget.
 - Fix: reduce the `/margins` Worker limit and all app/live-validation margin calls to one race CNAME per invocation. This intentionally favors reliable full-field enrichment over request throughput.
 - Required verification: rerun the targeted 12/13 and 12/06 live enrichment; confirm no Worker subrequest-budget failures and report exact fetched/matched/unmatched counts. If one-page requests still exceed quota, isolate and optimize per-CNAME host/retry strategy rather than claiming data is absent.
+
+
+## 2026-12-26 — Worker preview build succeeded but the validation workflow could not obtain a preview URL
+
+- Latest PR head `63e40d2457911749d6ca1282ddf4b7ec5b52166b` received a successful Cloudflare Workers Builds check, but the PR bot metadata still reported the prior build as `Skipped / Not deployed` with no preview URL. The smoke test therefore stopped before live JRA checks; this is not evidence that the JRA data fetch failed.
+- Root cause found in repository configuration: Cloudflare Workers Builds reads the root `wrangler.toml`, which had an empty `[previews]` block but did not explicitly enable `preview_urls`. The nested `cloudflare-worker/wrangler.toml` already enabled it, but the root config is the project-level config used by the root build.
+- Fix: explicitly set `preview_urls = true` in the root `wrangler.toml` so the PR Worker preview can expose its preview URL. This affects isolated preview access, not the production deployment URL or production code path.
+- Required verification: wait for the exact latest PR commit's Cloudflare Workers Builds check and bot comment to publish a preview URL, then run the 12/13 and 12/06 one-race-at-a-time margin enrichment checks against that preview. Do not mark complete until those live checks pass.
