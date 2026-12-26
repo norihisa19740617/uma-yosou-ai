@@ -235,16 +235,21 @@ jobs:
             throw new Error("2026-12-26 Nakayama 11R race identity/field-size mismatch: HTTP " +
               currentRaceResponse.status + " " + currentRaceBody.slice(0, 1500));
           }
-          if (/01dde/.test(currentRacePayload.data?.cardCname || "") &&
-              currentRacePayload.data?.source === "JRA公式") {
+          const currentSourceUrl = new URL(String(currentRacePayload.data?.source || ""));
+          const sourceCname = new URLSearchParams(currentSourceUrl.search).get("CNAME") || "";
+          const currentCardCname = String(currentRacePayload.data?.cardCname || "");
+          const officialJraSource = ["www.jra.go.jp","sp.jra.jp","app.jra.jp"].includes(currentSourceUrl.hostname) &&
+            currentSourceUrl.pathname === "/JRADB/accessD.html";
+          if (/^(?:sw|pw)01dde[0-9A-Za-z/]+$/.test(currentCardCname) &&
+              sourceCname === currentCardCname && officialJraSource) {
             console.log("PASS current JRA selector /race 2026-12-26 Nakayama 11R: " +
               currentRacePayload.data.raceName + " / " + currentRacePayload.data.fieldSize +
-              " horses / card CNAME=" + currentRacePayload.data.cardCname);
+              " horses / card CNAME=" + currentCardCname + " / source=" + currentSourceUrl.hostname);
           } else {
             console.warn("UNVERIFIED current JRA selector /race 2026-12-26 Nakayama 11R: " +
-              "race identity is valid but JRA card CNAME was not returned; source=" +
-              (currentRacePayload.data?.source || "unknown") + " fallbackReason=" +
-              (currentRacePayload.data?.fallbackReason || "not reported") +
+              "card CNAME/source mismatch; cardCname=" + currentCardCname +
+              " urlCname=" + sourceCname + " source=" + currentSourceUrl.href +
+              " fallbackReason=" + (currentRacePayload.data?.fallbackReason || "not reported") +
               ". No JRA-source success is claimed.");
           }
           const currentEntriesUrl = base + "/entries?date=2026-12-26&venue=%E4%B8%AD%E5%B1%B1&no=11R";
