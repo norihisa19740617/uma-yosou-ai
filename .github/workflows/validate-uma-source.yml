@@ -54,6 +54,8 @@ jobs:
         run: node tests/jra-mobile-corner-position-parser.test.cjs
       - name: Test JRA smartphone profile source priority
         run: node tests/jra-mobile-profile-priority.test.cjs
+      - name: Probe JRA smartphone result-page hosts and profile links
+        run: node tests/jra-mobile-result-host-probe.cjs
       - name: Test JRA profile identity fallback
         run: node tests/jra-profile-identity-fallback.test.cjs
       - name: Test JRA Worker subrequest batching
