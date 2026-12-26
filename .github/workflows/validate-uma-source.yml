@@ -438,8 +438,8 @@ jobs:
             const raceCnames = [...names];
             const marginResults = {};
             const marginFailures = {};
-            for(let i=0;i<raceCnames.length;i+=4){
-              const batch=raceCnames.slice(i,i+4);
+            for(let i=0;i<raceCnames.length;i++){
+              const batch=raceCnames.slice(i,i+1);
               const response=await fetch(base+"/margins?cname="+encodeURIComponent(batch.join(",")),{signal:AbortSignal.timeout(180000)});
               const body=await response.text();let payload=null;try{payload=JSON.parse(body);}catch{}
               if(!response.ok||!payload?.ok||!payload.data?.results)throw new Error(label+" JRA margins batch failed HTTP "+response.status+": "+body.slice(0,500));
