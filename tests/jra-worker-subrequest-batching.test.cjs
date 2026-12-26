@@ -8,7 +8,7 @@ const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const workflow = fs.readFileSync(path.join(root, ".github/workflows/validate-uma-source.yml"), "utf8");
 
 assert.match(worker, /cnames\.length\s*>\s*2[^\n]*プロフィール取得対象は1〜2頭/);
-assert.match(worker, /cnames\\.length\\s*>\\s*1[^\\n]*着差取得対象は1レースずつ/);
+assert.match(worker, /cnames\.length\s*>\s*1[^\n]*着差取得対象は1レースずつ/);
 assert.match(worker, /for\s*\(let i=0; i<valid\.length; i\+=2\)/);
 assert.match(app, /for\(let i=0;i<targets\.length;i\+=2\)/);
 assert.match(app, /for\(let i=0;i<missingFieldProfiles\.length;i\+=2\)/);
