@@ -19,7 +19,7 @@ const assert = require("node:assert/strict");
   assert.deepEqual(mobileTargets.map(item => item.cname), [mobileResultCname, mobileResultCname, mobileResultCname, mobileResultCname],
     "an official smartphone result CNAME must be preserved exactly");
 
-  const desktopResultCname = "pw01sde0106202605041120261213/75";
+  const desktopResultCname = "pw01sde0106202605041020261213/C0";
   const desktopTargets = jraRaceResultTargets(desktopResultCname);
   assert.deepEqual(desktopTargets.map(item => item.cname), [desktopResultCname, desktopResultCname],
     "desktop result CNAME must not be converted by changing only its prefix");
