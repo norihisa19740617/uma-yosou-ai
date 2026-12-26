@@ -425,7 +425,18 @@ function styleLabel(h){
  return '過去の脚質傾向：'+tendency+'（'+distribution+'／'+profile.count+'走・判断材料）';
 }
 function markFor(i){return ['◎','○','▲','☆','△'][i]||'・';}
-function persist(){localStorage.setItem('uma_horses',JSON.stringify(horses));render();}
+function persist(){
+ const payload=JSON.stringify(horses);
+ try{localStorage.setItem('uma_horses',payload);}
+ catch(error){
+  // Keep the user's race card and verified horse histories ahead of optional backtest caches.
+  ['uma_margin_backtest_archive_v1','uma_jra_race_data_cache_v1','uma_jra_race_field_cache_v1'].forEach(key=>{
+   try{localStorage.removeItem(key);}catch{}
+  });
+  localStorage.setItem('uma_horses',payload);
+ }
+ render();
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function recordLabel(h){
  const all=[...(recordOptions['重賞']||[]),...(recordOptions['平場']||[])];
