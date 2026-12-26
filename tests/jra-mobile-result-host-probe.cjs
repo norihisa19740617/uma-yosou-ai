@@ -53,20 +53,26 @@ for (const race of races) {
             JSON.stringify({status:response.status,hasRace,containsExpectedDate,mobileLinks:mobileLinks.length,horseRows}));
         }
         const parsed = parseJraRaceMargins(html);
-        const resultNames = [...new Set([...parsed.keys()].filter(key => key && !/^\d/.test(key)))];
-        const marginRows = resultNames.filter(name => parsed.get(name)?.marginFetched).length;
-        const paceRows = resultNames.filter(name => parsed.get(name)?.paceFetched).length;
+        const normalizeName = value => String(value || "").normalize("NFKC")
+          .replace(/^(?:マルガイ|カクチ|マルチ)\s*/, "").replace(/[\s　]+/g, "");
+        const uniqueRows = new Map();
+        for (const [key, value] of parsed.entries()) {
+          if (key && !/^\d/.test(key)) uniqueRows.set(normalizeName(key), value);
+        }
+        const resultNames = [...uniqueRows.keys()];
+        const marginRows = [...uniqueRows.values()].filter(value => value?.marginFetched).length;
+        const paceRows = [...uniqueRows.values()].filter(value => value?.paceFetched).length;
         if (resultNames.length !== 16 || marginRows < race.expectedMarginRows || paceRows !== 16) {
           throw new Error(race.date + " live smartphone result parser mismatch: " +
             JSON.stringify({
               resultNames:resultNames.length,marginRows,paceRows,expectedMarginRows:race.expectedMarginRows,
-              parsedRows:resultNames.map(name=>({name,horseNo:parsed.get(name)?.horseNo,finish:parsed.get(name)?.finish,status:parsed.get(name)?.status}))
+              parsedRows:[...uniqueRows.entries()].map(([name,value])=>({name,horseNo:value?.horseNo,finish:value?.finish,status:value?.status})))
             }));
         }
         const profiles = await getJraHorseProfiles(mobileLinks.map(item => item.cname));
         const profileFailures = profiles.filter((profile,index) =>
           !profile.ok || !profile.name || !profile.runs?.length ||
-          profile.name.replace(/\s/g, "") !== mobileLinks[index].text.replace(/\s/g, "")
+          normalizeName(profile.name) !== normalizeName(mobileLinks[index].text)
         );
         if (profiles.length !== 16 || profileFailures.length) {
           throw new Error(race.date + " live mobile profiles did not match all 16 runners: " +
