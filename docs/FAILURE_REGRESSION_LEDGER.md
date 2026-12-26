@@ -162,3 +162,12 @@
   3. Expose the actual result source host and resolved result CNAME in diagnostics; make live verification stop with an explicit upstream-blocked message instead of a null dereference.
 - Regression checks: smartphone-first historical CNAME order; both 12/6 and 12/13 cached race cards resolve all 16 horse links against a mocked JRA smartphone result page; every app profile request stays at two; Actions live check must still prove actual 16/16 JRA profile retrieval and history scoring. Mocked tests passing is not proof that JRA's live smartphone endpoint is currently reachable.
 - Status at entry: code/test changes are in PR #5. Live validation of the new historical smartphone result fallback is still pending; HTTP 403 must not be interpreted as absent JRA data.
+
+
+## 2026-12-26 — Enriched JRA margin/corner/lap data was not re-saved to the active race card
+
+- Symptom: Profile history was assigned to the active race-card horse and saved once, but the later asynchronous result-page enrichment added verified margin, corner, and lap fields after that save. The app could use the enriched values in memory during the current session, while a reload could restore the earlier un-enriched version.
+- Root cause: `fetchJraHorseProfiles()` called `persist()` immediately after the initial profile/archive save, then performed additional race-field and result-page enrichment. The active horse and profile shared run objects, so enrichment updated the live horse in memory, but there was no final persistence call after that asynchronous work.
+- Fix: Call `persist()` after the enrichment try/catch, so both successful enrichment and partial expansion failures save the active race-card histories in their current verified state. The save remains separate from the optional validation archive.
+- Regression check: `tests/jra-enrichment-persistence.test.cjs` verifies that the final save occurs after the enrichment path and that margin, corner positions, last-3F, and lap times survive serialization/reload. The test is included in the PR validation workflow.
+- Status: Code and regression test added to PR #5; Actions verification and live preview check pending. Android device persistence remains unverified.
