@@ -2154,8 +2154,10 @@ async function fetchJraHorseProfiles() {
    });
    archiveMap.set(key,existing);
   });
-  saveMarginArchive([...archiveMap.values()]);
-   persist();
+  let archiveSaveWarning='';
+  try{saveMarginArchive([...archiveMap.values()]);}
+  catch{archiveSaveWarning=' 検証用アーカイブは保存容量の制限で更新できませんでしたが、出馬表の過去成績は別に保存します。';}
+  persist();
    let fieldProfileAdded=0,fieldProfileFailed=0,fieldExpansionMessage='';
   let fieldMarginMatched=0,fieldMarginTargets=0,fieldPaceMatched=0,fieldPaceTargets=0,fieldMarginFetchFailed=0;
    try{
@@ -2219,8 +2221,8 @@ async function fetchJraHorseProfiles() {
    if(!marginResults[cname]&&cached?.rows&&Number.isFinite(age)&&age>=0&&age<cacheMaxAge)marginResults[cname]=cached.rows;
   });
   const missingArchiveRaceCnames=archiveRaceCnames.filter(cname=>!marginResults[cname]);
-  for(let j=0;j<missingArchiveRaceCnames.length;j+=12){
-   const raceBatch=missingArchiveRaceCnames.slice(j,j+12);
+  for(let j=0;j<missingArchiveRaceCnames.length;j+=4){
+   const raceBatch=missingArchiveRaceCnames.slice(j,j+4);
    try{
     const query=new URLSearchParams({cname:raceBatch.join(',')});
     const response=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/margins?'+query.toString()+'&_='+Date.now(),{cache:'no-store'});
@@ -2283,7 +2285,7 @@ async function fetchJraHorseProfiles() {
   const resultNames=(profiles.find(p=>Array.isArray(p.marginResultNameSample)&&p.marginResultNameSample.length)?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
   const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
   const unmatchedText=unmatched.length?' 未照合例：'+unmatched.slice(0,3).join('／')+'。':'';
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。'+fieldExpansionMessage;
+  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。'+fieldExpansionMessage+archiveSaveWarning;
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は保持しています。';
  }finally{button.disabled=false;}
