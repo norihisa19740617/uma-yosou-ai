@@ -694,7 +694,9 @@ async function getRaceEntries(date, venue, raceNo) {
         source:"JRA公式過去レース結果",
         linkedCount:linked.linkedCount,
         requestedCount:entries.length,
-        error:linked.error
+        error:linked.error,
+        sourceHost:linked.sourceHost||"",
+        resultCname:linked.resultCname||cached.race.resultCname||""
       };
     }
     return {
