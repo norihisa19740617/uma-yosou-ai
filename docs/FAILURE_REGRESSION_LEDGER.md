@@ -1,0 +1,233 @@
+# UMA予想AI 再発防止台帳
+
+この台帳は、過去の調査・実装・検証で確認された失敗を、会話上の注意ではなく回帰テストと運用ルールで再発防止するための記録です。
+
+## 運用ルール
+
+- 「取得できない」「照合できない」を「データが存在しない」と読み替えない。
+- 公式ページ・リンク先・PDF・別ドメイン・モバイル版など、データの別経路を調査する。
+- HTTP応答、最終URL、HTML構造、文字コード、CNAME形式、馬名・馬番を確認して原因を切り分ける。
+- 取得できたデータは、解析・正規化・照合・採点反映まで別々に検証する。
+- 修正した原因には必ず再現テストを追加し、CIで実行する。
+- テストが通っても、実データ確認やAndroid実機確認が未実施なら完了扱いにしない。
+- 外部サイトの403/429はアクセス制限の事実として記録し、データ不存在の証拠にしない。別の公式URL・PDF・保存済みデータ経路を調査する。
+
+## 確認済みの失敗と防止策
+
+| ID | 発生した問題 | 根本原因 | 再発防止 |
+|---|---|---|---|
+| JRA-001 | `pw`形式の過去レース結果を取得できなかった | 結果ページに誤ったホストを使用。正しくは `https://jra.jp` | CNAME接頭辞別ホスト解決テスト |
+| JRA-002 | `sw`形式の結果・`sj01ude`プロフィールを取得できなかった | モバイルJRAページに誤ったホストを使用。正しくは `https://app.jra.jp` | `sw`結果とモバイルプロフィールのホスト回帰テスト |
+| JRA-003 | モンドプリュームの結果行を馬名未照合と誤認した | 公式結果上の「除外」を通常の着順行と同じ照合対象にした | 除外・取消・中止・失格を非該当として区別し、欠損扱いしない |
+| JRA-004 | 着差表記を数値化できない行でコーナー情報まで失う危険があった | 着差解析とコーナー解析を一体化していた | 着差が解析不能でもコーナー・ラップ情報を独立保存するテスト |
+
+## 2026-12-24 時点の実データ検証
+
+対象: 2026-12-13 中山11R カペラS、2026-12-06 中山11R ラピスラズリS。
+
+- 出走馬: 両レースとも16/16。
+- JRA公式プロフィール・過去走: 両レースとも16/16。
+- 12/13: 着差照合116/116、ペース情報119/119、結果ページ74件取得、未照合0件。
+- 12/06: 着差照合156/156、ペース情報156/156、結果ページ107件取得、未照合0件。
+- アプリ採点への反映: 12/13は16/16頭、着差影響50走、脚質傾向14頭、ペース履歴11頭。12/06は16/16頭、着差影響82走、脚質傾向16頭、ペース履歴15頭。
+- 同日・未来の結果が過去走採点に混入していないことを確認。
+- 2026-12-24 のGitHub Actions run 51581076576 は成功。上記の実データ統合検証を含む。
+
+## 未完了・注意事項
+
+- モバイル結果ページの「除外」等を、プロフィール過去走と結果ページ照合の両方で一貫して保持する修正を追加中。今回の回帰テストでCI確認する。
+- JRA公式アーカイブ一覧の自動取得はCI環境でHTTP 403になる場合がある。PDF URLの解決テストと実PDF取得テストは別々に扱う。
+- PR #5 は未マージ。本番Workerへの反映なし。
+- Android実機での出馬表表示・全頭確認は別途未完了。CI成功だけで完了扱いしない。
+
+最終更新: 2026-12-24
+
+## 2026-12-24 最新Actions実測の追記（run 51587942773）
+
+上記の「実データ検証」欄に記載した数値は、過去の成功run 51581076576の結果であり、最新runの値として扱わない。最新run 51587942773（job 159445886449）のログを再確認したため、現時点の値を以下に分けて記録する。
+
+- GitHub Actions job: 主要28ステップ成功、歴史的ペーススタイルの長時間バックテスト1ステップは意図的にskip。job全体はsuccess。
+- 12/13 カペラS: 出走馬・プロフィール16/16。過去走81ページを対象、76ページ取得。着差110/111、ペース112/113。HTTP 403が5件あり、未取得ページ由来の未照合と、モンドプリュームの除外行に関する馬名未照合が残る。アプリ採点検証は16/16頭、過去走336件、着差情報68件、着差補正影響46走、脚質傾向14頭、ペース履歴11頭。同日・未来結果の混入なし。
+- 12/06 ラピスラズリS: 出走馬・プロフィール16/16。過去走107ページを対象、101ページ取得。着差150/150、ペース150/150。HTTP 403が6件あり、該当する過去走ページは未取得のまま。アプリ採点検証は16/16頭、過去走304件、着差情報110件、着差補正影響76走、脚質傾向16頭、ペース履歴15頭。同日・未来結果の混入なし。
+- JRA公式PDF: アーカイブPDFフォールバックの別検証では12/13 PDF 2,062,352 bytes、12/06 PDF 702,640 bytesを取得。さらにプレビューWorkerのPDFバイト検証では12/06 PDF 2,217,781 bytesを取得。別の最新PDF直接取得チェックでは12/13がHTTP 403でskip。したがって「両日とも常に直接取得可能」とは判定しない。URL解決テスト、PDF取得、PDF本文解析、採点反映は別々の段階。
+- 最新runで12/13の未照合は0件ではない。上記110/111・112/113を現行の実測値として優先し、以前の116/116・119/119という記録は過去runの結果としてのみ保持する。
+- 12/06の150/150は、今回検証対象になった150件の照合結果であり、HTTP 403の6ページを含む全対象過去走を取得できた意味ではない。
+- PDFのベクトル文字・表を抽出して、馬単位の着差・ラップ・コーナー情報を既存の過去走データへ統合する処理は未実装。PDFをダウンロードできたことを、PDF解析・採点反映済みと扱わない。
+- 12/13の未照合・403対象と、モンドプリュームの除外ステータス保持は引き続き調査対象。
+
+## 2026-12-24 JRA公式PDF本文の実ページ確認
+
+- 2026-12-06 中山公式成績表PDF（\`2026-5nakayama2.pdf\`）をPDF本文として確認。5ページ目に第11競走「ラピスラズリステークス」が掲載され、16頭の馬名・着順・走破タイム・着差欄、ハロンタイム、通過タイム、3→4コーナー通過順位、上がり4F/3Fが存在する。
+- したがって、PDFリンクの発見だけでなく、対象レースの本文に必要情報があることまで確認済み。Web PDF本文参照の該当範囲は11R見出し〜馬行・ラップ・コーナー情報（5ページ目）。
+- ただし、Webビューアのテキスト表示は列・文字位置を正規化しているため、そのテキストをそのまま本番パーサー入力とみなさない。実装時はPDF.js等から取得する各テキスト項目の座標・行情報を保持し、2段組みページ内で11Rと12Rを混同しない必要がある。
+- PDF.jsのCloudflare Workers向け配布候補として\`pdfjs-serverless\`を調査。公式READMEはWorkersでのテキスト抽出例を示すが、バンドルサイズは約1.7MB。Cloudflare公式制限ではFreeは1リクエスト10ms CPU、Paidは既定30秒（最大5分）である。PDF解析はCPU負荷が高いため、アカウントプラン・実測CPU時間を確認せず既存Workerへ直接組み込まない。先にCI/ローカル相当の解析試験と実データ精度検証を行い、実行場所を決める。
+- 現段階でPDF本文解析・馬ごとの着差/コーナー/ラップ抽出・既存\`jraPastRuns\`への統合は未実装。PDF本文に情報が存在することと、アプリ反映済みを混同しない。
+
+
+## 2026-12-24 追加確認：PDF本文とアプリ既存スキーマの差
+
+- 2026-12-13 中山公式成績表PDF（\`2026-5nakayama4.pdf\`）をページ画像で確認。5ページ目左欄に第11競走カペラステークス、右欄に第12競走が並び、11Rは16頭の成績表・ハロンタイム・3→4コーナー通過順位・上がり4F/3Fを掲載。2段組みの左右列を分離してから対象レースを切り出す必要がある。
+- 同PDFはWebテキスト抽出では文字化けしており、テキスト抽出結果をそのまま解析に使えない。PDF.js側で日本語フォント/CMapを正しく解決する設定を含めて実PDF試験が必要。画像上の表を確認できたことと、機械抽出が成功したことは別。
+- 現行\`app.js\`の\`jraPaceHistory\`は、各過去走に\`paceFetched=true\`、\`cornerNumbers\`、\`cornerPositions\`、6個以上の\`lapTimes\`、個別の\`last3F\`を要求する。一方、公式成績表PDFにあるのはレース全体のハロンタイム・コーナー通過順・上がり3Fであり、馬ごとの個別上がり3Fではない。個別上がり3FをPDFから捏造してはならない。
+- PDF由来データは、馬ごとの着順・着差と、馬ごとのコーナー位置（レース全体のコーナー通過順から馬番で展開）を分けて保持し、レース共通の\`lapTimes\`・\`raceLast3F\`を別フィールドとして持つ必要がある。既存の\`jraPaceHistory\`の必須条件と\`compactMarginArchive\`の保存対象を見直す回帰テストが必要。現状の保存対象\`runFields\`には\`raceLast3F\`が含まれていない。
+- この確認時点で、PDF.jsによる座標付きテキスト抽出、馬行の自動解析、PDFデータの\`jraPastRuns\`統合、採点・表示への反映は未実装。PR #5は未マージ、本番Worker未変更。
+
+## 2026-12-24 スマートフォン版を第一取得先とする再点検
+
+- ユーザー提示のJRA公式スマートフォン版結果画面には、馬番・馬名・着順・走破タイム・着差・馬ごとの上がり3F・ハロンタイム・上がり4F/3F・3/4コーナー通過順位が同一ページに表示されている。JRA公式の「レース結果の見方」も、各馬のコーナー順位、200mごとの区間タイム、上がり4F/3Fの掲載を説明している。
+- 現行Workerにはモバイル結果表（4セル行）を解析する \`parseJraRaceMargins\` が既にある。馬名・馬番・着差・個別上がり3F・コーナー順位・ハロンタイムを抽出する設計であり、「モバイル版を取得するコードが全くない」という状態ではない。
+- 現行Workerの \`fetchJraRaceMargins\` は最大180件のCNAMEを対象に、初回を逐次取得し各ページ間900ms待機、失敗分をさらに5秒・15秒待機後に再試行する。アプリ側は12レース単位で \`/margins\` に要求し、結果をブラウザのlocalStorageへキャッシュする。この取得方式は多数の過去走を一括補完する際に時間がかかり、途中失敗・再実行・キャッシュ状態が複雑になるため、取得件数と各段階の成功数をレース単位で可視化する必要がある。
+- アプリの \`jraPaceHistory\` は \`paceFetched\`、コーナー2点以上、ラップ6個以上、馬ごとの \`last3F\`、頭数・通過位置の整合をすべて満たす過去走だけを採用する。ページ取得成功だけでは採点反映にならない。個別上がり3Fを含む実際のスマホ版HTMLで、この条件まで満たすか検証する必要がある。
+- 現在のモバイルパーサーテストには複数の合成HTML・通過順位テストがあるが、ユーザー提示画面に対応する実際のJRAスマホ版HTMLを保存した16頭全件の固定fixtureで、馬番・馬名・着差・上がり3F・コーナー順位を照合するテストは未確認。実HTMLを取得・保存し、16/16の期待値を作ってから改修する。
+- 取得優先順位はユーザー指定どおり、(1) JRAスマートフォン版 (2) JRA PC版 (3) その他の公開データ (4) JRA公式PDF。PDFは最後の保険とする。
+- この点検時点で、実HTMLを用いた全頭fixture検証、アプリへの全項目保存、採点反映の再検証は未完了。既存パーサーがあることを理由に「完成済み」と扱わない。
+
+## 2026-12-24 スマホ版結果の馬名照合不具合と修正
+
+- JRA公式スマホ版の実ページ（2024-03-23 阪神5R）では、ブリンカー画像の代替テキストが馬名リンクより前に出力される行がある。公式ページ表示でも「Image: ブリンカー」の直後に馬名があることを確認（例：オオタニズスマイル）。
+- 旧 \`parseJraRaceMargins\` は4セル目全体を文字列化し、先頭から人気表記までを馬名としていたため、該当行を「ブリンカー オオタニズスマイル」と誤認し、競走馬プロフィール名との照合に失敗する可能性があった。
+- 修正：結果行内のJRA公式 \`accessU.html\` 競走馬プロフィールリンクのアンカーテキストを馬名として優先採用。リンクがない場合も、装具アイコンのalt文字列を先頭から除去して照合する。
+- 回帰テスト：装具画像alt「ブリンカー」と馬名リンクが同一セルにある行を追加し、正しい馬名・馬番・個別上がり3Fで解析されることを検証する。
+- コミット：Worker \`35a391aa0409a054e2ccfb2d3c91a3bc197ad486\`、テスト \`049deb49fb53430f16dabe256401a83ba3079cff\`。Actions run \`51592917414\` は記録時点で queued/pending。合格確認前の完了扱いは禁止。
+- この修正は馬名照合の一つの具体的な失敗要因を直すもので、スマホ版の全頭取得・保存・採点反映の完成を意味しない。
+
+## 2026-12-24 回帰テストで追加発見：個別上がり3Fの分数誤読
+
+- 装具アイコン馬名修正の初回Actions（run 51592917414）で、追加テストが失敗。失敗箇所は上がり3Fが \`null\` となる期待値38.1との不一致。既存の先行テスト5件は通過。
+- 原因：旧正規表現 \`/\\/\\s*(\\d+(?:\\.\\d+)?)/\` は、着差表記「(1 1/4)」内のスラッシュを先に拾い、分母の4を個別上がり3Fと誤認する。今回の試験では着差変換を意図的に失敗させるテストstubのためlast3Fがnullになる分岐もあり、装具名の検証fixtureは1着行に変更して独立させた。
+- 修正：個別上がり3Fの正規表現に、数値の直後が次の区切りスラッシュまたは文字列末尾である条件を追加し、着差分数のスラッシュを除外。
+- 修正コミット：Worker \`04c3e57963639abedbe86aa2f0b961658a800c40\`、テストfixture \`9f385cb1952a32070a719becd18277b5636d9fae\`。この後の該当テスト再実行結果は未確認。合格まで完了扱いにしない。
+
+## 2026-12-24 個別上がり3Fの実データ行形式に合わせた追加修正
+
+- Actions run 51592917414 のログで追加fixtureが \`null !== 38.1\` となり失敗したことを確認。原因は修正後の正規表現が、個別上がり3Fの後ろに馬体重（例：\`466kg\`）が続く実データ形式を許容していなかったこと。
+- 正規表現を、上がり3F数値の後ろが次のスラッシュ・馬体重表記・文字列末尾のいずれかである場合に認識するよう変更。着差分数の最初のスラッシュは引き続き除外する。
+- Worker修正コミット：\`99425e593cc48e8fa7f7b6388c0b00864d18acad\`。ただし、このコミットに対する parser test のActions実行結果はまだ取得できていない。成功判定・実データ全頭照合は未完了。
+
+
+## 2026-12-24 — PR preview smoke test reused stale event commit after rerun
+
+- Symptom: Re-running workflow run `51593726844` used `EXPECTED_COMMIT=99425e593cc48e8fa7f7b6388c0b00864d18acad`, although the current PR head had advanced to `03e623517a6e490663b8872140244d9893ce7d41` and Cloudflare had published the newer preview. The smoke test failed before contacting the preview: no deployment URL matched the stale commit SHA.
+- Root cause: the workflow trusted the immutable `github.event.pull_request.head.sha` from the original run payload. A manual rerun reuses that old event payload and does not refresh the PR head SHA.
+- Fix: fetch the current PR metadata from the GitHub Pull Requests API at job runtime, then match the Cloudflare deployment row against the current `head.sha`. Grant only `contents: read` and `pull-requests: read` workflow permissions.
+- Regression check: rerun an older PR workflow after the PR head advances; it must log the latest PR head SHA and select that exact Cloudflare preview deployment. It must never fall back to the stale event SHA.
+- Separate live-source limitation: the track-state job failed because the JRA track index itself returned HTTP 403. This is an upstream access denial, not evidence that JRA track data is absent; keep that live check explicitly unverified until an authorized/alternate retrieval path is validated.
+
+- Follow-up edge case: a PR can advance through documentation/workflow-only commits without triggering a new Worker preview. The smoke test now permits the latest successful preview commit only when GitHub confirms it is an ancestor of the current PR head and the intervening diff contains no deployable app/Worker files (`app.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `wrangler.toml`, or `cloudflare-worker/**`). Any such code change still requires an exact-head preview.
+
+
+## 2026-12-24 — JRA smartphone horse profiles were not the first retrieval source
+
+- Symptom: The profile retrieval path handled `sj01ude...` mobile CNAMEs but sent them to `app.jra.jp` first; desktop `pw01dud...` CNAMEs were attempted before their equivalent mobile CNAME. This did not follow the required source priority (JRA smartphone site first, PC site second).
+- Evidence: Official JRA smartphone horse-profile pages at `https://sp.jra.jp/JRADB/accessU.html?CNAME=...` are reachable and include the past-performance table, horse name, date, venue, race, distance, going, field size, finish, odds/rating where published, body weight and jockey. A live page was inspected; its table contained individual historical runs.
+- Root cause: The fallback implementation treated `app.jra.jp` as the mobile destination and did not include `sp.jra.jp` in the profile host list. Candidate ordering also preferred the desktop CNAME before the equivalent mobile CNAME.
+- Fix: For desktop CNAMEs, try the mapped/equivalent `sj01ude...` CNAME first; request it from `sp.jra.jp` first, the JRA PC host second, and `app.jra.jp` only as an official-host fallback. Keep desktop CNAME hosts after the mobile path. Add an explicit source-priority regression test and run it in Actions.
+- Required verification: Live profile fetches must prove that `sp.jra.jp` returned HTTP success, parsed a non-empty history, and that horse identity matches the requested runner. Merely testing helper order or reaching `app.jra.jp` is not a live smartphone-source success.
+
+
+## 2026-12-24 — JRA smartphone result pages were also bypassed for corner/margin data
+
+- Evidence: Official result pages with `sw01sde...` CNAMEs are published directly under `https://sp.jra.jp/JRADB/accessS.html?CNAME=...` and expose the official result table. The prior resolver sent these CNAMEs only to `app.jra.jp` and stopped on HTTP 403 without trying the smartphone host.
+- Root cause: The result-page host resolver treated `app.jra.jp` as the primary mobile host and all result fetch paths shared that single host choice.
+- Fix: `sw01sde...` result pages now try `sp.jra.jp` first, the JRA PC host second, and `app.jra.jp` as the official-host fallback. PC result CNAMEs use canonical `www.jra.go.jp` first and `jra.jp` as fallback. Race-field-profile, margin/corner/lap, and trifecta-result retrieval all use the ordered host list. Successful result rows report the actual source host.
+- Regression check: assert smartphone host order and fallback host; live workflow logs exact profile-source and result-source host counts. A page is counted only when it parses usable rows; HTTP 403 is recorded as blocked and does not mean the data is absent.
+
+
+## 2026-12-24 — Profile parser accepted a history table before confirming horse identity
+
+- Symptom: Live JRA profile validation found 8/16 profiles with past-run rows but blank horse names. The workflow correctly stopped before claiming identity matching or scoring success.
+- Root cause: `getJraHorseProfiles` accepted the first HTTP-200 host response when it contained run rows, even if `parseJraHorseProfile` could not identify the horse name. It returned early and did not try the remaining official hosts/CNAME candidates.
+- Fix: A profile response is now accepted only when both a horse name and history rows are parsed. A missing name continues to the next official host and then the next verified CNAME candidate. The response records attempted hosts for diagnostics.
+- Regression check: Live validation logs entry name, parsed profile name, resolved CNAME, source host, attempted hosts, error and run count for every runner. Missing identity is a hard failure; no score is treated as valid without horse-name reconciliation.
+
+
+## 2026-12-24 — Cloudflare Worker subrequest quota truncated full-field profile retrieval
+
+- Symptom: The 2026-12-13 live profile probe returned 8/16 complete horse histories; the remaining 8 failed with Cloudflare's `Too many subrequests by single Worker invocation`. The first eight successes were real and matched the entry names; the rest were not evidence of missing JRA data.
+- Root cause: A single `/profiles` invocation attempted up to three CNAME candidates, multiple official hosts and two retries for each of 16 horses. Cloudflare counts all outbound subrequests across the entire invocation, not per horse or per internal Promise batch. The same risk existed for 12-race `/margins` batches with host fallbacks and retries.
+- Fix: Limit `/profiles` to two horses per Worker invocation and `/margins` to four race pages. The Android app now sends profile batches of two and margin batches of four; the live validation workflow uses the same limits. The Worker processes profile batches of two internally as an additional guard.
+- Regression check: a dedicated test asserts the limits and batch sizes are consistent across Worker routes, app calls and live validation. Full-field success must be 16/16 across the separate invocations; no one-shot 16-horse request is permitted.
+
+
+## 2026-12-26 — Historical profile-link recovery skipped the smartphone result route; secondary app batches exceeded Worker limits
+
+- Symptom: The 2026-12-26 live preview check returned the saved 2026-12-13 entry list with 16/16 runners, but no JRA profile CNAMEs. Diagnostics showed the official result-link lookup failed with HTTP 403. The workflow then passed a null profile set into margin/pace enrichment and ended with an unhelpful null dereference. A separate code-path review found that later field-expansion profile requests still sent batches of 18 to a Worker endpoint that now accepts at most two.
+- Root causes:
+  1. Historical result-profile lookup used only `https://jra.jp`; it did not attempt the official smartphone result CNAME/host first, nor the normal PC/app fallback sequence.
+  2. The first profile-fetch loop had been reduced to two horses, but the later `missingFieldProfiles` expansion loop still used 18.
+  3. The live verifier returned `null` on upstream HTTP 403 and later dereferenced it, obscuring the actual source denial.
+- Fixes:
+  1. Convert historical `pw01sde...` result CNAMEs to their `sw01sde...` smartphone equivalents and try `sp.jra.jp` first, followed by official PC/app/alternate JRA hosts; retain the original PC CNAME as fallback. Apply the same ordered result-source candidates to profile-link extraction, margin/corner/lap retrieval and race-field profile retrieval.
+  2. Reduce the app's `missingFieldProfiles` requests to two horses per Worker invocation, matching the endpoint's enforced limit.
+  3. Expose the actual result source host and resolved result CNAME in diagnostics; make live verification stop with an explicit upstream-blocked message instead of a null dereference.
+- Regression checks: smartphone-first historical CNAME order; both 12/6 and 12/13 cached race cards resolve all 16 horse links against a mocked JRA smartphone result page; every app profile request stays at two; Actions live check must still prove actual 16/16 JRA profile retrieval and history scoring. Mocked tests passing is not proof that JRA's live smartphone endpoint is currently reachable.
+- Status at entry: code/test changes are in PR #5. Live validation of the new historical smartphone result fallback is still pending; HTTP 403 must not be interpreted as absent JRA data.
+
+
+## 2026-12-26 — Enriched JRA margin/corner/lap data was not re-saved to the active race card
+
+- Symptom: Profile history was assigned to the active race-card horse and saved once, but the later asynchronous result-page enrichment added verified margin, corner, and lap fields after that save. The app could use the enriched values in memory during the current session, while a reload could restore the earlier un-enriched version.
+- Root cause: `fetchJraHorseProfiles()` called `persist()` immediately after the initial profile/archive save, then performed additional race-field and result-page enrichment. The active horse and profile shared run objects, so enrichment updated the live horse in memory, but there was no final persistence call after that asynchronous work.
+- Fix: Call `persist()` after the enrichment try/catch, so both successful enrichment and partial expansion failures save the active race-card histories in their current verified state. The save remains separate from the optional validation archive.
+- Regression check: `tests/jra-enrichment-persistence.test.cjs` verifies that the final save occurs after the enrichment path and that margin, corner positions, last-3F, and lap times survive serialization/reload. The test is included in the PR validation workflow.
+- Status: Code and regression test added to PR #5; Actions verification and live preview check pending. Android device persistence remains unverified.
+
+
+## 2026-12-26 — Verify the active race-card save/reload path reaches JRA scoring
+
+- Goal: Close the remaining gap between isolated persistence tests and isolated scoring tests. The regression must execute the app's actual `persist()`, serialize the active horse list to a localStorage-compatible store, reload the JSON, and pass the restored horse into the actual JRA history scoring helpers.
+- Test: `tests/jra-active-card-score-persistence.test.cjs` executes the real app `persist()` implementation in a controlled VM, reloads the saved `uma_horses` payload, then verifies that margin/corner/lap fields remain present and that ability, form, and historical-style calculations consume the restored data.
+- Workflow: Added the test to `.github/workflows/validate-uma-source.yml`.
+- Status: New test and workflow registration committed to PR #5. Actions verification pending; this is a controlled localStorage/VM integration test, not Android-device verification.
+
+- Test-harness correction: first CI run exposed that the test had not loaded the actual `effectiveHistoryField()` and `historicalStyleProfile()` helper declarations into its VM context. The test setup was corrected to load both app functions explicitly. This was a test harness failure, not evidence of an app runtime defect; rerun required.
+
+
+## 2026-12-26 — JRA rating points must not affect a partially rated field
+
+- Finding: The total-score function added each horse's JRA rating points independently. This could change the ranking when only some horses had a verified official rating, even though the agreed scoring rule is to use JRA ratings only when every registered horse in the race has a rating.
+- Fix: Added a single all-horse gate. If any registered horse lacks a verified rating, all JRA rating values remain reference-only and no horse receives rating points. Only a fully rated field adds the official rating conversion (maximum 15 points) to each horse's UMA score.
+- Display: Partial coverage is now explicitly labeled 「参考・採点未反映」 and the rating coverage note states the all-horse requirement.
+- Regression: Extended `tests/jra-active-card-score-persistence.test.cjs` to exercise the actual persisted/reloaded JRA histories through `rawScore()`, `score()`, ranking, and the production trifecta combination generator. It checks unrated fields, partially rated fields, fully rated fields, and the 1-axis/5-opponent/10-combination output.
+- Status: Changes committed to PR #5 branch; GitHub Actions rerun required. No production deployment or merge performed.
+
+
+### Verification result — Actions #620 (2026-12-26)
+
+- Result: workflow completed successfully. The new save/reload → JRA/UMA total score → ranking → trifecta-combination test passed, as did the existing pace/rating conversion test after updating its fixture to the all-horse rule.
+- Live preview: app HTML, app.js, manifest, and service worker were served successfully. The 2026-12-26 Nakayama 11R detailed JRA entry page returned all 17 runners. The race-selector endpoint identified the race but did not return a verified JRA card CNAME; this remains explicitly unverified rather than being reported as a JRA selector success.
+- Historical validation: 2026-12-13 and 2026-12-06 Nakayama 11R each matched 16/16 entries to JRA horse profiles and retrieved 16/16 past-run histories. For 12/13, the resolved result source was the JRA official PC host after smartphone-first attempts; 12/6 also resolved 16/16 profiles.
+- Scoring validation: app JRA history scoring and pre-race cutoff passed for 16/16 horses on both races. 12/13: 336 past runs, 73 with margins, 51 margin-influenced, 14 historical style profiles, 11 pace profiles. 12/6: 304 past runs, 116 with margins, 82 margin-influenced, 16 historical style profiles, 15 pace profiles. No same-day/future results were used.
+- Official PDF fallback: both 12/13 and 12/06 JRA result PDFs were fetched successfully from the preview Worker as last-resort sources.
+- External-source limitation: live JRA archive-index request returned HTTP 403 in this runner, so the live-index step was skipped; the date/venue lookup fixtures and PDF route tests passed. The live PDF fetch through the Worker succeeded. Live netkeiba race-entry checks passed for both dates (16/16).
+- Backtest JRA historical pace styles remains intentionally skipped in this workflow; no new backtest result is claimed.
+- Status: Actions #620 successful. PR #5 remains open and unmerged; no production deployment. Android-device verification remains pending.
+
+
+## 2026-12-26 — Live JRA result enrichment still exceeded Worker subrequest budget at four races per call
+
+- Live Actions #622 showed that the four-race `/margins` request still exceeded Cloudflare's subrequest budget for a small number of result pages. The errors were explicit `Too many subrequests by single Worker invocation`, not missing race data. The 12/13 run had two affected result pages and the 12/06 run had one; the other pages were retrieved and matched.
+- Root cause: each race CNAME may try multiple official JRA hosts/CNAME variants and then retry failed pages. A four-race batch multiplied those fallback requests inside one Worker invocation; the previous unit test only checked the configured batch count and did not prove the live upstream request budget.
+- Fix: reduce the `/margins` Worker limit and all app/live-validation margin calls to one race CNAME per invocation. This intentionally favors reliable full-field enrichment over request throughput.
+- Required verification: rerun the targeted 12/13 and 12/06 live enrichment; confirm no Worker subrequest-budget failures and report exact fetched/matched/unmatched counts. If one-page requests still exceed quota, isolate and optimize per-CNAME host/retry strategy rather than claiming data is absent.
+
+
+## 2026-12-26 — Worker preview build succeeded but the validation workflow could not obtain a preview URL
+
+- Latest PR head `63e40d2457911749d6ca1282ddf4b7ec5b52166b` received a successful Cloudflare Workers Builds check, but the PR bot metadata still reported the prior build as `Skipped / Not deployed` with no preview URL. The smoke test therefore stopped before live JRA checks; this is not evidence that the JRA data fetch failed.
+- Root cause found in repository configuration: Cloudflare Workers Builds reads the root `wrangler.toml`, which had an empty `[previews]` block but did not explicitly enable `preview_urls`. The nested `cloudflare-worker/wrangler.toml` already enabled it, but the root config is the project-level config used by the root build.
+- Fix: explicitly set `preview_urls = true` in the root `wrangler.toml` so the PR Worker preview can expose its preview URL. This affects isolated preview access, not the production deployment URL or production code path.
+- Required verification: wait for the exact latest PR commit's Cloudflare Workers Builds check and bot comment to publish a preview URL, then run the 12/13 and 12/06 one-race-at-a-time margin enrichment checks against that preview. Do not mark complete until those live checks pass.
+
+
+## 2026-12-26 — JRAスマートフォン結果CNAMEの誤変換とホスト誤設定を修正
+
+- 誤った診断：PC結果CNAMEの先頭を `pw01sde` から `sw01sde` に置き換え、チェックデジットをそのまま流用していた。また、スマートフォン結果・プロフィールの先頭ホストを `sp.jra.jp` にしていた。
+- 根本原因：PC版とスマートフォン版ではCNAME末尾のチェックデジットが異なり、接頭辞置換だけでは同じレースを指さない。さらに、実際に検証済みのスマートフォン用ホストは `app.jra.jp` であり、`sp.jra.jp` を第一取得先とする実装は誤り。
+- JRA公式スマートフォンページで確認した実CNAME：
+  - 2026-12-13 中山11R カペラS：`sw01sde0106202605041120261213/02`（PC版は `pw01sde0106202605041120261213/75`）
+  - 2026-12-06 中山11R ラピスラズリS：`sw01sde1006202605021120261206/D8`（PC版は `pw01sde1006202605021120261206/4B`）
+- 公式スマートフォン結果ページは `https://app.jra.jp/JRADB/accessS.html?CNAME=...` で取得でき、馬番・馬名・着順・着差・個別上がり・ハロンタイム・コーナー通過順位を掲載。各馬のプロフィールリンクは `sj01ude...` 形式で、プロフィールページにも過去走が掲載されていることを確認。
+- 修正：`sw` 結果・プロフィールは `app.jra.jp` を第一取得先、`pw` は `jra.jp` を第一取得先に変更。PC CNAMEからスマートフォンCNAMEを推測生成する処理を削除。プロフィールIDも、実際に確認済みの別名対応表以外は接頭辞置換で生成しない。
+- 回帰テスト：実CNAMEをそのまま維持すること、PC/スマートフォンのホスト優先順位、2つの実レースCNAMEのライブ取得を検証する診断を追加。
+- 注意：今回のコード変更はPRブランチ上。Actionsの全体完了・ライブログで両レースの16頭プロフィールリンク取得・既存過去走データへの保存/採点反映を確認するまでは完成扱いにしない。本番未反映。

@@ -1,0 +1,44 @@
+const assert = require("node:assert/strict");
+
+(async () => {
+  const { getJraHorseProfiles } = await import("../cloudflare-worker/src/index.js");
+  const originalFetch = global.fetch;
+  const OriginalTextDecoder = global.TextDecoder;
+  const calls = [];
+
+  const historyTable = `
+    <table><tr>
+      <td>2024年1月1日 中山 芝1600m 良 16頭 <a href="/JRADB/accessS.html?CNAME=pw01sde1001202406010101010101/01">新馬</a></td>
+      <td>1着 1人気 1:34.5 480kg 55.0</td>
+    </tr></table>`;
+  const pageWithoutName = historyTable;
+  const pageWithName = `<h1>競走馬情報テストホース</h1><div class="bameiSection">テストホース</div>${historyTable}`;
+
+  global.TextDecoder = class {
+    decode(bytes) { return Buffer.from(bytes).toString("utf8"); }
+  };
+  global.fetch = async input => {
+    const url = new URL(String(input));
+    calls.push(url.hostname);
+    if (url.hostname === "jra.jp") return new Response(pageWithoutName, { status: 200 });
+    if (url.hostname === "www.jra.go.jp") return new Response(pageWithName, { status: 200 });
+    return new Response("not found", { status: 404 });
+  };
+
+  try {
+    const [profile] = await getJraHorseProfiles(["pw01dud102026100001/01"]);
+    assert.equal(profile.ok, true, "profile retrieval should continue after a 200 response without horse identity");
+    assert.equal(profile.name, "テストホース");
+    assert.equal(profile.sourceHost, "www.jra.go.jp", "the valid PC profile should be used after the unusable first official PC host");
+    assert.deepEqual(calls.slice(0, 2), ["jra.jp", "www.jra.go.jp"]);
+    assert.deepEqual(profile.attemptedHosts.map(item => item.host), ["jra.jp", "www.jra.go.jp"]);
+    assert.equal(profile.runs.length, 1);
+    console.log("PASS JRA profile identity fallback: HTTP-200 page without horse name is rejected; next official PC host is tried");
+  } finally {
+    global.fetch = originalFetch;
+    global.TextDecoder = OriginalTextDecoder;
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

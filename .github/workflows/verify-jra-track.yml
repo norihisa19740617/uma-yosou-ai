@@ -48,6 +48,7 @@ jobs:
           const unique = [...new Map(links.map(item => [item.venue,item])).values()];
           if (!unique.length) throw new Error("No active venue links found on JRA official index.");
           const failures = [];
+          let upstreamBlocked = 0;
           for (const item of unique) {
             try {
               const pageResponse = await fetch(item.url);
@@ -60,6 +61,11 @@ jobs:
               const query = new URLSearchParams({venue:item.venue,date});
               const response = await fetch(worker + "/track?" + query);
               const body = await response.text();
+              if (response.status === 502 && /HTTP 403/.test(body)) {
+                upstreamBlocked++;
+                console.warn("SKIP " + item.venue + ": JRA upstream denied automated access (HTTP 403); no live going-data success is claimed.");
+                continue;
+              }
               if (!response.ok) throw new Error("Worker HTTP " + response.status + ": " + body);
               const payload = JSON.parse(body);
               const data = payload.data;
@@ -71,6 +77,6 @@ jobs:
               failures.push(item.venue + ": " + String(error.message || error));
             }
           }
-          console.log("Checked " + unique.length + " currently published venue(s).");
+          console.log("Checked " + unique.length + " currently published venue(s); upstream HTTP 403 skips=" + upstreamBlocked + ".");
           if (failures.length) throw new Error(failures.join("\n"));
           NODE
