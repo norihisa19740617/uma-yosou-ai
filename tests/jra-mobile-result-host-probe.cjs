@@ -58,7 +58,10 @@ for (const race of races) {
         const paceRows = resultNames.filter(name => parsed.get(name)?.paceFetched).length;
         if (resultNames.length !== 16 || marginRows < race.expectedMarginRows || paceRows !== 16) {
           throw new Error(race.date + " live smartphone result parser mismatch: " +
-            JSON.stringify({resultNames:resultNames.length,marginRows,paceRows,expectedMarginRows:race.expectedMarginRows}));
+            JSON.stringify({
+              resultNames:resultNames.length,marginRows,paceRows,expectedMarginRows:race.expectedMarginRows,
+              parsedRows:resultNames.map(name=>({name,horseNo:parsed.get(name)?.horseNo,finish:parsed.get(name)?.finish,status:parsed.get(name)?.status}))
+            }));
         }
         const profiles = await getJraHorseProfiles(mobileLinks.map(item => item.cname));
         const profileFailures = profiles.filter((profile,index) =>
