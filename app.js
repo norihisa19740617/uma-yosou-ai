@@ -2188,8 +2188,8 @@ async function fetchJraHorseProfiles() {
    const cachedUnresolvedProfileCnames=Object.values(fieldCache).flatMap(item=>Array.isArray(item?.profileCnames)?item.profileCnames:[]);
    const missingFieldProfiles=[...new Set([...discoveredProfileCnames,...cachedUnresolvedProfileCnames])].filter(cname=>!knownProfileCnames.has(cname));
    if(!fieldRaceTargets.length&&!missingFieldProfiles.length)break;
-   for(let i=0;i<missingFieldProfiles.length;i+=18){
-    const batch=missingFieldProfiles.slice(i,i+18);
+   for(let i=0;i<missingFieldProfiles.length;i+=2){
+    const batch=missingFieldProfiles.slice(i,i+2);
     const fieldProfileQuery=new URLSearchParams({cname:batch.join(',')});
     const fieldProfileUrl='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+fieldProfileQuery.toString()+'&_='+Date.now();
     const fieldProfileResponse=await fetch(fieldProfileUrl,{cache:'no-store'});
