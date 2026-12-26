@@ -4,18 +4,17 @@ import { HISTORICAL_RACE_CACHE } from "./historical-race-cache.js";
 const JRA_BASE = "https://www.jra.go.jp";
 const JRA_RESULT_BASE = "https://jra.jp";
 function jraRaceResultBases(cname) {
+  // Verified official routing: smartphone sw CNAMEs resolve on app.jra.jp;
+  // desktop pw CNAMEs resolve on jra.jp. Keep the other official host as fallback.
   return String(cname||"").startsWith("sw")
-    ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp",JRA_RESULT_BASE]
-    : [JRA_BASE,JRA_RESULT_BASE];
+    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_RESULT_BASE,JRA_BASE]
+    : [JRA_RESULT_BASE,JRA_BASE];
 }
 function jraRaceResultTargets(cname) {
+  // sw/pw CNAMEs have different check digits. Never fabricate a mobile CNAME
+  // by replacing the prefix; only use the exact CNAME found on an official page.
   const value=String(cname||"");
-  const candidates=/^pw01sde/.test(value)
-    ? [value.replace(/^pw01sde/,"sw01sde"),value]
-    : [value];
-  return [...new Set(candidates)].flatMap(candidate=>
-    jraRaceResultBases(candidate).map(base=>({cname:candidate,base}))
-  );
+  return jraRaceResultBases(value).map(base=>({cname:value,base}));
 }
 function jraRaceResultBase(cname) {
   return jraRaceResultBases(cname)[0];
@@ -1154,17 +1153,14 @@ async function enrichJraHorseMargins(profiles) {
   });
 }
 function jraProfileCandidates(cname) {
-  const mobileEquivalent=cname.startsWith("pw01dud")?cname.replace(/^pw01dud/,"sj01ude"):null;
-  return [...new Set([
-    ...(JRA_PROFILE_ALTERNATES.get(cname)||[]),
-    ...(mobileEquivalent?[mobileEquivalent]:[]),
-    cname
-  ])];
+  // Mobile and desktop profile IDs are not mechanically interchangeable.
+  // Use only independently verified aliases; otherwise retain the supplied ID.
+  return [...new Set([...(JRA_PROFILE_ALTERNATES.get(cname)||[]),cname])];
 }
 function jraProfileBases(candidate) {
   return candidate.startsWith("sj01ude")
-    ? ["https://sp.jra.jp",JRA_BASE,"https://app.jra.jp"]
-    : [JRA_BASE,"https://jra.jp"];
+    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_BASE]
+    : [JRA_RESULT_BASE,JRA_BASE];
 }
 const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
