@@ -1436,7 +1436,7 @@ export default {
       const raw = url.searchParams.get("cname") || "";
       const cnames = raw.split(",").map(value => value.trim()).filter(Boolean);
       try {
-        if (!cnames.length || cnames.length > 4) throw new Error("着差取得対象は1〜4レースにしてください（Worker subrequest budget）。");
+        if (!cnames.length || cnames.length > 1) throw new Error("着差取得対象は1レースずつにしてください（Worker subrequest budget）。");
         const fetched = await fetchJraRaceMargins(cnames);
         const results = {};
         for (const [cname, rows] of fetched.results.entries()) results[cname] = Object.fromEntries(rows.entries());
