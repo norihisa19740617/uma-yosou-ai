@@ -1,6 +1,7 @@
 name = "uma-baba-api"
 main = "cloudflare-worker/src/index.js"
 compatibility_date = "2026-12-06"
+preview_urls = true
 
 [observability]
 enabled = true
