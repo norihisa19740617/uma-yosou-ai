@@ -66,7 +66,7 @@ for (const race of races) {
           throw new Error(race.date + " live smartphone result parser mismatch: " +
             JSON.stringify({
               resultNames:resultNames.length,marginRows,paceRows,expectedMarginRows:race.expectedMarginRows,
-              parsedRows:[...uniqueRows.entries()].map(([name,value])=>({name,horseNo:value?.horseNo,finish:value?.finish,status:value?.status})))
+              parsedRows:[...uniqueRows.entries()].map(([name,value])=>({name,horseNo:value?.horseNo,finish:value?.finish,status:value?.status}))
             }));
         }
         const profiles = await getJraHorseProfiles(mobileLinks.map(item => item.cname));
