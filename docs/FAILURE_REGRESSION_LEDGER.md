@@ -190,3 +190,15 @@
 - Display: Partial coverage is now explicitly labeled 「参考・採点未反映」 and the rating coverage note states the all-horse requirement.
 - Regression: Extended `tests/jra-active-card-score-persistence.test.cjs` to exercise the actual persisted/reloaded JRA histories through `rawScore()`, `score()`, ranking, and the production trifecta combination generator. It checks unrated fields, partially rated fields, fully rated fields, and the 1-axis/5-opponent/10-combination output.
 - Status: Changes committed to PR #5 branch; GitHub Actions rerun required. No production deployment or merge performed.
+
+
+### Verification result — Actions #620 (2026-12-26)
+
+- Result: workflow completed successfully. The new save/reload → JRA/UMA total score → ranking → trifecta-combination test passed, as did the existing pace/rating conversion test after updating its fixture to the all-horse rule.
+- Live preview: app HTML, app.js, manifest, and service worker were served successfully. The 2026-12-26 Nakayama 11R detailed JRA entry page returned all 17 runners. The race-selector endpoint identified the race but did not return a verified JRA card CNAME; this remains explicitly unverified rather than being reported as a JRA selector success.
+- Historical validation: 2026-12-13 and 2026-12-06 Nakayama 11R each matched 16/16 entries to JRA horse profiles and retrieved 16/16 past-run histories. For 12/13, the resolved result source was the JRA official PC host after smartphone-first attempts; 12/6 also resolved 16/16 profiles.
+- Scoring validation: app JRA history scoring and pre-race cutoff passed for 16/16 horses on both races. 12/13: 336 past runs, 73 with margins, 51 margin-influenced, 14 historical style profiles, 11 pace profiles. 12/6: 304 past runs, 116 with margins, 82 margin-influenced, 16 historical style profiles, 15 pace profiles. No same-day/future results were used.
+- Official PDF fallback: both 12/13 and 12/06 JRA result PDFs were fetched successfully from the preview Worker as last-resort sources.
+- External-source limitation: live JRA archive-index request returned HTTP 403 in this runner, so the live-index step was skipped; the date/venue lookup fixtures and PDF route tests passed. The live PDF fetch through the Worker succeeded. Live netkeiba race-entry checks passed for both dates (16/16).
+- Backtest JRA historical pace styles remains intentionally skipped in this workflow; no new backtest result is claimed.
+- Status: Actions #620 successful. PR #5 remains open and unmerged; no production deployment. Android-device verification remains pending.
