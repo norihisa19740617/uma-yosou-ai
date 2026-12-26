@@ -60,6 +60,8 @@ jobs:
         run: node tests/jra-worker-subrequest-batching.test.cjs
       - name: Test JRA horse history persistence and reload
         run: node tests/jra-history-persistence.test.cjs
+      - name: Test persistence after JRA margin and pace enrichment
+        run: node tests/jra-enrichment-persistence.test.cjs
       - name: Test JRA current and legacy race CNAME formats
         run: node tests/jra-race-cname-format.test.cjs
       - name: Test JRA official results PDF lookup
