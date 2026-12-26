@@ -380,6 +380,12 @@ jobs:
               return {name:profile.name||"",sourceHost:profile.sourceHost||"unreported",runCount:runs.length,marginRuns:margin,paceRuns:pace};
             });
             const profileHostCounts=coverage.reduce((counts,item)=>{counts[item.sourceHost]=(counts[item.sourceHost]||0)+1;return counts;},{});
+            console.log("JRA_PROFILE_LINK_DIAGNOSTICS " + label + " " + JSON.stringify({
+              resultProfileDiagnostics:entriesPayload?.diagnostics?.resultProfileDiagnostics || null,
+              profiles:profiles.map(profile=>({name:profile.name||"",profileCname:profile.profileCname||"",
+                resolvedProfileCname:profile.resolvedProfileCname||"",sourceHost:profile.sourceHost||"",
+                attemptedHosts:profile.attemptedHosts||[],error:profile.error||""}))
+            }));
             console.log("JRA_PROFILE_SOURCE_HOSTS " + label + " " + JSON.stringify(profileHostCounts));
             if(coverage.some(item=>item.sourceHost==="unreported"))throw new Error(label+" JRA profile source host was not recorded.");
             const totals = coverage.reduce((sum,item) => ({runs:sum.runs+item.runCount,margin:sum.margin+item.marginRuns,pace:sum.pace+item.paceRuns}),
