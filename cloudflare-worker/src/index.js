@@ -609,9 +609,9 @@ async function getJraResultProfileCnames(raceCname, entries) {
       }
       const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
       const byName = new Map();
-      const rows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(match=>match[1]);
+      const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
       for (const row of rows) {
-        const anchors = [...row.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)];
+        const anchors = [...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
         for (const anchor of anchors) {
           const href = (anchor[1].match(/href=["']([^"']+)["']/i) || [,""])[1].replace(/&amp;/g,"&");
           const cnameMatch = href.match(/[?&]CNAME=((?:pw01dud|sj01ude)[^&"'#]+)/i);
