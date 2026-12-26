@@ -2071,8 +2071,8 @@ async function fetchJraHorseProfiles() {
    if(entry?.rows&&typeof entry.rows==='object'&&Number.isFinite(age)&&age>=0&&age<cacheMaxAge)marginResults[cname]=entry.rows;
   });
   const missingRaceCnames=raceCnames.filter(cname=>!marginResults[cname]);
-  for(let i=0;i<missingRaceCnames.length;i+=4){
-   const batch=missingRaceCnames.slice(i,i+4);
+  for(let i=0;i<missingRaceCnames.length;i++){
+   const batch=missingRaceCnames.slice(i,i+1);
    status.textContent='過去成績 '+success+'/'+targets.length+'頭取得済み。未取得の結果ページを照合中… '+Math.min(i+batch.length,missingRaceCnames.length)+'/'+missingRaceCnames.length+'レース';
    const marginQuery=new URLSearchParams({cname:batch.join(',')});
    const marginUrl='https://uma-baba-api.norihisa-19740617.workers.dev/margins?'+marginQuery.toString()+'&_='+Date.now();
@@ -2234,8 +2234,8 @@ async function fetchJraHorseProfiles() {
    if(!marginResults[cname]&&cached?.rows&&Number.isFinite(age)&&age>=0&&age<cacheMaxAge)marginResults[cname]=cached.rows;
   });
   const missingArchiveRaceCnames=archiveRaceCnames.filter(cname=>!marginResults[cname]);
-  for(let j=0;j<missingArchiveRaceCnames.length;j+=4){
-   const raceBatch=missingArchiveRaceCnames.slice(j,j+4);
+  for(let j=0;j<missingArchiveRaceCnames.length;j++){
+   const raceBatch=missingArchiveRaceCnames.slice(j,j+1);
    try{
     const query=new URLSearchParams({cname:raceBatch.join(',')});
     const response=await fetch('https://uma-baba-api.norihisa-19740617.workers.dev/margins?'+query.toString()+'&_='+Date.now(),{cache:'no-store'});
