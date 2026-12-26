@@ -121,6 +121,7 @@ context.effectiveDraw = () => 0;
 context.effectivePace = () => 0;
 const unratedScore = context.score({ rating: "" });
 const unverifiedScore = context.score({ rating: "109" });
+context.horses = [{ rating: "109", ratingSource: "JRA公式プレレーティング" }];
 const ratedScore = context.score({ rating: "109", ratingSource: "JRA公式プレレーティング" });
 assert.equal(unratedScore, 37, "missing rating must retain the independent 85-point provisional score");
 assert.equal(unverifiedScore, 37, "a numeric rating without verified JRA source must not affect score");
