@@ -2283,6 +2283,10 @@ async function fetchJraHorseProfiles() {
   fieldProfileFailed=[...finalUnresolvedProfileCnames].filter(cname=>!finalKnownProfileCnames.has(cname)).length;
   fieldExpansionMessage=' 過去レース全頭追加：'+fieldRaceProcessed+'レースから新規プロフィール '+fieldProfileAdded+'頭。既存分を含む照合更新 '+fieldEnrichedProfileCount+'頭：着差 '+fieldMarginMatched+'/'+fieldMarginTargets+'走、展開 '+fieldPaceMatched+'/'+fieldPaceTargets+'走。'+(fieldMarginFetchFailed?' 結果ページ未取得 '+fieldMarginFetchFailed+'件。':'')+(fieldProfileFailed?' 未取得 '+fieldProfileFailed+'頭は次回再取得します。':'');
    }catch(fieldError){fieldExpansionMessage=' 全頭追加取得は未完了：'+fieldError.message+'。既存の過去成績は保存済みです。'}
+  // Persist again after asynchronous margin/corner/lap enrichment. The initial save above
+  // happens before this expansion; without this second save the UI scores enriched runs
+  // in memory but a reload silently loses those verified fields.
+  persist();
   const marginMatches=profiles.reduce((sum,p)=>sum+(Number(p.marginMatchedCount)||0),0);
   const marginTargets=profiles.reduce((sum,p)=>sum+(Number(p.marginTargetCount)||0),0);
   const paceMatches=profiles.reduce((sum,p)=>sum+(Number(p.paceMatchedCount)||0),0);
