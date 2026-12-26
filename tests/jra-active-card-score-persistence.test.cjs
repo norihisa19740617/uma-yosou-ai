@@ -44,6 +44,10 @@ const effectiveStart = source.indexOf("function effectiveHistoryField(h,key){");
 const effectiveEnd = source.indexOf("function firstRecordedCornerRate(run){", effectiveStart);
 assert.ok(effectiveStart >= 0 && effectiveEnd > effectiveStart, "actual effective history field resolver exists");
 vm.runInContext(source.slice(effectiveStart,effectiveEnd),context);
+const styleStart = source.indexOf("function firstRecordedCornerRate(run){");
+const styleEnd = source.indexOf("function inferredRunningStyle(h){", styleStart);
+assert.ok(styleStart >= 0 && styleEnd > styleStart, "actual historical style resolver exists");
+vm.runInContext(source.slice(styleStart,styleEnd),context);
 vm.runInContext(source.slice(persistStart,persistEnd),context);
 context.persist();
 
