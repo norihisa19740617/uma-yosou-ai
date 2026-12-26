@@ -17,6 +17,11 @@ assert.doesNotMatch(app, /missingFieldProfiles\.slice\(i,i\+18\)/);
 assert.match(app, /normalizeHorseName\(horse\.name\)!==normalizeHorseName\(profile\.name\)/);
 assert.match(app, /horse\.jraProfileSourceHost=profile\.sourceHost/);
 assert.match(app, /for\(let i=0;i<missingRaceCnames\.length;i\+=4\)/);
+assert.match(app, /for\(let j=0;j<missingArchiveRaceCnames\.length;j\+=4\)/);
+assert.match(app, /missingArchiveRaceCnames\.slice\(j,j\+4\)/);
+assert.match(app, /try\{saveMarginArchive\(\[\.\.\.archiveMap\.values\(\)\]\);\}\s*catch\{archiveSaveWarning=/);
+assert.match(app, /catch\{archiveSaveWarning=[\s\S]*?persist\(\);/);
+assert.match(app, /\+fieldExpansionMessage\+archiveSaveWarning/);
 assert.match(workflow, /for \(let i=0;i<linked\.length;i\+=2\)/);
 assert.match(workflow, /for\(let i=0;i<raceCnames\.length;i\+=4\)/);
 
