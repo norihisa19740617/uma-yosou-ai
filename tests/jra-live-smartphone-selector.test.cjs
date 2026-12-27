@@ -58,6 +58,51 @@ const assert = require("node:assert/strict");
       mobileHomeDiagnostics.push({base,error:String(error?.message||error).slice(0,180)});
     }
   }
+  // Reproduce the official smartphone homepage's actual AJAX request:
+  // top_2025_sp.js -> POST /JRADB/accessJ.html with CNAME=pw01iwtS3/CD.
+  // The JSON payload contains race-specific para_sp values; never derive them.
+  let mobileKaisaiJsonDiagnostic = null;
+  try {
+    const base = "https://sp.jra.jp";
+    const response = await fetch(base + "/JRADB/accessJ.html", {
+      method: "POST",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36",
+        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+        "Origin": base,
+        "Referer": base + "/",
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "X-Requested-With": "XMLHttpRequest"
+      },
+      body: "CNAME=" + encodeURIComponent("pw01iwtS3/CD"),
+      signal: AbortSignal.timeout(30000)
+    });
+    const bytes = await response.arrayBuffer();
+    const body = new TextDecoder("shift_jis").decode(bytes).replace(/^\uFEFF/, "").trim();
+    let payload = null;
+    let parseError = "";
+    try { payload = JSON.parse(body); } catch (error) { parseError = String(error?.message || error).slice(0,240); }
+    const info = Array.isArray(payload?.kaisai_info) ? payload.kaisai_info : [];
+    const samples = info.slice(0,12).map(item => ({
+      keys:Object.keys(item || {}),
+      dateFields:Object.fromEntries(Object.entries(item || {}).filter(([key,value]) =>
+        /date|day|kaisai|yyyymmdd|nen|gatsu|hi/i.test(key) && (typeof value === "string" || typeof value === "number"))),
+      kai:item?.kai, jyo:item?.jyo, jyoname:item?.jyoname, day:item?.day,
+      races:Array.isArray(item?.race) ? item.race.slice(0,3).map(race => ({
+        race_no:race?.race_no, race_name:race?.race_name, para_sp:race?.para_sp
+      })) : []
+    }));
+    mobileKaisaiJsonDiagnostic = {
+      status:response.status, finalUrl:response.url, bytes:bytes.byteLength,
+      contentType:response.headers.get("content-type") || "",
+      parseError, topKeys:payload && Object.keys(payload),
+      kaisaiInfoCount:info.length, samples
+    };
+  } catch (error) {
+    mobileKaisaiJsonDiagnostic = {error:String(error?.message || error).slice(0,300)};
+  }
+  console.log("JRA_MOBILE_KAISAI_JSON " + JSON.stringify(mobileKaisaiJsonDiagnostic));
   const extractCnames = html => [
     ...[...html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m => m[1]),
     ...[...html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl|li)[^&"'<>\s]+)/gi)].map(m => m[1])
@@ -136,7 +181,7 @@ const assert = require("node:assert/strict");
   assert.ok(found, "JRA official selector did not expose 2026-12-27 Nakayama CNAME: " + JSON.stringify({results,failures}));
   const mobile = results.find(item => item.matchedCname && item.mobileCname &&
     ["https://app.jra.jp","https://sp.jra.jp"].includes(item.host));
-  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({mobileHomeDiagnostics,results,failures,mobileSelectorMatched:!!mobile,selected:found}));
+  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({mobileHomeDiagnostics,mobileKaisaiJsonDiagnostic,results,failures,mobileSelectorMatched:!!mobile,selected:found}));
   if (!mobile) {
     console.warn("UNVERIFIED: the current selector did not expose a smartphone CNAME on app.jra.jp/sp.jra.jp; desktop official fallback was used.");
   } else {
