@@ -1019,7 +1019,7 @@ function parseJraHorseProfile(html) {
 function jraMarginLengths(value) {
   let s=String(value||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/／/g,"/").replace(/　/g," ").trim();
   if(!s)return null;
-  if(s==="同着" || s==="－" || s==="-" )return 0;
+  if(/同着/.test(s) || s==="－" || s==="-" )return 0;
   if(s.includes("ハナ"))return .1;
   if(s.includes("アタマ"))return .2;
   if(s.includes("クビ"))return .3;
