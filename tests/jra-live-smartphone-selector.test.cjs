@@ -22,12 +22,34 @@ const assert = require("node:assert/strict");
   ])];
   const eventCname=eventCnames.find(value=>value.startsWith("sw01drl0006")&&value.includes("20261227"));
   assert.ok(eventCname,"JRA mobile selector did not expose Nakayama 2026-12-27 event CNAME: "+JSON.stringify(eventCnames));
-  const meetingResponse=await fetch(base+"/JRADB/accessD.html",{
-    method:"POST",headers,body:"cname="+encodeURIComponent(eventCname),
-    signal:AbortSignal.timeout(15000)
-  });
-  const meetingHtml=new TextDecoder("shift_jis").decode(await meetingResponse.arrayBuffer());
-  assert.equal(meetingResponse.status,200,"JRA mobile meeting page status");
+  const selectorCookies=typeof selectorResponse.headers.getSetCookie==="function"
+    ? selectorResponse.headers.getSetCookie().map(value=>value.split(";")[0]).filter(Boolean).join("; ")
+    : (selectorResponse.headers.get("set-cookie")||"").split(";")[0];
+  const meetingAttempts=[];
+  let meetingResponse=null,meetingHtml="",meetingHost="";
+  for(const host of ["https://app.jra.jp","https://sp.jra.jp","https://jra.jp","https://www.jra.go.jp"]){
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        const response=await fetch(host+"/JRADB/accessD.html",{
+          method:"POST",
+          headers:{
+            ...headers,"Origin":host,"Referer":host+"/",
+            ...(host==="https://app.jra.jp"&&selectorCookies?{Cookie:selectorCookies}:{})
+          },
+          body:"cname="+encodeURIComponent(eventCname),
+          signal:AbortSignal.timeout(12000)
+        });
+        const html=response.ok?new TextDecoder("shift_jis").decode(await response.arrayBuffer()):"";
+        meetingAttempts.push({host,attempt:attempt+1,status:response.status,htmlLength:html.length});
+        if(response.ok){meetingResponse=response;meetingHtml=html;meetingHost=host;break;}
+      }catch(error){
+        meetingAttempts.push({host,attempt:attempt+1,error:String(error?.message||error).slice(0,120)});
+      }
+      await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    }
+    if(meetingResponse)break;
+  }
+  assert.ok(meetingResponse,"JRA mobile event CNAME POST failed on all official hosts: "+JSON.stringify(meetingAttempts));
   const rows=[...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
     .map(match=>match[1])
     .filter(row=>/class=["'][^"']*\brace_num\b/i.test(row)&&/CNAME=(?:sw|pw)01dde/i.test(row));
@@ -49,12 +71,12 @@ const assert = require("node:assert/strict");
   const timeText=(timeMatch?.[1]||"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
   console.log("JRA_MOBILE_SELECTOR_CHAIN "+JSON.stringify({
     selectorCname,selectorBytes:selectorHtml.length,eventCname,eventCnames,
-    meetingBytes:meetingHtml.length,raceRows:rows.length,cardCname,title,raceData,timeText
+    selectorSetCookie:Boolean(selectorCookies),meetingAttempts,meetingHost,meetingBytes:meetingHtml.length,raceRows:rows.length,cardCname,title,raceData,timeText
   }));
   assert.ok(cardCname&&cardCname.includes("20261227")&&cardCname.includes("1120261227"),"Race card CNAME did not match requested date and race: "+cardCname);
   assert.equal(title,"有馬記念");
   assert.ok(/芝|ダート/.test(raceData),"Race surface/distance data missing: "+raceData);
-  const entryResponse=await fetch(base+"/JRADB/accessD.html?CNAME="+encodeURIComponent(cardCname),{
+  const entryResponse=await fetch(meetingHost+"/JRADB/accessD.html?CNAME="+encodeURIComponent(cardCname),{
     headers:{"User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Referer":"https://sp.jra.jp/"},
     signal:AbortSignal.timeout(20000)
   });
