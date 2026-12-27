@@ -689,6 +689,40 @@ function attachJraProfileCnames(entries, officialEntries) {
   });
 }
 
+async function fetchJraRaceEntryPage(race) {
+  const cname=String(race?.cardCname||"");
+  const bases=cname.startsWith("sw")
+    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_RESULT_BASE,JRA_BASE]
+    : ["https://jra.jp","https://www.jra.go.jp"];
+  const failures=[];
+  let best=null;
+  for(const base of bases){
+    const url=base+"/JRADB/accessD.html?CNAME="+encodeURIComponent(cname);
+    try{
+      const response=await fetchJraWithRetry(url,{
+        headers:{
+          "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+          "Referer":base+"/"
+        }
+      });
+      const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+      const parsed=parseJraRaceEntries(html,race.fieldSize);
+      const result={html,parsed,source:url,sourceHost:new URL(base).hostname};
+      if(!best||parsed.parsedCount>best.parsed.parsedCount)best=result;
+      if(parsed.complete)return result;
+      failures.push({host:new URL(base).hostname,status:response.status,
+        parsed:parsed.parsedCount,expected:parsed.expectedCount,candidates:parsed.candidateRows});
+    }catch(error){
+      failures.push({host:new URL(base).hostname,error:String(error?.message||error).slice(0,160)});
+    }
+  }
+  if(best)return {...best,failures};
+  throw new Error("JRA公式詳細出馬表をスマートフォン版から順に取得できませんでした: "+
+    JSON.stringify({cname,failures}));
+}
+
 async function getRaceEntries(date, venue, raceNo) {
   let jraError = "";
   let jraProfileEntries = [];
@@ -696,22 +730,15 @@ async function getRaceEntries(date, venue, raceNo) {
     jraError = "過去開催日のため、JRA現行開催選択画面は検索対象外です。保存済み出走表とJRA公式過去結果・競走馬プロフィールを照合します。";
   } else try {
     const race = await getRaceInfo(date, venue, raceNo);
-    const response = await fetch(race.source, {
-      headers:{
-        "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
-        "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-        "Referer":JRA_BASE + "/"
-      }
-    });
-    if (!response.ok) throw new Error("JRA公式の詳細出馬表 HTTP " + response.status);
-    const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-    const parsed = parseJraRaceEntries(html, race.fieldSize);
+    const fetched = await fetchJraRaceEntryPage(race);
+    const parsed = fetched.parsed;
     jraProfileEntries = parsed.entries;
     if (parsed.complete) {
-      return { ok:true, data:{ race, entries:parsed.entries, count:parsed.entries.length, source:"JRA公式詳細出馬表" } };
+      const verifiedRace={...race,source:fetched.source,sourceHost:fetched.sourceHost};
+      return { ok:true, data:{ race:verifiedRace, entries:parsed.entries, count:parsed.entries.length, source:"JRA公式詳細出馬表" } };
     }
-    jraError = "JRA公式出馬表の全頭照合に失敗（読取 " + parsed.parsedCount + "/" + parsed.expectedCount + "頭）";
+    jraError = "JRA公式出馬表の全頭照合に失敗（読取 " + parsed.parsedCount + "/" + parsed.expectedCount +
+      "頭）。取得先診断：" + JSON.stringify(fetched.failures||[]);
   } catch (error) {
     jraError = String(error.message || error);
   }
