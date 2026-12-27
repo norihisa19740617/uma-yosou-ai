@@ -159,6 +159,8 @@ jobs:
           console.log("Validating latest PR head commit: " + expectedCommit);
           const api = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`;
           let base = "";
+          let previewWorkerCurrent = true;
+          let previewWorkerChanges = [];
           for (let attempt = 0; attempt < 18; attempt++) {
             const commentsResponse = await fetch(api, { headers });
             if (!commentsResponse.ok) throw new Error("GitHub PR comments HTTP " + commentsResponse.status);
@@ -182,23 +184,31 @@ jobs:
                   const compareResponse = await fetch(compareUrl, { headers });
                   if (!compareResponse.ok) throw new Error("GitHub commit comparison HTTP " + compareResponse.status);
                   const comparison = await compareResponse.json();
-                  const deploymentAffecting = (comparison.files || []).some(file =>
-                    /^(app\.js|index\.html|sw\.js|manifest\.webmanifest|wrangler\.toml|cloudflare-worker\/)/.test(file.filename || ""));
+                  const changedFiles = (comparison.files || []).map(file => file.filename || "");
+                  const appDeploymentAffecting = changedFiles.some(filename =>
+                    /^(app\.js|index\.html|sw\.js|manifest\.webmanifest)/.test(filename));
+                  const workerAffectingFiles = changedFiles.filter(filename =>
+                    /^(wrangler\.toml|cloudflare-worker\/)/.test(filename));
                   if (!["ahead", "identical"].includes(comparison.status)) selected = null;
-                  else if (deploymentAffecting) {
-                    const changedFiles = (comparison.files || [])
-                      .filter(file => /^(app\.js|index\.html|sw\.js|manifest\.webmanifest|wrangler\.toml|cloudflare-worker\/)/.test(file.filename || ""))
-                      .map(file => file.filename);
+                  else if (appDeploymentAffecting) {
                     console.warn("Preview commit " + selected.commit_hash +
-                      " predates deployable PR changes; refusing stale preview and waiting for an exact-head deployment. Changed files: " +
-                      JSON.stringify(changedFiles));
+                      " predates deployable Pages app changes; refusing stale preview and waiting for an exact-head deployment. Changed files: " +
+                      JSON.stringify(changedFiles.filter(filename => /^(app\.js|index\.html|sw\.js|manifest\.webmanifest)/.test(filename))));
                     selected = null;
+                  } else if (workerAffectingFiles.length) {
+                    previewWorkerCurrent = false;
+                    previewWorkerChanges = workerAffectingFiles;
+                    console.warn("PR Pages preview is an ancestor and does not include these later Worker changes. " +
+                      "Static app assets and archive PDFs can still be checked, but preview Worker API checks will be skipped: " +
+                      JSON.stringify(workerAffectingFiles));
                   }
                 }
                 if (selected?.deployment_urls?.length) {
                   base = selected.deployment_urls[0].replace(/\/$/, "");
                   console.log("Selected Cloudflare preview commit: " + selected.commit_hash +
-                    (selected.commit_hash === expectedCommit ? " (exact head)" : " (ancestor; no deployable app/Worker files changed)"));
+                    (selected.commit_hash === expectedCommit ? " (exact head)" :
+                      previewWorkerCurrent ? " (ancestor; no app or Worker changes)" :
+                      " (ancestor; Worker API checks skipped because source differs)"));
                   break;
                 }
               } catch (error) {
@@ -231,6 +241,11 @@ jobs:
 
           // Live current/upcoming selector regression: use today's actual JRA smartphone race.
           // 2026-12-27 Nakayama 11R is the 16-horse Arima Kinen; JRA publishes a live sw CNAME.
+          if (!previewWorkerCurrent) {
+            console.warn("SKIP preview Worker API checks because the PR preview Worker is stale relative to the branch source. " +
+              "The current Worker source is independently verified by the JRA smartphone source validation workflow. Changed files: " +
+              JSON.stringify(previewWorkerChanges));
+          } else {
           const currentRaceUrl = base + "/race?date=2026-12-27&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const currentRaceResponse = await fetch(currentRaceUrl, { signal: AbortSignal.timeout(60000) });
           const currentRaceBody = await currentRaceResponse.text();
@@ -581,6 +596,8 @@ jobs:
             console.log("PASS last-resort JRA results PDF fallback " + date +
               " bytes=" + pdfBytes.length + " source=" + pdfResponse.headers.get("X-UMA-Source"));
           }
+          }
+
           for (const date of ["2026-12-13", "2026-12-06"]) {
             const url = base + "/archive-pdf?date=" + date + "&venue=%E4%B8%AD%E5%B1%B1";
             const response = await fetch(url, { signal: AbortSignal.timeout(45000) });
