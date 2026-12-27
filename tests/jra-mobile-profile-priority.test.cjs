@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceResultTargets } = await import("../cloudflare-worker/src/index.js");
+  const { jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceEntryBases, jraRaceResultTargets } = await import("../cloudflare-worker/src/index.js");
 
   const desktopProfileCname = "pw01dud102026100001/01";
   const mobileProfileCname = "sj01ude102023110090/1C";
@@ -15,6 +15,12 @@ const assert = require("node:assert/strict");
   const mobileResultCname = "sw01sde0106202605041120261213/02";
   assert.deepEqual(jraRaceResultBases(mobileResultCname), ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"],
     "smartphone result CNAMEs must use app.jra.jp first");
+  assert.deepEqual(jraRaceEntryBases("sw01dde0106202605081120261227/9A"),
+    ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"],
+    "smartphone race selection and detailed entries must try both official mobile hosts before PC fallbacks");
+  assert.deepEqual(jraRaceEntryBases("pw01dde0106202605041120261213/75"),
+    ["https://jra.jp", "https://www.jra.go.jp"],
+    "desktop race entries must retain the official PC host order");
   const mobileTargets = jraRaceResultTargets(mobileResultCname);
   assert.deepEqual(mobileTargets.map(item => item.cname), [
     mobileResultCname, mobileResultCname, mobileResultCname, mobileResultCname,
