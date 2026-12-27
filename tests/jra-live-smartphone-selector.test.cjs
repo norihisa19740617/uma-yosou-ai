@@ -1,7 +1,9 @@
 const assert=require("node:assert/strict");
 
 (async()=>{
-  const {parseJraRaceEntries}=await import("../cloudflare-worker/src/index.js");
+  const workerModule=await import("../cloudflare-worker/src/index.js");
+  const {parseJraRaceEntries}=workerModule;
+  const worker=workerModule.default;
   const base="https://app.jra.jp";
   const ua="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36";
   const headers={
@@ -97,5 +99,26 @@ const assert=require("node:assert/strict");
   assert.ok(parsed.complete,"JRA smartphone card page did not parse 16 runners");
   assert.equal(parsed.entries.length,16);
   assert.ok(parsed.entries.every(item=>item.name&&item.jockey));
-  console.log("PASS JRA mobile two-step selector -> race card -> detailed CNAME -> all 16 horses");
+  const workerResponse=await worker.fetch(new Request(
+    "https://uma-yosou-ai.test/entries?date=2026-12-27&venue=%E4%B8%AD%E5%B1%B1&no=11R"
+  ),{}, {});
+  const workerResult=await workerResponse.json();
+  console.log("JRA_WORKER_ENTRIES_INTEGRATION "+JSON.stringify({
+    status:workerResponse.status,ok:workerResult.ok,
+    race:workerResult.data?.race,
+    count:workerResult.data?.count,
+    entries:workerResult.data?.entries?.length,
+    sample:workerResult.data?.entries?.slice(0,3)
+  }));
+  assert.equal(workerResponse.status,200,"Worker /entries must return successful JRA smartphone data");
+  assert.equal(workerResult.ok,true);
+  assert.equal(workerResult.data.race.raceName,"有馬記念");
+  assert.equal(workerResult.data.race.surface,"芝");
+  assert.equal(workerResult.data.race.distance,"2500m");
+  assert.equal(workerResult.data.race.startTime,"15:40");
+  assert.equal(workerResult.data.race.fieldSize,"16");
+  assert.equal(workerResult.data.race.cardCname,runnerCname);
+  assert.equal(workerResult.data.entries.length,16);
+  assert.ok(workerResult.data.entries.every(item=>item.name&&item.jockey));
+  console.log("PASS actual Worker /entries: mobile selector -> race card -> detailed CNAME -> 16/16 horses");
 })().catch(error=>{console.error(error);process.exitCode=1;});
