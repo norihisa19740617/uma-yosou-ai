@@ -4,29 +4,33 @@ const assert=require("node:assert/strict");
   const {parseJraRaceEntries}=await import("../cloudflare-worker/src/index.js");
   const base="https://app.jra.jp";
   const ua="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36";
-  const selector=await fetch(base+"/JRADB/accessD.html",{
-    method:"POST",
-    headers:{
-      "User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Origin":base,"Referer":"https://sp.jra.jp/",
-      "Content-Type":"application/x-www-form-urlencoded"
-    },
-    body:"cname="+encodeURIComponent("sw01dli00/80"),
-    signal:AbortSignal.timeout(15000)
-  });
-  const selectorHtml=new TextDecoder("shift_jis").decode(await selector.arrayBuffer());
-  assert.equal(selector.status,200);
-  const anchors=[...selectorHtml.matchAll(/<a\b[^>]*href=["']([^"']*CNAME=((?:sw|pw)01dde[^&"']+))["'][^>]*>([\s\S]*?)<\/a>/gi)];
-  const target=anchors.find(match=>{
-    const cname=match[2];
-    return cname.includes("20261227")&&/1120261227/.test(cname);
-  });
+  const headers={
+    "User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Origin":base,"Referer":"https://sp.jra.jp/",
+    "Content-Type":"application/x-www-form-urlencoded"
+  };
+  const post=async cname=>{
+    const response=await fetch(base+"/JRADB/accessD.html",{
+      method:"POST",headers,body:"cname="+encodeURIComponent(cname),
+      signal:AbortSignal.timeout(15000)
+    });
+    return {response,html:new TextDecoder("shift_jis").decode(await response.arrayBuffer())};
+  };
+  const first=await post("sw01dli00/F3");
+  assert.equal(first.response.status,200,"JRA mobile first selector step");
+  const followCname=[...first.html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]((?:sw|pw)01dli[^'"]+)['"]/gi)]
+    .map(m=>m[1]).find(value=>value==="sw01dli00/80");
+  assert.ok(followCname,"JRA mobile first selector did not return the actual 出馬表 menu CNAME");
+  const second=await post(followCname);
+  assert.equal(second.response.status,200,"JRA mobile race selector step");
+  const anchors=[...second.html.matchAll(/<a\b[^>]*href=["']([^"']*CNAME=((?:sw|pw)01dde[^&"']+))["'][^>]*>([\s\S]*?)<\/a>/gi)];
+  const target=anchors.find(match=>match[2].includes("20261227")&&/1120261227/.test(match[2]));
   assert.ok(target,"JRA mobile selector did not contain Nakayama 11R race-card link: "+
     JSON.stringify(anchors.map(m=>({cname:m[2],text:m[3].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim()}))));
   const cardCname=target[2];
   const linkText=target[3].replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ").trim();
   const anchorIndex=target.index;
-  const selectorContext=selectorHtml.slice(Math.max(0,anchorIndex-900),Math.min(selectorHtml.length,anchorIndex+1800));
+  const selectorContext=second.html.slice(Math.max(0,anchorIndex-900),Math.min(second.html.length,anchorIndex+1800));
   const entry=await fetch(base+"/JRADB/accessD.html?CNAME="+encodeURIComponent(cardCname),{
     headers:{"User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Referer":"https://sp.jra.jp/"},
     signal:AbortSignal.timeout(20000)
@@ -37,7 +41,8 @@ const assert=require("node:assert/strict");
     .slice(0,35).map(m=>m[0].replace(/\s+/g," ").slice(0,320));
   const classSamples=[...new Set([...entryHtml.matchAll(/class=["']([^"']*(?:race|dist|time|data)[^"']*)["']/gi)].map(m=>m[1]))].slice(0,50);
   console.log("JRA_MOBILE_SELECTOR_DIRECT_CARD "+JSON.stringify({
-    selectorStatus:selector.status,selectorBytes:selectorHtml.length,
+    firstStep:{status:first.response.status,bytes:first.html.length,followCname},
+    secondStep:{status:second.response.status,bytes:second.html.length},
     targetCname:cardCname,linkText,selectorContext,
     entryStatus:entry.status,entryBytes:entryHtml.length,
     parsed:{complete:parsed.complete,expected:parsed.expectedCount,parsed:parsed.parsedCount,
@@ -51,5 +56,5 @@ const assert=require("node:assert/strict");
   assert.ok(parsed.complete,"JRA smartphone card page did not parse 16 runners");
   assert.equal(parsed.entries.length,16);
   assert.ok(parsed.entries.every(item=>item.name&&item.jockey));
-  console.log("PASS JRA mobile selector directly exposes Nakayama 11R card CNAME and all 16 horses");
+  console.log("PASS JRA mobile two-step selector -> direct race card -> all 16 horses");
 })().catch(error=>{console.error(error);process.exitCode=1;});
