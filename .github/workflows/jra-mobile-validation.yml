@@ -23,6 +23,10 @@ on:
       - ".github/workflows/jra-mobile-validation.yml"
   workflow_dispatch:
 
+concurrency:
+  group: jra-mobile-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
