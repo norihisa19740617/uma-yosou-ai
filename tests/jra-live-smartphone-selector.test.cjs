@@ -23,16 +23,19 @@ const assert = require("node:assert/strict");
       });
       const html = response.ok ? new TextDecoder("shift_jis").decode(await response.arrayBuffer()) : "";
       const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)]
-        .map(match => new URL(match[1], base + "/").href).filter(url => new URL(url).origin === base).slice(0, 16);
+        .map(match => new URL(match[1], base + "/").href)
+        .filter(url => new URL(url).origin === base)
+        .sort((a,b) => Number(/top|menu|race|kaisai|sp/i.test(b)) - Number(/top|menu|race|kaisai|sp/i.test(a)))
+        .slice(0, 8);
       const scriptDiagnostics = [];
       for (const url of scripts) {
         try {
-          const scriptResponse = await fetch(url, {headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"},signal:AbortSignal.timeout(15000)});
+          const scriptResponse = await fetch(url, {headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"},signal:AbortSignal.timeout(10000)});
           const source = scriptResponse.ok ? await scriptResponse.text() : "";
-          const snippets = [...source.matchAll(/.{0,100}(?:accessD\\.html|accessS\\.html|CNAME|cname|doAction|開催情報|出馬表|para_sp|race_data|kaisai|ajax|json).{0,220}/gi)]
-            .slice(0, 80).map(match => match[0].replace(/\\s+/g," ").slice(0,360));
+          const snippets = [...source.matchAll(/.{0,100}(?:accessD\.html|accessS\.html|CNAME|cname|doAction|開催情報|出馬表|para_sp|race_data|kaisai|ajax|json).{0,220}/gi)]
+            .slice(0, 80).map(match => match[0].replace(/\s+/g," ").slice(0,360));
           const paraContexts = [...source.matchAll(/para_sp/gi)].slice(0, 30)
-            .map(match => source.slice(Math.max(0,match.index-500),Math.min(source.length,match.index+900)).replace(/\\s+/g," ").slice(0,1500));
+            .map(match => source.slice(Math.max(0,match.index-500),Math.min(source.length,match.index+900)).replace(/\s+/g," ").slice(0,1500));
           const dataEndpoints = [...new Set([...source.matchAll(/(?:url|src|dataUrl|ajaxUrl)\s*:\s*['"]([^'"]+)['"]/gi)].map(match=>match[1]))].slice(0,40);
           const ajaxContexts = ["data:{CNAME:'pw01iwtS3/CD'}","data:{CNAME:'pw01ivdS3/C8'}"]
             .map(key => { const index = source.indexOf(key); return index >= 0
