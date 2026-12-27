@@ -33,7 +33,7 @@ const assert = require("node:assert/strict");
       let payload = null, parseError = "";
       try { payload = JSON.parse(body); } catch(error) { parseError=String(error?.message||error).slice(0,180); }
       const info = Array.isArray(payload?.kaisai_info) ? payload.kaisai_info : [];
-      const meeting = info.find(item=>item?.jyoname==="中山" && String(item?.day||"").includes("12月27日"));
+      const meeting = info.find(item=>item?.jyoname==="中山");
       const race = Array.isArray(meeting?.race)
         ? meeting.race.find(item=>String(item?.race_no||"").replace(/^0+/,"")==="11") : null;
       return {base,status:response.status,bytes:bytes.byteLength,contentType:response.headers.get("content-type")||"",
