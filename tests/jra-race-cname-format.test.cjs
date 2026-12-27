@@ -30,8 +30,9 @@ for (const [cname, venue, date] of [
   assert.equal(match?.[1].slice(-2), venue);
   assert.equal(match?.[2], date);
 }
-assert.match(source, /\["sw01dli00\/F3",\s*"pw01dli00\/F3"\]/);
-const implementationPatternSource = source.match(/cname\.match\((\/\^.*?\/)\)/)?.[1];
+assert.ok(source.includes('postJraDb("sw01dli00/F3")') && source.includes("sw01dli00\\/80"),
+  "official mobile menu must follow the discovered sw01dli00/80 CNAME after the first selector POST");
+const implementationPatternSource = source.match(/cname\.match\((\/\^.*?01ddd.*?\/ )\)/)?.[1] || source.match(/cname\.match\((\/\^.*?01ddd.*?\/ )\)/)?.[1];
 assert.ok(implementationPatternSource, "開催CNAMEの実装パターンが見つかること");
 const implementationPattern = new RegExp(implementationPatternSource.slice(1, -1));
 for (const cname of [eventSelectionCname, legacyEventSelectionCname]) {
