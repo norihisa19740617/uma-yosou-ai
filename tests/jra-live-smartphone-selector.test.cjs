@@ -16,18 +16,18 @@ const assert = require("node:assert/strict");
   const seen=new Set();
   const diagnostics=[];
   let targetCname="";
-  while(queue.length && seen.size<10 && !targetCname){
+  while(queue.length && seen.size<6 && !targetCname){
     const cname=queue.shift();
     if(seen.has(cname)) continue;
     seen.add(cname);
     try{
       const response=await fetch(base+"/JRADB/accessD.html",{
         method:"POST",headers,body:"cname="+encodeURIComponent(cname),
-        signal:AbortSignal.timeout(15000)
+        signal:AbortSignal.timeout(8000)
       });
       const html=response.ok?new TextDecoder("shift_jis").decode(await response.arrayBuffer()):"";
       const found=extractCnames(html);
-      const target=found.find(value=>/^sw01ddd/.test(value)&&value.includes("20261227")&&/1120261227/.test(value));
+      const target=found.find(value=>/^sw01dd[de]/.test(value)&&value.includes("20261227")&&/1120261227/.test(value));
       diagnostics.push({input:cname,status:response.status,htmlLength:html.length,
         title:(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]?.replace(/<[^>]+>/g," ").trim()||"",
         foundCount:found.length,found:found.slice(0,24),target:target||"",
@@ -35,7 +35,7 @@ const assert = require("node:assert/strict");
           .slice(0,12).map(m=>m[0].replace(/\s+/g," ").slice(0,260))});
       if(target){targetCname=target;break;}
       for(const value of found){
-        if(/^sw01d(?:li|rl|de|dd)/i.test(value)&&!seen.has(value)&&queue.length<10) queue.push(value);
+        if(/^sw01d(?:li|rl)/i.test(value)&&!seen.has(value)&&queue.length<10) queue.push(value);
       }
     }catch(error){
       diagnostics.push({input:cname,error:String(error?.message||error).slice(0,220)});
