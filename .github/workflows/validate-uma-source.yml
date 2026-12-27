@@ -328,7 +328,8 @@ jobs:
               profileResponse.status + " " + profileBody.slice(0, 1200));
           }
           console.log("PASS live JRA profile identity via PR Worker: " + liveProfile.name +
-            " / " + liveProfile.runs.length + " past runs / source=" + liveProfile.sourceHost);
+            " / " + liveProfile.runs.length + " past runs / resolved CNAME=" +
+            liveProfile.resolvedProfileCname + " / source=" + liveProfile.sourceHost);
 
           
           const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
