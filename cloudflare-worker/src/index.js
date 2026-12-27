@@ -1475,7 +1475,7 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
-export { parseNetkeibaRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
+export { parseNetkeibaRaceEntries, parseJraRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
 
 export default {
   async fetch(request) {
