@@ -564,7 +564,7 @@ jobs:
           }
           function verifyLiveScores(label, profiles, targetDate, surface, distance) {
             const dom = {raceSurface:{value:surface},raceDistance:{value:String(distance)+"m"},raceDate:{value:targetDate},venue:{value:""},raceType:{value:"平場"},raceClass:{value:"1勝クラス"}};
-            const context = vm.createContext({Math,Number,Object,String,Array,
+            const context = vm.createContext({Math,Number,Object,String,Array,currentTrackKey:()=>"",
               adjustments:{g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1},
               defaultFieldValues:{ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7},
               $:id=>dom[id]});
