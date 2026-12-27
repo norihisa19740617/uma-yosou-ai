@@ -152,6 +152,9 @@ async function getRaceInfo(date, venue, raceNo) {
           method:"POST",
           headers:{
             ...headers,
+            "User-Agent":String(cname).startsWith("sw")
+              ? "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+              : headers["User-Agent"],
             "Origin":base,
             "Referer":base + "/",
             "Content-Type":"application/x-www-form-urlencoded"
@@ -175,9 +178,119 @@ async function getRaceInfo(date, venue, raceNo) {
       JSON.stringify({cname,failures}));
   }
 
-  // JRA公式では sw/pw の両接頭辞が使われる。開催選択ページのCNAME種別は ddd。
-  let meetingCname = "";
+  // 公式スマホ版の実際の二段階導線:
+  // POST sw01dli00/F3 -> menu CNAME sw01dli00/80 -> race-card CNAME sw01dde...
+  // race-card page -> "詳細出馬表" CNAME sw01ddd... (馬番・馬名・騎手の一覧)。
   const selectionDiagnostics = [];
+  try {
+    const firstSelector = await postJraDb("sw01dli00/F3");
+    const menuCname = [...firstSelector.html.matchAll(
+      /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi
+    )].map(match => match[1]).find(cname => /^sw01dli00\/80$/i.test(cname));
+    if (!menuCname) throw new Error("公式スマホ版の出馬表メニューCNAME sw01dli00/80 を確認できませんでした。");
+
+    const raceSelector = await postJraDb(menuCname);
+    const raceCardCnames = [...new Set([
+      ...[...raceSelector.html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01dde[^&"'<> \s]+)/gi)].map(match => match[1]),
+      ...[...raceSelector.html.matchAll(
+        /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]((?:sw|pw)01dde[^'"]+)['"]/gi
+      )].map(match => match[1])
+    ])];
+    const raceCardCname = raceCardCnames.find(cname => {
+      const match = cname.match(/^(?:sw|pw)01dde\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{2})(\d{8})\//);
+      return match && match[1] === wantedVenue && match[2] === wantedNumber && match[3] === compactDate;
+    });
+    if (!raceCardCname) {
+      throw new Error("公式スマホ版の開催選択画面で対象レースカードCNAMEを確認できませんでした: " +
+        JSON.stringify(raceCardCnames.slice(0, 20)));
+    }
+
+    let cardPage = null;
+    const cardPageFailures = [];
+    for (const base of jraRaceEntryBases(raceCardCname)) {
+      try {
+        const response = await fetchJraWithRetry(
+          base + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(raceCardCname),
+          {
+            headers:{
+              "User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36",
+              "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
+              "Referer":base + "/"
+            }
+          }
+        );
+        const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        if (!html.includes("titleRaceName") || !html.includes("shutubahyoToBtnArea")) {
+          throw new Error("JRA race-card page did not contain race metadata/detail-entry link");
+        }
+        cardPage = {html,base};
+        break;
+      } catch (error) {
+        cardPageFailures.push({host:new URL(base).hostname,error:String(error?.message || error).slice(0,140)});
+      }
+    }
+    if (!cardPage) throw new Error("JRA公式レースカードを取得できませんでした: " + JSON.stringify(cardPageFailures));
+
+    const runnerCnames = [...new Set([
+      ...[...cardPage.html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01ddd[^&"'<> \s]+)/gi)].map(match => match[1]),
+      ...[...cardPage.html.matchAll(
+        /doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]((?:sw|pw)01ddd[^'"]+)['"]/gi
+      )].map(match => match[1])
+    ])];
+    const runnerCname = runnerCnames.find(cname => {
+      const match = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{2})(\d{8})\//);
+      return match && match[1] === wantedVenue && match[2] === wantedNumber && match[3] === compactDate;
+    });
+    if (!runnerCname) {
+      throw new Error("JRA公式レースカードの「詳細出馬表」CNAMEを確認できませんでした: " +
+        JSON.stringify(runnerCnames.slice(0, 20)));
+    }
+
+    const titleMatch = cardPage.html.match(
+      /<span\b[^>]*class=["'][^"']*\btitleRaceName\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
+    );
+    const title = htmlText((titleMatch?.[1] || "").replace(/<img\b[^>]*>/gi, ""));
+    const conditionMatch = cardPage.html.match(
+      /<div\b[^>]*class=["'][^"']*\bkyosoJoken\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i
+    );
+    const conditionText = htmlText(conditionMatch?.[1] || "");
+    const distanceMatch = conditionText.match(/コース\s*([\d,]+)\s*m\s*(芝|ダート|障害|ダ)/);
+    if (!title || !distanceMatch) {
+      throw new Error("JRA公式レースカードからレース名・コース・距離を読み取れませんでした。");
+    }
+    const timeMatch = conditionText.match(/発走\s*(\d{1,2}):(\d{2})/);
+    const horseNumbers = [...cardPage.html.matchAll(
+      /<td\b[^>]*class=["'][^"']*\buban\b[^"']*["'][^>]*>([\s\S]*?)<\/td>/gi
+    )].map(match => htmlText(match[1])).filter(value => /^(?:[1-9]|1[0-8])$/.test(value));
+    const fieldSize = String(new Set(horseNumbers).size);
+    if (!Number(fieldSize)) throw new Error("JRA公式レースカードから出走頭数を確認できませんでした。");
+    const gradeMatch = cardPage.html.match(/icon_g([123])\.(?:gif|png|svg)/i);
+    const classification = gradeMatch
+      ? {type:"重賞",raceClass:"G" + gradeMatch[1]}
+      : classifyRace(title + " " + conditionText, cardPage.html);
+    const surface = distanceMatch[2] === "芝" ? "芝" :
+      distanceMatch[2] === "障害" ? "障害" : "ダート";
+    const raceId = compactDate + wantedVenue + wantedNumber;
+    return {
+      date, venue, raceNo, raceId, raceName:title,
+      surface, distance:distanceMatch[1].replace(/,/g, "") + "m",
+      startTime:timeMatch ? timeMatch[1].padStart(2, "0") + ":" + timeMatch[2] : "",
+      fieldSize,
+      type:classification.type, raceClass:classification.raceClass,
+      cardCname:runnerCname, raceCardCname,
+      source:cardPage.base + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(runnerCname),
+      fetchedAt:new Date().toISOString()
+    };
+  } catch (error) {
+    selectionDiagnostics.push({
+      selectorCname:"sw01dli00/F3 -> sw01dli00/80 -> race-card -> detailed entry",
+      fetchError:String(error?.message || error)
+    });
+  }
+
+  // 予備経路: 旧開催選択画面・PC版。現行スマホ版二段階導線が取得できない場合だけ使う。
+  let meetingCname = "";
   for (const selectorCname of ["sw01dli00/F3", "pw01dli00/F3"]) {
     let selectionHtml = "";
     try {
