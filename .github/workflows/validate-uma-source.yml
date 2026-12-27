@@ -242,20 +242,24 @@ jobs:
           }
           const currentSourceUrl = new URL(String(currentRacePayload.data?.source || ""));
           const sourceCname = new URLSearchParams(currentSourceUrl.search).get("CNAME") || "";
-          const currentCardCname = String(currentRacePayload.data?.cardCname || "");
+          const currentRaceCardCname = String(currentRacePayload.data?.raceCardCname || "");
+          const currentEntryCname = String(currentRacePayload.data?.cardCname || "");
           const mobileSourceHost = ["app.jra.jp","sp.jra.jp"].includes(currentSourceUrl.hostname);
           const officialJraSource = ["www.jra.go.jp","jra.jp","sp.jra.jp","app.jra.jp"].includes(currentSourceUrl.hostname) &&
             currentSourceUrl.pathname === "/JRADB/accessD.html";
-          if (!/^(?:sw|pw)01dde[0-9A-Za-z/]+$/.test(currentCardCname) ||
-              sourceCname !== currentCardCname || !officialJraSource ||
-              (currentCardCname.startsWith("sw") && !mobileSourceHost)) {
+          if (!/^(?:sw|pw)01dde[0-9A-Za-z/]+$/.test(currentRaceCardCname) ||
+              !/^(?:sw|pw)01ddd[0-9A-Za-z/]+$/.test(currentEntryCname) ||
+              sourceCname !== currentEntryCname || !officialJraSource ||
+              (currentEntryCname.startsWith("sw") && !mobileSourceHost)) {
             throw new Error("Current JRA source/CNAME priority mismatch: " + JSON.stringify({
-              cardCname:currentCardCname, sourceCname, source:currentSourceUrl.href
+              raceCardCname:currentRaceCardCname, entryCname:currentEntryCname,
+              sourceCname, source:currentSourceUrl.href
             }));
           }
-          console.log("PASS current JRA selector /race 2026-12-27 Nakayama 11R: " +
+          console.log("PASS current JRA smartphone selector /race 2026-12-27 Nakayama 11R: " +
             currentRacePayload.data.raceName + " / " + currentRacePayload.data.fieldSize +
-            " horses / card CNAME=" + currentCardCname + " / source=" + currentSourceUrl.hostname);
+            " horses / race-card CNAME=" + currentRaceCardCname +
+            " / detailed-entry CNAME=" + currentEntryCname + " / source=" + currentSourceUrl.hostname);
           const currentEntriesUrl = base + "/entries?date=2026-12-27&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const currentEntriesResponse = await fetch(currentEntriesUrl, { signal: AbortSignal.timeout(90000) });
           const currentEntriesBody = await currentEntriesResponse.text();
