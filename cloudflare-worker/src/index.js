@@ -1017,8 +1017,8 @@ function parseJraHorseProfile(html) {
   // Read the visible text between the horse-information title and profile
   // section as a final identity fallback; do not infer a name from the history.
   const flatProfileText=jraCellText(String(html)
-    .replace(/<script[\\s\\S]*?<\\/script>/gi," ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi," "));
+    .replace(/<script[\s\S]*?<\/script>/gi," ")
+    .replace(/<style[\s\S]*?<\/style>/gi," "));
   // Prefer the last visible title occurrence so a document title or navigation
   // label cannot be mistaken for the actual horse-information section.
   const infoStart=flatProfileText.lastIndexOf("競走馬情報");
