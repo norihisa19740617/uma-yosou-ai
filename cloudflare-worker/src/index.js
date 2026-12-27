@@ -1399,6 +1399,7 @@ async function getJraHorseProfiles(cnames) {
       let lastError="JRA公式プロフィールを取得できませんでした";
       const candidates=jraProfileCandidates(cname);
       const attemptedHosts=[];
+      let profileParseDiagnostics=null;
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
         const profileBases=jraProfileBases(candidate);
@@ -1425,6 +1426,19 @@ async function getJraHorseProfiles(cnames) {
             const parsed=parseJraHorseProfile(html);
             if(!parsed.name){
               lastError="競走馬名を確認できませんでした（"+new URL(profileBase).hostname+"）";
+              const visibleText=jraCellText(String(html)
+                .replace(/<script[\s\S]*?<\/script>/gi," ")
+                .replace(/<style[\s\S]*?<\/style>/gi," "));
+              const infoIndex=visibleText.lastIndexOf("競走馬情報");
+              const profileIndex=infoIndex>=0
+                ? visibleText.indexOf("プロフィール",infoIndex+"競走馬情報".length) : -1;
+              profileParseDiagnostics={
+                host:new URL(profileBase).hostname,htmlLength:html.length,
+                hasJapaneseMarker:infoIndex>=0,hasProfileMarker:profileIndex>infoIndex,
+                visibleTextStart:visibleText.slice(0,240),
+                infoSection:infoIndex>=0
+                  ? visibleText.slice(infoIndex,profileIndex>infoIndex?profileIndex:infoIndex+240).slice(0,300) : ""
+              };
               break;
             }
             if(!parsed.runs.length){
@@ -1441,7 +1455,8 @@ async function getJraHorseProfiles(cnames) {
         }
         }
       }
-      return {ok:false,profileCname:cname,error:lastError,attemptedHosts};
+      return {ok:false,profileCname:cname,error:lastError,attemptedHosts,
+        ...(profileParseDiagnostics?{profileParseDiagnostics}:{})};
     }));
     results.push(...fetched);
     if(i+4<valid.length)await new Promise(resolve=>setTimeout(resolve,800));
