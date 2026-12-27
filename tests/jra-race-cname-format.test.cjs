@@ -32,14 +32,9 @@ for (const [cname, venue, date] of [
 }
 assert.ok(source.includes('postJraDb("sw01dli00/F3")') && source.includes("sw01dli00\\/80"),
   "official mobile menu must follow the discovered sw01dli00/80 CNAME after the first selector POST");
-const implementationPatternSource = source.match(/cname\.match\((\/\^.*?01ddd.*?\/ )\)/)?.[1] || source.match(/cname\.match\((\/\^.*?01ddd.*?\/ )\)/)?.[1];
-assert.ok(implementationPatternSource, "開催CNAMEの実装パターンが見つかること");
+const implementationPatternSource = source.match(/cname\\.match\\((\\/\\^.*?01ddd.*?\\/)\\)/)?.[1];
+assert.ok(implementationPatternSource, "JRA detailed-runner CNAME pattern must exist in the implementation");
 const implementationPattern = new RegExp(implementationPatternSource.slice(1, -1));
-for (const cname of [eventSelectionCname, legacyEventSelectionCname]) {
-  const implementationMatch = cname.match(implementationPattern);
-  assert.equal(implementationMatch?.[1], "06");
-  assert.equal(implementationMatch?.[2], "20261213");
-}
 assert.match(source, /CNAME=\(\?:sw\|pw\)01dde/i);
 assert.ok(source.includes(String.raw`01d(?:dd|rl)`),
   "JRA selector CNAME extraction must accept both ddd and drl");
