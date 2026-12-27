@@ -1013,7 +1013,18 @@ function parseJraHorseProfile(html) {
   const mobileNameBlock=classElementBlock(html,"div","bameiSection");
   const mobileNameText=jraCellText(mobileNameBlock);
   const mobileName=mobileNameText.match(/^([^A-Za-z（(]+)/)?.[1]?.trim()||"";
-  const name=japaneseName?.[1]?.trim()||mobileName;
+  // JRA has served the same profile with different heading/container markup.
+  // Read the visible text between the horse-information title and profile
+  // section as a final identity fallback; do not infer a name from the history.
+  const flatProfileText=jraCellText(html);
+  const infoStart=flatProfileText.indexOf("競走馬情報");
+  const profileStart=infoStart>=0
+    ? flatProfileText.indexOf("プロフィール",infoStart+"競走馬情報".length) : -1;
+  const flatInfoText=infoStart>=0&&profileStart>infoStart
+    ? flatProfileText.slice(infoStart+"競走馬情報".length,profileStart)
+        .replace(/放牧|現役|抹消/g," ").trim() : "";
+  const flatName=flatInfoText.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/)?.[1]?.trim()||"";
+  const name=japaneseName?.[1]?.trim()||mobileName||flatName;
   return {name,runs};
 }
 function jraMarginLengths(value) {
