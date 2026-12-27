@@ -120,5 +120,15 @@ const assert=require("node:assert/strict");
   assert.equal(workerResult.data.race.cardCname,runnerCname);
   assert.equal(workerResult.data.entries.length,16);
   assert.ok(workerResult.data.entries.every(item=>item.name&&item.jockey));
+  const [identityProfile]=await workerModule.getJraHorseProfiles(["sj01ude102022106394/BB"]);
+  console.log("JRA_PROFILE_NAME_LIVE_CHECK "+JSON.stringify({
+    ok:identityProfile.ok,name:identityProfile.name,profileCname:identityProfile.profileCname,
+    resolvedProfileCname:identityProfile.resolvedProfileCname,sourceHost:identityProfile.sourceHost,
+    runCount:identityProfile.runs?.length,error:identityProfile.error||""
+  }));
+  assert.equal(identityProfile.ok,true);
+  assert.equal(identityProfile.name,"クラスペディア");
+  assert.ok(identityProfile.runs.length>0);
   console.log("PASS actual Worker /entries: mobile selector -> race card -> detailed CNAME -> 16/16 horses");
+  console.log("PASS actual Worker profile parser: JRA CNAME -> クラスペディア + past-run history");
 })().catch(error=>{console.error(error);process.exitCode=1;});
