@@ -1364,8 +1364,9 @@ async function enrichJraHorseMargins(profiles) {
 }
 function jraProfileCandidates(cname) {
   // Mobile and desktop profile IDs are not mechanically interchangeable.
-  // Use only independently verified aliases; otherwise retain the supplied ID.
-  return [...new Set([...(JRA_PROFILE_ALTERNATES.get(cname)||[]),cname])];
+  // Keep the supplied smartphone ID first; use only independently verified aliases as fallback.
+  const aliases=JRA_PROFILE_ALTERNATES.get(cname)||[];
+  return [...new Set(cname.startsWith("sj01ude")?[cname,...aliases]:[...aliases,cname])];
 }
 function jraProfileBases(candidate) {
   return candidate.startsWith("sj01ude")
@@ -1387,7 +1388,10 @@ const JRA_PROFILE_ALTERNATES = new Map([
   ["pw01dud102022106610/8D", ["sj01ude102022106610/02"]],
   ["pw01dud102022100490/11", ["sj01ude002022100490/9F"]],
   ["pw01dud102020103876/1C", ["sj01ude002020103876/AA"]],
-  ["pw01dud102023104015/54", ["sj01ude002023104015/E2"]]
+  ["pw01dud102023104015/54", ["sj01ude002023104015/E2"]],
+  // クラスペディア: both CNAMEs were independently read from the official
+  // 2026-12-13 Capella Stakes mobile and PC result pages for the same horse.
+  ["sj01ude102022106394/BB", ["pw01dud102022106394/46"]]
 ]);
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
