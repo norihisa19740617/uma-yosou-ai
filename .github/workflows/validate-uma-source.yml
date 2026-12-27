@@ -606,7 +606,6 @@ jobs:
             if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
           }
           verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200);
-          verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200);
           verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200);
           // PDF is a last-resort fallback: validate it only after mobile/PC profile and result data
           // have been retrieved, matched and applied to the app scoring helpers.
