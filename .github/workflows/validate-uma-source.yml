@@ -186,8 +186,13 @@ jobs:
                     /^(app\.js|index\.html|sw\.js|manifest\.webmanifest|wrangler\.toml|cloudflare-worker\/)/.test(file.filename || ""));
                   if (!["ahead", "identical"].includes(comparison.status)) selected = null;
                   else if (deploymentAffecting) {
+                    const changedFiles = (comparison.files || [])
+                      .filter(file => /^(app\.js|index\.html|sw\.js|manifest\.webmanifest|wrangler\.toml|cloudflare-worker\/)/.test(file.filename || ""))
+                      .map(file => file.filename);
                     console.warn("Preview commit " + selected.commit_hash +
-                      " predates deployable PR changes; continuing only to run strict live runtime checks against the available preview URL.");
+                      " predates deployable PR changes; refusing stale preview and waiting for an exact-head deployment. Changed files: " +
+                      JSON.stringify(changedFiles));
+                    selected = null;
                   }
                 }
                 if (selected?.deployment_urls?.length) {
