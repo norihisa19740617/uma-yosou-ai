@@ -1,0 +1,67 @@
+const assert = require("node:assert/strict");
+
+(async () => {
+  const date = "2026-12-27";
+  const compactDate = date.replace(/-/g, "");
+  const wantedVenue = "06";
+  const selectors = ["sw01dli00/F3", "pw01dli00/F3"];
+  const results = [];
+  const failures = [];
+  for (const selector of selectors) {
+    const bases = selector.startsWith("sw")
+      ? ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"]
+      : ["https://jra.jp", "https://www.jra.go.jp"];
+    for (const base of bases) {
+      try {
+        const response = await fetch(base + "/JRADB/accessD.html", {
+          method: "POST",
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
+            "Origin": base,
+            "Referer": base + "/",
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: "cname=" + encodeURIComponent(selector),
+          signal: AbortSignal.timeout(30000)
+        });
+        if (!response.ok) {
+          failures.push({selector,host:base,status:response.status});
+          continue;
+        }
+        const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        const cnames = [
+          ...[...html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m => m[1]),
+          ...[...html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl)[^&"'<>\s]+)/gi)].map(m => m[1])
+        ];
+        const matched = cnames.find(cname => {
+          const event = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}\d{2}(\d{8})\//) ||
+            cname.match(/^(?:sw|pw)01drl(\d{4})\d{8}(\d{8})\//);
+          if (!event) return false;
+          const venue = cname.includes("01drl") ? event[1].slice(-2) : event[1];
+          return venue === wantedVenue && event[2] === compactDate;
+        });
+        const row = {selector,host:base,htmlLength:html.length,cnameCount:cnames.length,
+          matchedCname:matched||"",mobileCname:matched?.startsWith("sw")||false,
+          sample:cnames.slice(0,8)};
+        results.push(row);
+        if (matched) break;
+      } catch (error) {
+        failures.push({selector,host:base,error:String(error?.message||error).slice(0,180)});
+      }
+    }
+  }
+  const found = results.find(item => item.matchedCname);
+  assert.ok(found, "JRA official selector did not expose 2026-12-27 Nakayama CNAME: " + JSON.stringify({results,failures}));
+  const mobile = results.find(item => item.matchedCname && item.mobileCname && ["https://app.jra.jp","https://sp.jra.jp"].includes(item.host));
+  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({results,failures,mobileSelectorMatched:!!mobile,selected:found}));
+  if (!mobile) {
+    console.warn("UNVERIFIED: the current selector did not expose a smartphone CNAME on app.jra.jp/sp.jra.jp; desktop official fallback was used.");
+  } else {
+    console.log("PASS JRA smartphone current selector: " + mobile.host + " " + mobile.matchedCname);
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
