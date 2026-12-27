@@ -334,3 +334,13 @@
 - 検証ワークフローの修正過程で、最初のVM抽出範囲に想定ペース・ペース影響関数等の依存関数が含まれず、テストハーネスが失敗した。実コード側の採点ロジックは変更せず、必要な関数範囲と馬場情報なし時の開催キーstubを検証VMへ追加して解消。最終検証ではJRA実取得からスコア比較まで成功。
 - 最新全体PR Actions run #52108361444 はsuccess。JRAスマホ出馬表・履歴取得run #52108361363 もsuccess。大規模複数年バックテストは手動実行条件のため今回も未実行（skipped）。
 - 変更範囲は検証ワークフローと本台帳のみ。採点ロジック・本番Workerは変更なし。PR #5は未マージ。
+
+
+## 2026-12-27 — Lap-history diagnostic test expected the wrong controlled delta
+
+- Symptom: New live JRA lap-history diagnostic failed on the first Capella runner even though all result rows were fetched and matched. The assertion expected a +0.5-second change in `closingDelta`.
+- Root cause: The controlled probe increases each of the final three race lap splits by 0.1 seconds (+0.3 total) and the horse's individual last-3F by 0.5 seconds. Since `closingDelta = horseLast3F - raceLate3F`, the correct net change is +0.2 seconds, not +0.5.
+- Fix: Correct the test expectation to +0.2 seconds. Production scoring code remains unchanged.
+- Regression: The live validation must confirm that JRA lap/last-3F diagnostics respond to the controlled input change while the production UMA score remains unchanged. This explicitly records that lap/last-3F metrics are currently diagnostic/display-only pending an independent chronological backtest.
+- First failed run: Actions #822, run `52113529353`. The failure was in the new test expectation, not JRA retrieval; live coverage completed for both races before the assertion.
+- Status: Corrected workflow assertion committed as `bd87f61703b5d88567a9d93c09824c1cf27672f9`; rerun verification pending.
