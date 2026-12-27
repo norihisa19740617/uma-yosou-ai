@@ -311,6 +311,25 @@ jobs:
           console.log("PASS current JRA selector /entries 2026-12-27 Nakayama 11R: " +
             currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
 
+          // Live regression for the exact profile that previously returned HTTP 200
+          // without a parsed identity. The official page currently identifies
+          // クラスペディア and lists 18 past runs; verify through this PR Worker.
+          const profileUrl = base + "/profiles?cname=" +
+            encodeURIComponent("sj01ude102022106394/BB");
+          const profileResponse = await fetch(profileUrl, { signal:AbortSignal.timeout(120000) });
+          const profileBody = await profileResponse.text();
+          let profilePayload = null;
+          try { profilePayload = JSON.parse(profileBody); } catch {}
+          const liveProfile = profilePayload?.data?.profiles?.[0];
+          if (!profileResponse.ok || !profilePayload?.ok || liveProfile?.ok !== true ||
+              liveProfile.name !== "クラスペディア" ||
+              !Array.isArray(liveProfile.runs) || liveProfile.runs.length < 1) {
+            throw new Error("Live JRA profile identity regression failed for クラスペディア: HTTP " +
+              profileResponse.status + " " + profileBody.slice(0, 1200));
+          }
+          console.log("PASS live JRA profile identity via PR Worker: " + liveProfile.name +
+            " / " + liveProfile.runs.length + " past runs / source=" + liveProfile.sourceHost);
+
           
           const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
