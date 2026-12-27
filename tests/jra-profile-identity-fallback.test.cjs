@@ -12,7 +12,7 @@ const assert = require("node:assert/strict");
       <td>1着 1人気 1:34.5 480kg 55.0</td>
     </tr></table>`;
   const pageWithoutName = historyTable;
-  const pageWithName = `<h1>競走馬情報</h1><h2>テストホース</h2>${historyTable}`;
+  const pageWithName = `<h1>競走馬情報</h1><div class="bamei">テストホース</div><div>Craspedia(JPN)</div><p>放牧</p><h2>プロフィール</h2>${historyTable}`;
 
   global.TextDecoder = class {
     decode(bytes) { return Buffer.from(bytes).toString("utf8"); }
