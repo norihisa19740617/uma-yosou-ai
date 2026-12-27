@@ -159,7 +159,14 @@ async function getRaceInfo(date, venue, raceNo) {
           body:"cname=" + encodeURIComponent(cname)
         });
         const bytes = await response.arrayBuffer();
-        return { html:new TextDecoder("shift_jis").decode(bytes), base };
+        const html=new TextDecoder("shift_jis").decode(bytes);
+        // Some JRA hosts return an HTTP-200 parameter-error page for a CNAME
+        // they do not serve. Treat a page without usable JRA race links as a
+        // host mismatch and continue to the next official host.
+        const hasJraLinks=/doAction\\s*\\(\\s*['"]\\/JRADB\\/accessD\\.html['"]\\s*,\\s*['"](?:sw|pw)01d/i.test(html) ||
+          /(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl|de)[^&"'<>\\s]+)/i.test(html);
+        if(!hasJraLinks)throw new Error("JRA公式の開催・レースCNAMEを確認できない応答でした。");
+        return { html, base };
       } catch (error) {
         failures.push({host:new URL(base).hostname,error:String(error?.message || error).slice(0,120)});
       }
