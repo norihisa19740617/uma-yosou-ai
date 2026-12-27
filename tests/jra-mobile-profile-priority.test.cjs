@@ -5,8 +5,12 @@ const assert = require("node:assert/strict");
 
   const desktopProfileCname = "pw01dud102026100001/01";
   const mobileProfileCname = "sj01ude102023110090/1C";
+  const verifiedCraspediaMobile = "sj01ude102022106394/BB";
+  const verifiedCraspediaPc = "pw01dud102022106394/46";
   assert.deepEqual(jraProfileCandidates(desktopProfileCname), [desktopProfileCname],
     "desktop profile IDs must not be converted into guessed smartphone IDs");
+  assert.deepEqual(jraProfileCandidates(verifiedCraspediaMobile), [verifiedCraspediaMobile, verifiedCraspediaPc],
+    "verified smartphone profile CNAME must be attempted before its independently confirmed PC alias");
   assert.deepEqual(jraProfileBases(mobileProfileCname), ["https://app.jra.jp", "https://sp.jra.jp", "https://www.jra.go.jp"],
     "verified smartphone profiles must use app.jra.jp first");
   assert.deepEqual(jraProfileBases(desktopProfileCname), ["https://jra.jp", "https://www.jra.go.jp"],
