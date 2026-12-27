@@ -49,23 +49,43 @@ const assert=require("node:assert/strict");
     if(entry)break;
   }
   assert.ok(entry,"JRA race-card page GET failed on mobile hosts: "+JSON.stringify(entryAttempts));
-  const parsed=parseJraRaceEntries(entryHtml,16);
   const entryCnames=[...new Set([
     ...[...entryHtml.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m=>m[1]),
     ...[...entryHtml.matchAll(/CNAME=((?:sw|pw)01d[a-z0-9]+\/[a-z0-9]+)/gi)].map(m=>m[1])
   ])];
+  const runnerCname=entryCnames.find(value=>/^sw01ddd/.test(value)&&value.includes("20261227")&&/1120261227/.test(value));
   const cardButtonIndex=entryHtml.indexOf("shutubahyoToBtnArea");
   const cardButtonContext=cardButtonIndex>=0?entryHtml.slice(Math.max(0,cardButtonIndex-500),cardButtonIndex+1800):"";
   const horseAnchorSamples=[...entryHtml.matchAll(/<a\b[^>]*href=["'][^"']*accessU\.html[^"']*["'][^>]*>[\s\S]*?<\/a>/gi)]
     .slice(0,25).map(m=>m[0].replace(/\s+/g," ").slice(0,500));
+  assert.ok(runnerCname,"JRA race-card page did not expose the detailed runner-table CNAME: "+JSON.stringify(entryCnames));
+  let runnerResponse=null,runnerHtml="",runnerHost="";
+  const runnerAttempts=[];
+  for(const host of ["https://app.jra.jp","https://sp.jra.jp"]){
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        const response=await fetch(host+"/JRADB/accessD.html?CNAME="+encodeURIComponent(runnerCname),{
+          headers:{"User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Referer":host+"/"},
+          signal:AbortSignal.timeout(12000)
+        });
+        const html=response.ok?new TextDecoder("shift_jis").decode(await response.arrayBuffer()):"";
+        runnerAttempts.push({host,attempt:attempt+1,status:response.status,htmlLength:html.length});
+        if(response.ok&&html.length>5000){runnerResponse=response;runnerHtml=html;runnerHost=host;break;}
+      }catch(error){runnerAttempts.push({host,attempt:attempt+1,error:String(error?.message||error).slice(0,120)});}
+      await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    }
+    if(runnerResponse)break;
+  }
+  assert.ok(runnerResponse,"JRA detailed runner page GET failed: "+JSON.stringify(runnerAttempts));
+  const parsed=parseJraRaceEntries(runnerHtml,16);
   const metadataSnippets=[...entryHtml.matchAll(/.{0,120}(?:有馬記念|2026年12月27日|芝|ダート|発走|m\s|頭).{0,180}/gi)]
     .slice(0,35).map(m=>m[0].replace(/\s+/g," ").slice(0,320));
   const classSamples=[...new Set([...entryHtml.matchAll(/class=["']([^"']*(?:race|dist|time|data)[^"']*)["']/gi)].map(m=>m[1]))].slice(0,50);
   console.log("JRA_MOBILE_SELECTOR_DIRECT_CARD "+JSON.stringify({
     firstStep:{status:first.response.status,bytes:first.html.length,followCname},
     secondStep:{status:second.response.status,bytes:second.html.length},
-    targetCname:cardCname,linkText,selectorContext,entryCnames,cardButtonContext,horseAnchorSamples,
-    entryStatus:entry.status,entryHost,entryAttempts,entryBytes:entryHtml.length,
+    targetCname:cardCname,runnerCname,linkText,selectorContext,entryCnames,cardButtonContext,horseAnchorSamples,
+    entryStatus:entry.status,entryHost,entryAttempts,entryBytes:entryHtml.length,runnerStatus:runnerResponse.status,runnerHost,runnerAttempts,runnerBytes:runnerHtml.length,
     parsed:{complete:parsed.complete,expected:parsed.expectedCount,parsed:parsed.parsedCount,
       candidateRows:parsed.candidateRows,skipped:parsed.skipped,duplicates:parsed.duplicates,
       sample:parsed.entries.slice(0,3)},
@@ -73,9 +93,9 @@ const assert=require("node:assert/strict");
     classSamples,metadataSnippets
   }));
   assert.equal(entry.status,200);
-  assert.ok(entryHtml.includes("有馬記念")&&entryHtml.includes("2026年12月27日"));
+  assert.ok(entryHtml.includes("有馬記念")&&entryHtml.includes("2026年12月27日")&&entryHtml.includes("2500m"));
   assert.ok(parsed.complete,"JRA smartphone card page did not parse 16 runners");
   assert.equal(parsed.entries.length,16);
   assert.ok(parsed.entries.every(item=>item.name&&item.jockey));
-  console.log("PASS JRA mobile two-step selector -> direct race card -> all 16 horses");
+  console.log("PASS JRA mobile two-step selector -> race card -> detailed CNAME -> all 16 horses");
 })().catch(error=>{console.error(error);process.exitCode=1;});
