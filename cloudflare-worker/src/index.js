@@ -1002,7 +1002,7 @@ function parseJraHorseProfile(html) {
   const horseHeading=horseHeadingIndex>=0?headings[horseHeadingIndex]:"";
   const sameHeadingName=horseHeading.includes("競走馬情報")
     ? horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim() : "";
-  const nonHorseNameHeading=/^(?:競走馬情報|プロフィール|レーティング|賞金|出走レース(?:\\s+開く)?|レース成績(?:\\s+開く)?|コース別成績(?:\\s+開く)?|馬場状態別成績(?:\\s+開く)?|距離別成績(?:\\s+開く)?|人気順別成績(?:\\s+開く)?|出走・出馬投票履歴)$/;
+  const nonHorseNameHeading=/^(?:競走馬情報|プロフィール|レーティング|賞金|出走レース(?:\s+開く)?|レース成績(?:\s+開く)?|コース別成績(?:\s+開く)?|馬場状態別成績(?:\s+開く)?|距離別成績(?:\s+開く)?|人気順別成績(?:\s+開く)?|出走・出馬投票履歴)$/;
   const nextHeadingName=horseHeadingIndex>=0
     ? headings.slice(horseHeadingIndex+1).find(value=>value&&!nonHorseNameHeading.test(value)&&!/^[A-Za-z]/.test(value))||"" : "";
   const horseInfoBlock=html.match(/<h[1-6]\b[^>]*>[\s\S]*?競走馬情報[\s\S]*?<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b[^>]*>[\s\S]*?プロフィール|$)/i);
