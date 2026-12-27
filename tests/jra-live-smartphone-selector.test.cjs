@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
   // than the live smartphone selector. Inspect the actual mobile home documents
   // and their referenced scripts before concluding that no mobile route exists.
   const mobileHomeDiagnostics = [];
-  for (const base of ["https://app.jra.jp", "https://sp.jra.jp"]) {
+  for (const base of ["https://sp.jra.jp"]) {
     try {
       const response = await fetch(base + "/", {
         headers: {
@@ -26,7 +26,7 @@ const assert = require("node:assert/strict");
         .map(match => new URL(match[1], base + "/").href)
         .filter(url => new URL(url).origin === base)
         .sort((a,b) => Number(/top|menu|race|kaisai|sp/i.test(b)) - Number(/top|menu|race|kaisai|sp/i.test(a)))
-        .slice(0, 8);
+        .slice(0, 2);
       const scriptDiagnostics = [];
       for (const url of scripts) {
         try {
@@ -84,6 +84,32 @@ const assert = require("node:assert/strict");
     let parseError = "";
     try { payload = JSON.parse(body); } catch (error) { parseError = String(error?.message || error).slice(0,240); }
     const info = Array.isArray(payload?.kaisai_info) ? payload.kaisai_info : [];
+    const targetMeeting = info.find(item => item?.jyoname === "中山" && item?.day === "12月27日");
+    const targetRace = Array.isArray(targetMeeting?.race)
+      ? targetMeeting.race.find(item => String(item?.race_no || "").replace(/^0+/,"") === "11")
+      : null;
+    let targetEntry = null;
+    if (typeof targetRace?.para_sp === "string" && targetRace.para_sp) {
+      try {
+        const entryResponse = await fetch(base + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(targetRace.para_sp), {
+          headers: {
+            "User-Agent":"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36",
+            "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer":base + "/"
+          },
+          signal:AbortSignal.timeout(20000)
+        });
+        const entryHtml = entryResponse.ok ? new TextDecoder("shift_jis").decode(await entryResponse.arrayBuffer()) : "";
+        targetEntry = {
+          status:entryResponse.status, url:entryResponse.url, cname:targetRace.para_sp,
+          htmlLength:entryHtml.length, raceName:targetRace.race_name || "",
+          horseProfileLinks:[...entryHtml.matchAll(/accessU\\.html/gi)].length,
+          hasExpectedRaceName:entryHtml.includes(targetRace.race_name || "有馬記念")
+        };
+      } catch (error) {
+        targetEntry = {cname:targetRace.para_sp,error:String(error?.message || error).slice(0,240)};
+      }
+    }
     const samples = info.slice(0,12).map(item => ({
       keys:Object.keys(item || {}),
       dateFields:Object.fromEntries(Object.entries(item || {}).filter(([key,value]) =>
@@ -97,7 +123,7 @@ const assert = require("node:assert/strict");
       status:response.status, finalUrl:response.url, bytes:bytes.byteLength,
       contentType:response.headers.get("content-type") || "",
       parseError, topKeys:payload && Object.keys(payload),
-      kaisaiInfoCount:info.length, samples
+      kaisaiInfoCount:info.length, targetMeeting:targetMeeting ? {jyoname:targetMeeting.jyoname,day:targetMeeting.day,kai:targetMeeting.kai} : null, targetRace:targetRace ? {race_no:targetRace.race_no,race_name:targetRace.race_name,para_sp:targetRace.para_sp} : null, targetEntry, samples
     };
   } catch (error) {
     mobileKaisaiJsonDiagnostic = {error:String(error?.message || error).slice(0,300)};
