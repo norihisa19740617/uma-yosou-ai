@@ -288,7 +288,7 @@ jobs:
             currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
 
           
-const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const raceUrl = base + "/race?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
           const raceResponse = await fetch(raceUrl, { signal: AbortSignal.timeout(60000) });
           const raceBody = await raceResponse.text();
           let racePayload = null;
