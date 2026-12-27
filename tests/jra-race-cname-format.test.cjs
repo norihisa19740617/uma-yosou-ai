@@ -32,9 +32,25 @@ for (const [cname, venue, date] of [
 }
 assert.ok(source.includes('postJraDb("sw01dli00/F3")') && source.includes("sw01dli00\\/80"),
   "official mobile menu must follow the discovered sw01dli00/80 CNAME after the first selector POST");
-const implementationPatternSource = source.match(/cname\\.match\\((\\/\\^.*?01ddd.*?\\/)\\)/)?.[1];
+const implementationPatternSource = source.match(/cname\.match\((\/\^.*?01ddd.*?\/)\)/)?.[1];
 assert.ok(implementationPatternSource, "JRA detailed-runner CNAME pattern must exist in the implementation");
 const implementationPattern = new RegExp(implementationPatternSource.slice(1, -1));
+for (const cname of [eventSelectionCname, legacyEventSelectionCname]) {
+  const implementationMatch = cname.match(implementationPattern);
+  assert.equal(implementationMatch?.[1], "06");
+  assert.equal(implementationMatch?.[2], "11");
+  assert.equal(implementationMatch?.[3], "20261213");
+}
+const currentMobileCardCname = "sw01dde0106202605081120261227/60";
+const mobileCardPattern = /^(?:sw|pw)01dde\d{2}(\d{2})\d{4}\d{2}\d{2}(\d{2})(\d{8})\//;
+const mobileCardMatch = currentMobileCardCname.match(mobileCardPattern);
+assert.equal(mobileCardMatch?.[1], "06");
+assert.equal(mobileCardMatch?.[2], "11");
+assert.equal(mobileCardMatch?.[3], "20261227");
+assert.ok(source.includes('postJraDb("sw01dli00/F3")') && source.includes("sw01dli00\\/80"),
+  "official mobile menu must follow the discovered sw01dli00/80 CNAME after the first selector POST");
+assert.ok(source.includes("01dde") && source.includes("01ddd"),
+  "race-card and detailed-runner CNAMEs must both be parsed");
 assert.match(source, /CNAME=\(\?:sw\|pw\)01dde/i);
 assert.ok(source.includes(String.raw`01d(?:dd|rl)`),
   "JRA selector CNAME extraction must accept both ddd and drl");
