@@ -1410,10 +1410,12 @@ async function getJraHorseProfiles(cnames) {
             if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
             const response=await fetch(profileBase+"/JRADB/accessU.html?CNAME="+encodeURIComponent(candidate),{
               headers:{
-                "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "User-Agent":candidate.startsWith("sj01ude")
+                  ? "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+                  : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                 "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                 "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-                "Referer":profileBase+"/"
+                "Referer":candidate.startsWith("sj01ude")?"https://sp.jra.jp/":profileBase+"/"
               },
               cf:{cacheTtl:0,cacheEverything:false}
             });
