@@ -43,11 +43,11 @@ const assert = require("node:assert/strict");
         }
         const html = new TextDecoder("shift_jis").decode(await response.arrayBuffer());
         const cnames = extractCnames(html);
-        const linkSamples = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
-          .map(match => ({href:match[1].slice(0,220),text:match[2].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,90)}))
+        const linkSamples = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+          .map(match => ({href:match[1].slice(0,220),text:match[2].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,90)}))
           .filter(item => /中山|開催|レース|出馬表/.test(item.text) || /CNAME|doAction/i.test(item.href)).slice(0,30);
         const relevantText = [...html.matchAll(/.{0,100}(?:中山|開催・レース選択|12月27日|11レース).{0,160}/g)]
-          .slice(0,12).map(match => match[0].replace(/\\s+/g," ").slice(0,260));
+          .slice(0,12).map(match => match[0].replace(/\s+/g," ").slice(0,260));
         const followups = [];
         for (const candidate of [...new Set(cnames)].filter(value => /^(?:sw|pw)01dli/.test(value))) {
           const followUrl = base + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(candidate);
