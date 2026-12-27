@@ -259,3 +259,12 @@
 - 現行出馬表：2026-12-27中山11R有馬記念、公式CNAME `sw01ddd0106202605081120261227/9A` を使用し、JRA公式スマートフォンページ `app.jra.jp` から馬番・馬名・騎手を16/16解析。馬番重複・馬名/騎手空欄なし。取得例：1 クロワデュノール／C.デムーロ、16 ゴリアット／C.スミヨン。
 - 注意：このテストはJRA公式スマートフォンページの直接取得とWorkerパーサーを検証したもの。CloudflareプレビューWorkerの `/race`・`/entries` 経由で同じ16頭が返ること、およびアプリ画面への反映は別途確認が必要。
 - 旧ワークフローが0 jobsで失敗する問題は未解決。独立ワークフローにactionlintを追加し、旧ワークフローの構文・定義エラーを特定する。PR #5は未マージ、本番Workerは未変更。
+
+
+## 2026-12-27 — 旧JRA検証ワークフローの0 jobs原因を特定・修正
+
+- actionlintを独立JRA検証ワークフローに追加して旧ワークフローを解析。
+- 原因確定：`.github/workflows/validate-uma-source.yml` のJRAプレビュー検証用 `run: |` ブロック内、2026-12-13レース取得処理の `const raceUrl` 1行だけインデントが欠落していた。その行でYAMLブロックが終了した扱いとなり、次のJavaScript行の `&venue=...` の `:` 等をYAMLとして解釈して構文エラーになっていた。
+- actionlintの実エラー：`validate-uma-source.yml:291:60: could not parse as YAML: could not find expected ':'`。これがGitHub Actionsでジョブ0件・即時failureとなっていた原因。
+- 修正：該当行を同じrunブロックの他のJavaScript行と同じインデントに修正。次のactionlint実行でワークフロー全体の構文検証を行う。
+- 重要：これまでの0 jobsはJRA取得失敗でもRunner障害でもなく、ワークフローYAMLの構文不備。現行出馬表16/16解析と過去2レースのJRAスマートフォン結果・プロフィール取得は、独立ワークフローで既に成功確認済み。
