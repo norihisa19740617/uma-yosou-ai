@@ -10,6 +10,12 @@ function jraRaceResultBases(cname) {
     ? ["https://app.jra.jp","https://sp.jra.jp",JRA_RESULT_BASE,JRA_BASE]
     : [JRA_RESULT_BASE,JRA_BASE];
 }
+function jraRaceEntryBases(cname) {
+  // Keep the same official-source priority for both selector and detailed-entry pages.
+  return String(cname||"").startsWith("sw")
+    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_RESULT_BASE,JRA_BASE]
+    : [JRA_RESULT_BASE,JRA_BASE];
+}
 const JRA_RESULT_CNAME_ALTERNATES = new Map([
   // Independently verified on the official JRA smartphone result pages.
   ["pw01sde0106202605041120261213/75",["sw01sde0106202605041120261213/02"]],
@@ -138,9 +144,7 @@ async function getRaceInfo(date, venue, raceNo) {
     // Smartphone CNAMEs must be queried on JRA's smartphone hosts first.
     // A 403 on app.jra.jp is a host-level denial, not proof that the official
     // smartphone page is absent; continue to sp.jra.jp before PC fallbacks.
-    const bases = String(cname || "").startsWith("sw")
-      ? ["https://app.jra.jp", "https://sp.jra.jp", JRA_RESULT_BASE, JRA_BASE]
-      : [JRA_RESULT_BASE, JRA_BASE];
+    const bases = jraRaceEntryBases(cname);
     const failures = [];
     for (const base of bases) {
       try {
@@ -691,9 +695,7 @@ function attachJraProfileCnames(entries, officialEntries) {
 
 async function fetchJraRaceEntryPage(race) {
   const cname=String(race?.cardCname||"");
-  const bases=cname.startsWith("sw")
-    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_RESULT_BASE,JRA_BASE]
-    : ["https://jra.jp","https://www.jra.go.jp"];
+  const bases=jraRaceEntryBases(cname);
   const failures=[];
   let best=null;
   for(const base of bases){
@@ -1475,7 +1477,7 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
-export { parseNetkeibaRaceEntries, parseJraRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
+export { parseNetkeibaRaceEntries, parseJraRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceEntryBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
 
 export default {
   async fetch(request) {
