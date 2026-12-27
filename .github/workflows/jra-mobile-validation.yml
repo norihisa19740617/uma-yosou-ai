@@ -42,7 +42,8 @@ jobs:
       - name: Install actionlint
         run: go install github.com/rhysd/actionlint/cmd/actionlint@latest
       - name: Lint the full UMA validation workflow
-        run: "$(go env GOPATH)/bin/actionlint" .github/workflows/validate-uma-source.yml
+        run: |
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/validate-uma-source.yml
       - name: Check Worker JavaScript syntax
         run: node --check cloudflare-worker/src/index.js
       - name: Test smartphone source priority
