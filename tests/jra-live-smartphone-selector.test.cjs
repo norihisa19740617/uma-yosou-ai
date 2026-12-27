@@ -7,6 +7,45 @@ const assert = require("node:assert/strict");
   const selectors = ["sw01dli00/F3", "pw01dli00/F3"];
   const results = [];
   const failures = [];
+  // The previously probed sw01dli00/F3 endpoint may be the menu shell rather
+  // than the live smartphone selector. Inspect the actual mobile home documents
+  // and their referenced scripts before concluding that no mobile route exists.
+  const mobileHomeDiagnostics = [];
+  for (const base of ["https://app.jra.jp", "https://sp.jra.jp"]) {
+    try {
+      const response = await fetch(base + "/", {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36",
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "ja,en-US;q=0.9,en;q=0.8"
+        },
+        signal: AbortSignal.timeout(30000)
+      });
+      const html = response.ok ? new TextDecoder("shift_jis").decode(await response.arrayBuffer()) : "";
+      const scripts = [...html.matchAll(/<script\\b[^>]*src=["']([^"']+)["']/gi)]
+        .map(match => new URL(match[1], base + "/").href).filter(url => new URL(url).origin === base).slice(0, 16);
+      const scriptDiagnostics = [];
+      for (const url of scripts) {
+        try {
+          const scriptResponse = await fetch(url, {headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"},signal:AbortSignal.timeout(15000)});
+          const source = scriptResponse.ok ? await scriptResponse.text() : "";
+          const snippets = [...source.matchAll(/.{0,100}(?:accessD\\.html|accessS\\.html|CNAME|cname|doAction|開催情報|出馬表).{0,180}/gi)]
+            .slice(0, 8).map(match => match[0].replace(/\\s+/g," ").slice(0,280));
+          if (snippets.length) scriptDiagnostics.push({url,status:scriptResponse.status,snippets});
+        } catch (error) {
+          scriptDiagnostics.push({url,error:String(error?.message||error).slice(0,120)});
+        }
+      }
+      const anchors = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
+        .map(match => ({href:match[1].slice(0,240),text:match[2].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,100)}))
+        .filter(item => /開催|出馬表|レース結果|中山|阪神|東京/.test(item.text) || /CNAME|accessD|accessS/i.test(item.href)).slice(0,40);
+      const inline = [...html.matchAll(/.{0,100}(?:accessD\\.html|accessS\\.html|CNAME|cname|doAction|開催情報|出馬表).{0,180}/gi)]
+        .slice(0, 12).map(match => match[0].replace(/\\s+/g," ").slice(0,280));
+      mobileHomeDiagnostics.push({base,status:response.status,htmlLength:html.length,scripts,anchors,inline,scriptDiagnostics});
+    } catch (error) {
+      mobileHomeDiagnostics.push({base,error:String(error?.message||error).slice(0,180)});
+    }
+  }
   const extractCnames = html => [
     ...[...html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m => m[1]),
     ...[...html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl|li)[^&"'<>\s]+)/gi)].map(m => m[1])
@@ -85,7 +124,7 @@ const assert = require("node:assert/strict");
   assert.ok(found, "JRA official selector did not expose 2026-12-27 Nakayama CNAME: " + JSON.stringify({results,failures}));
   const mobile = results.find(item => item.matchedCname && item.mobileCname &&
     ["https://app.jra.jp","https://sp.jra.jp"].includes(item.host));
-  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({results,failures,mobileSelectorMatched:!!mobile,selected:found}));
+  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({mobileHomeDiagnostics,results,failures,mobileSelectorMatched:!!mobile,selected:found}));
   if (!mobile) {
     console.warn("UNVERIFIED: the current selector did not expose a smartphone CNAME on app.jra.jp/sp.jra.jp; desktop official fallback was used.");
   } else {
