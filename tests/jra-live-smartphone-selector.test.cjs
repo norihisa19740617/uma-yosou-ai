@@ -22,25 +22,25 @@ const assert = require("node:assert/strict");
         signal: AbortSignal.timeout(30000)
       });
       const html = response.ok ? new TextDecoder("shift_jis").decode(await response.arrayBuffer()) : "";
-      const scripts = [...html.matchAll(/<script\\b[^>]*src=["']([^"']+)["']/gi)]
+      const scripts = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)]
         .map(match => new URL(match[1], base + "/").href).filter(url => new URL(url).origin === base).slice(0, 16);
       const scriptDiagnostics = [];
       for (const url of scripts) {
         try {
           const scriptResponse = await fetch(url, {headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"},signal:AbortSignal.timeout(15000)});
           const source = scriptResponse.ok ? await scriptResponse.text() : "";
-          const snippets = [...source.matchAll(/.{0,100}(?:accessD\\.html|accessS\\.html|CNAME|cname|doAction|開催情報|出馬表).{0,180}/gi)]
-            .slice(0, 8).map(match => match[0].replace(/\\s+/g," ").slice(0,280));
+          const snippets = [...source.matchAll(/.{0,100}(?:accessD\.html|accessS\.html|CNAME|cname|doAction|開催情報|出馬表).{0,180}/gi)]
+            .slice(0, 8).map(match => match[0].replace(/\s+/g," ").slice(0,280));
           if (snippets.length) scriptDiagnostics.push({url,status:scriptResponse.status,snippets});
         } catch (error) {
           scriptDiagnostics.push({url,error:String(error?.message||error).slice(0,120)});
         }
       }
-      const anchors = [...html.matchAll(/<a\\b[^>]*href=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi)]
-        .map(match => ({href:match[1].slice(0,240),text:match[2].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,100)}))
+      const anchors = [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+        .map(match => ({href:match[1].slice(0,240),text:match[2].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,100)}))
         .filter(item => /開催|出馬表|レース結果|中山|阪神|東京/.test(item.text) || /CNAME|accessD|accessS/i.test(item.href)).slice(0,40);
-      const inline = [...html.matchAll(/.{0,100}(?:accessD\\.html|accessS\\.html|CNAME|cname|doAction|開催情報|出馬表).{0,180}/gi)]
-        .slice(0, 12).map(match => match[0].replace(/\\s+/g," ").slice(0,280));
+      const inline = [...html.matchAll(/.{0,100}(?:accessD\.html|accessS\.html|CNAME|cname|doAction|開催情報|出馬表).{0,180}/gi)]
+        .slice(0, 12).map(match => match[0].replace(/\s+/g," ").slice(0,280));
       mobileHomeDiagnostics.push({base,status:response.status,htmlLength:html.length,scripts,anchors,inline,scriptDiagnostics});
     } catch (error) {
       mobileHomeDiagnostics.push({base,error:String(error?.message||error).slice(0,180)});
