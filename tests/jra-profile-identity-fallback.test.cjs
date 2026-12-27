@@ -53,6 +53,36 @@ const assert = require("node:assert/strict");
     assert.deepEqual(calls.slice(0, 2), ["app.jra.jp", "sp.jra.jp"]);
     assert.equal(mobileProfile.runs.length, 1);
     console.log("PASS JRA profile identity fallback: visible horse-name text is parsed when heading/container markup differs");
+
+    calls.length=0;
+    const mobileCname="sj01ude102022106394/BB";
+    const verifiedPcCname="pw01dud102022106394/46";
+    global.fetch = async input => {
+      const url = new URL(String(input));
+      const cname=url.searchParams.get("CNAME");
+      calls.push({host:url.hostname,cname});
+      if (url.hostname === "app.jra.jp" || url.hostname === "sp.jra.jp") {
+        return new Response("forbidden", { status:403 });
+      }
+      if (url.hostname === "www.jra.go.jp" && cname === mobileCname) {
+        return new Response("<html>パラメータエラー</html>", { status:200 });
+      }
+      if (url.hostname === "jra.jp" && cname === verifiedPcCname) {
+        return new Response(pageWithName, { status:200 });
+      }
+      return new Response("not found", { status:404 });
+    };
+    const [aliasProfile] = await getJraHorseProfiles([mobileCname]);
+    assert.equal(aliasProfile.ok, true, "verified PC profile alias should be used after mobile CNAME hosts fail");
+    assert.equal(aliasProfile.name, "テストホース");
+    assert.equal(aliasProfile.resolvedProfileCname, verifiedPcCname);
+    assert.equal(aliasProfile.sourceHost, "jra.jp");
+    assert.deepEqual(calls.slice(0, 3).map(item=>item.cname), [mobileCname,mobileCname,mobileCname],
+      "the original mobile CNAME must be tried before the PC alias");
+    assert.ok(calls.some(item=>item.host==="jra.jp"&&item.cname===verifiedPcCname),
+      "the independently verified PC alias must be tried without changing CNAME prefixes");
+    assert.equal(aliasProfile.runs.length, 1);
+    console.log("PASS JRA profile identity fallback: verified PC CNAME is used only after smartphone hosts fail");
   } finally {
     global.fetch = originalFetch;
     global.TextDecoder = OriginalTextDecoder;
