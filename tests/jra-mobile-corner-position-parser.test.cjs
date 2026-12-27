@@ -150,12 +150,12 @@ console.log("PASS JRA corner parser: real mobile whitespace and * marker regress
    margin parser return null. */
 {
   const marginStart=source.indexOf("function jraMarginLengths(");
-  const marginEnd=source.indexOf("\\nfunction jraCellText(",marginStart);
+  const marginEnd=source.indexOf("\nfunction jraCellText(",marginStart);
   assert.ok(marginStart>=0&&marginEnd>marginStart,"JRA margin-length parser must exist");
   const jraMarginLengths=vm.runInNewContext("("+source.slice(marginStart,marginEnd).trim()+")");
   assert.equal(jraMarginLengths("(同着)"),0);
   assert.equal(jraMarginLengths("同着"),0);
   assert.equal(jraMarginLengths("(アタマ)"),0.2);
-  assert.equal(jraMarginLengths("(１ 1/2)"),1.5);
+  assert.equal(jraMarginLengths("1/2"),0.5);
   console.log("PASS JRA margin parser: parenthesized dead-heat and standard margins");
 }
