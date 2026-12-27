@@ -557,9 +557,11 @@ jobs:
           const helperStart = classEnd;
           const scoreStart = appSource.indexOf("function jraHistoryScores(h){");
           const scoreEnd = appSource.indexOf("function styleLabel(h){", scoreStart);
+          const paceImpactStart = appSource.indexOf("function paceImpact(style,scenario){");
+          const paceImpactEnd = appSource.indexOf("function impactText(n){", paceImpactStart);
           const dateStart = appSource.indexOf("function jraDateKey(value){");
           const dateEnd = appSource.indexOf("async function fetchJraHorseProfiles()", dateStart);
-          if ([classStart,classEnd,helperStart,scoreStart,scoreEnd,dateStart,dateEnd].some(value => value < 0)) {
+          if ([classStart,classEnd,helperStart,scoreStart,scoreEnd,paceImpactStart,paceImpactEnd,dateStart,dateEnd].some(value => value < 0)) {
             throw new Error("App JRA history scoring or historical date-cutoff helpers could not be located.");
           }
           function verifyLiveScores(label, profiles, targetDate, surface, distance) {
@@ -569,6 +571,7 @@ jobs:
               defaultFieldValues:{ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7},
               $:id=>dom[id]});
             vm.runInContext(appSource.slice(classStart,classEnd)+appSource.slice(helperStart,scoreEnd),context);
+            vm.runInContext(appSource.slice(paceImpactStart,paceImpactEnd),context);
             vm.runInContext(appSource.slice(dateStart,dateEnd),context);
             const scored = profiles.map(profile => {
               const pastRuns = context.jraRunsBeforeRaceDate(profile.runs,targetDate);
