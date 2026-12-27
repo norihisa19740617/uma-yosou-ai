@@ -13,6 +13,9 @@ const assert = require("node:assert/strict");
     </tr></table>`;
   const pageWithoutName = historyTable;
   const pageWithName = `<h1>競走馬情報</h1><div class="bamei">テストホース</div><div>Craspedia(JPN)</div><p>放牧</p><h2>プロフィール</h2>${historyTable}`;
+  // Some JRA profile responses expose the same visible title/name/status
+  // sequence in generic containers instead of h1/h2 headings.
+  const pageWithFlatName = `<div>競走馬情報</div><div>クラスペディア</div><div>Craspedia(JPN)</div><p>放牧</p><div>プロフィール</div>${historyTable}`;
 
   global.TextDecoder = class {
     decode(bytes) { return Buffer.from(bytes).toString("utf8"); }
@@ -34,6 +37,22 @@ const assert = require("node:assert/strict");
     assert.deepEqual(profile.attemptedHosts.map(item => item.host), ["jra.jp", "www.jra.go.jp"]);
     assert.equal(profile.runs.length, 1);
     console.log("PASS JRA profile identity fallback: HTTP-200 page without horse name is rejected; next official PC host is tried");
+
+    calls.length=0;
+    global.fetch = async input => {
+      const url = new URL(String(input));
+      calls.push(url.hostname);
+      if (url.hostname === "app.jra.jp") return new Response(pageWithoutName, { status: 200 });
+      if (url.hostname === "sp.jra.jp") return new Response(pageWithFlatName, { status: 200 });
+      return new Response("not found", { status: 404 });
+    };
+    const [mobileProfile] = await getJraHorseProfiles(["sj01ude102022106394/BB"]);
+    assert.equal(mobileProfile.ok, true, "mobile profile should parse identity from visible text when heading tags differ");
+    assert.equal(mobileProfile.name, "クラスペディア");
+    assert.equal(mobileProfile.sourceHost, "sp.jra.jp");
+    assert.deepEqual(calls.slice(0, 2), ["app.jra.jp", "sp.jra.jp"]);
+    assert.equal(mobileProfile.runs.length, 1);
+    console.log("PASS JRA profile identity fallback: visible horse-name text is parsed when heading/container markup differs");
   } finally {
     global.fetch = originalFetch;
     global.TextDecoder = OriginalTextDecoder;
