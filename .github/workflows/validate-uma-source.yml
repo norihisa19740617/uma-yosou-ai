@@ -603,19 +603,26 @@ jobs:
               const marginScoreDelta=context.rawScore(horse)-context.rawScore(withoutMargins);
               const classInfo=context.autoClassRecord(horse);
               const classDelta=context.classAdjustment(horse);
+              const originalClassAdjustment=context.classAdjustment;
+              const scoreWithClass=context.rawScore(horse);
+              context.classAdjustment=()=>0;
+              const scoreWithoutClass=context.rawScore(horse);
+              context.classAdjustment=originalClassAdjustment;
+              const classScoreDelta=scoreWithClass-scoreWithoutClass;
               const style=context.historicalStyleProfile(horse);
               const pace=context.jraPaceHistory(horse);
               return {name:profile.name,horse,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course,
                 courseRuns:scores.courseCount,marginRuns:marginRuns.length,marginInfluence,marginScoreDelta,
-                classKey:classInfo?.key||"unclassified",classDelta,styleRuns:style?.count||0,paceRuns:pace?.count||0};
+                classKey:classInfo?.key||"unclassified",classDelta,classScoreDelta,styleRuns:style?.count||0,paceRuns:pace?.count||0};
             });
             if (scored.length!==16) throw new Error(label+" scoring coverage is "+scored.length+"/16");
             const totals=scored.reduce((sum,item)=>({runs:sum.runs+item.runs,marginRuns:sum.marginRuns+item.marginRuns,
               marginInfluence:sum.marginInfluence+item.marginInfluence,marginScoreChanges:sum.marginScoreChanges+(Math.abs(item.marginScoreDelta)>1e-9?1:0),
               courseMatchedRuns:sum.courseMatchedRuns+item.courseRuns,classAdjustedHorses:sum.classAdjustedHorses+(Math.abs(item.classDelta)>1e-9?1:0),
+              classScoreChanges:sum.classScoreChanges+(Math.abs(item.classScoreDelta)>1e-9?1:0),
               classAdjustmentTotal:sum.classAdjustmentTotal+item.classDelta,styleHorses:sum.styleHorses+(item.styleRuns>=3?1:0),
               paceHorses:sum.paceHorses+(item.paceRuns>=2?1:0)}),{runs:0,marginRuns:0,marginInfluence:0,marginScoreChanges:0,
-                courseMatchedRuns:0,classAdjustedHorses:0,classAdjustmentTotal:0,styleHorses:0,paceHorses:0});
+                courseMatchedRuns:0,classAdjustedHorses:0,classScoreChanges:0,classAdjustmentTotal:0,styleHorses:0,paceHorses:0});
             const scenario=context.currentScenario();
             const paceDeltas=scored.map(item=>{
               const withPace=context.score(item.horse);
@@ -630,11 +637,13 @@ jobs:
             const changed=paceDeltas.filter(item=>Math.abs(item.delta)>1e-9);
             console.log("PASS "+label+" app JRA history scoring and pre-race cutoff: "+scored.length+"/16 horses; "+
               JSON.stringify(totals)+"; class="+JSON.stringify(scored.map(item=>({name:item.name,key:item.classKey,delta:item.classDelta})))+
+              "; classFinalScoreDelta="+JSON.stringify(scored.map(item=>({name:item.name,delta:Number(item.classScoreDelta.toFixed(3))})))+
               "; marginFinalScoreDelta="+JSON.stringify(scored.map(item=>({name:item.name,delta:Number(item.marginScoreDelta.toFixed(3))})))+
               "; scenario="+scenario+"; paceScoreChanges="+changed.length+"/16; "+
               JSON.stringify(paceDeltas)+"; no same-day/future results");
             if(totals.marginRuns>0&&totals.marginInfluence===0)throw new Error(label+" matched official margins did not affect any run-performance values.");
             if(totals.marginRuns>0&&totals.marginScoreChanges===0)throw new Error(label+" matched official margins did not affect any final UMA history score.");
+            if(totals.classAdjustedHorses>0&&totals.classScoreChanges===0)throw new Error(label+" inferred class adjustments did not affect any final UMA score.");
             if(totals.courseMatchedRuns===0)console.warn("UNVERIFIED "+label+" no same-surface/near-distance course history matched; no course score conclusion is made.");
             if(totals.styleHorses===0)throw new Error(label+" official corner history did not form any historical style profiles.");
             if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
