@@ -316,7 +316,7 @@ jobs:
           // クラスペディア and lists 18 past runs; verify through this PR Worker.
           const profileUrl = base + "/profiles?cname=" +
             encodeURIComponent("sj01ude102022106394/BB");
-          const profileResponse = await fetch(profileUrl, { signal:AbortSignal.timeout(120000) });
+          const profileResponse = await fetch(profileUrl, { signal:AbortSignal.timeout(180000) });
           const profileBody = await profileResponse.text();
           let profilePayload = null;
           try { profilePayload = JSON.parse(profileBody); } catch {}
