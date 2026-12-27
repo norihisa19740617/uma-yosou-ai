@@ -84,7 +84,7 @@ const assert = require("node:assert/strict");
     let parseError = "";
     try { payload = JSON.parse(body); } catch (error) { parseError = String(error?.message || error).slice(0,240); }
     const info = Array.isArray(payload?.kaisai_info) ? payload.kaisai_info : [];
-    const targetMeeting = info.find(item => item?.jyoname === "中山" && item?.day === "12月27日");
+    const targetMeeting = info.find(item => item?.jyoname === "中山" && String(item?.day || "").includes("12月27日"));
     const targetRace = Array.isArray(targetMeeting?.race)
       ? targetMeeting.race.find(item => String(item?.race_no || "").replace(/^0+/,"") === "11")
       : null;
@@ -103,7 +103,7 @@ const assert = require("node:assert/strict");
         targetEntry = {
           status:entryResponse.status, url:entryResponse.url, cname:targetRace.para_sp,
           htmlLength:entryHtml.length, raceName:targetRace.race_name || "",
-          horseProfileLinks:[...entryHtml.matchAll(/accessU\\.html/gi)].length,
+          horseProfileLinks:[...entryHtml.matchAll(/accessU\.html/gi)].length,
           hasExpectedRaceName:entryHtml.includes(targetRace.race_name || "有馬記念")
         };
       } catch (error) {
