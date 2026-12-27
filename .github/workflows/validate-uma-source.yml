@@ -565,7 +565,8 @@ jobs:
             throw new Error("App JRA history scoring or historical date-cutoff helpers could not be located.");
           }
           function verifyLiveScores(label, profiles, targetDate, surface, distance) {
-            const dom = {raceSurface:{value:surface},raceDistance:{value:String(distance)+"m"},raceDate:{value:targetDate},venue:{value:""},raceType:{value:"平場"},raceClass:{value:"1勝クラス"}};
+            const isCapella=label.includes("Capella");
+            const dom = {raceSurface:{value:surface},raceDistance:{value:String(distance)+"m"},raceDate:{value:targetDate},venue:{value:""},raceType:{value:isCapella?"重賞":"平場"},raceClass:{value:isCapella?"G3":"オープン"}};
             const context = vm.createContext({Math,Number,Object,String,Array,currentTrackKey:()=>"",
               adjustments:{g1_good:2,g23_good:1,graded_exp:.5,graded_first:0,class_up:-1,unknown:0,same_win:2,same_good:1,same_exp:.5,class_up_first:0,class_up_struggle:-1,class_down:1},
               defaultFieldValues:{ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7},
@@ -593,15 +594,23 @@ jobs:
               }
               const marginRuns=pastRuns.filter(run=>run.marginFetched===true&&Number(run.finish)>1&&Number.isFinite(Number(run.marginToWinner)));
               const marginInfluence=marginRuns.filter(run=>Math.abs(context.jraRunPerformance(run,true)-context.jraRunPerformance(run,false))>1e-9).length;
+              const withoutMargins={...horse,jraPastRuns:pastRuns.map(run=>({...run,marginFetched:false}))};
+              const marginScoreDelta=context.rawScore(horse)-context.rawScore(withoutMargins);
+              const classInfo=context.autoClassRecord(horse);
+              const classDelta=context.classAdjustment(horse);
               const style=context.historicalStyleProfile(horse);
               const pace=context.jraPaceHistory(horse);
               return {name:profile.name,horse,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course,
-                marginRuns:marginRuns.length,marginInfluence,styleRuns:style?.count||0,paceRuns:pace?.count||0};
+                courseRuns:scores.courseCount,marginRuns:marginRuns.length,marginInfluence,marginScoreDelta,
+                classKey:classInfo?.key||"unclassified",classDelta,styleRuns:style?.count||0,paceRuns:pace?.count||0};
             });
             if (scored.length!==16) throw new Error(label+" scoring coverage is "+scored.length+"/16");
             const totals=scored.reduce((sum,item)=>({runs:sum.runs+item.runs,marginRuns:sum.marginRuns+item.marginRuns,
-              marginInfluence:sum.marginInfluence+item.marginInfluence,styleHorses:sum.styleHorses+(item.styleRuns>=3?1:0),
-              paceHorses:sum.paceHorses+(item.paceRuns>=2?1:0)}),{runs:0,marginRuns:0,marginInfluence:0,styleHorses:0,paceHorses:0});
+              marginInfluence:sum.marginInfluence+item.marginInfluence,marginScoreChanges:sum.marginScoreChanges+(Math.abs(item.marginScoreDelta)>1e-9?1:0),
+              courseMatchedRuns:sum.courseMatchedRuns+item.courseRuns,classAdjustedHorses:sum.classAdjustedHorses+(Math.abs(item.classDelta)>1e-9?1:0),
+              classAdjustmentTotal:sum.classAdjustmentTotal+item.classDelta,styleHorses:sum.styleHorses+(item.styleRuns>=3?1:0),
+              paceHorses:sum.paceHorses+(item.paceRuns>=2?1:0)}),{runs:0,marginRuns:0,marginInfluence:0,marginScoreChanges:0,
+                courseMatchedRuns:0,classAdjustedHorses:0,classAdjustmentTotal:0,styleHorses:0,paceHorses:0});
             context.horses=scored.map(item=>item.horse);
             const scenario=context.currentScenario();
             const paceDeltas=scored.map(item=>{
@@ -616,9 +625,13 @@ jobs:
             });
             const changed=paceDeltas.filter(item=>Math.abs(item.delta)>1e-9);
             console.log("PASS "+label+" app JRA history scoring and pre-race cutoff: "+scored.length+"/16 horses; "+
-              JSON.stringify(totals)+"; scenario="+scenario+"; paceScoreChanges="+changed.length+"/16; "+
+              JSON.stringify(totals)+"; class="+JSON.stringify(scored.map(item=>({name:item.name,key:item.classKey,delta:item.classDelta})))+
+              "; marginFinalScoreDelta="+JSON.stringify(scored.map(item=>({name:item.name,delta:Number(item.marginScoreDelta.toFixed(3))})))+
+              "; scenario="+scenario+"; paceScoreChanges="+changed.length+"/16; "+
               JSON.stringify(paceDeltas)+"; no same-day/future results");
             if(totals.marginRuns>0&&totals.marginInfluence===0)throw new Error(label+" matched official margins did not affect any run-performance values.");
+            if(totals.marginRuns>0&&totals.marginScoreChanges===0)throw new Error(label+" matched official margins did not affect any final UMA history score.");
+            if(totals.courseMatchedRuns===0)console.warn("UNVERIFIED "+label+" no same-surface/near-distance course history matched; no course score conclusion is made.");
             if(totals.styleHorses===0)throw new Error(label+" official corner history did not form any historical style profiles.");
             if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
           }
