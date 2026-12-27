@@ -17,6 +17,7 @@ on:
     paths:
       - "cloudflare-worker/src/index.js"
       - "tests/jra-live-smartphone-entry.test.cjs"
+      - "tests/jra-live-smartphone-selector.test.cjs"
       - "tests/jra-mobile-profile-priority.test.cjs"
       - "tests/jra-mobile-result-host-probe.cjs"
       - ".github/workflows/jra-mobile-validation.yml"
