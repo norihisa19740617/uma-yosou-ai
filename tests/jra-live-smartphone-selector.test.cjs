@@ -31,11 +31,24 @@ const assert=require("node:assert/strict");
   const linkText=target[3].replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/\s+/g," ").trim();
   const anchorIndex=target.index;
   const selectorContext=second.html.slice(Math.max(0,anchorIndex-900),Math.min(second.html.length,anchorIndex+1800));
-  const entry=await fetch(base+"/JRADB/accessD.html?CNAME="+encodeURIComponent(cardCname),{
-    headers:{"User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Referer":"https://sp.jra.jp/"},
-    signal:AbortSignal.timeout(20000)
-  });
-  const entryHtml=new TextDecoder("shift_jis").decode(await entry.arrayBuffer());
+  let entry=null,entryHtml="",entryHost="";
+  const entryAttempts=[];
+  for(const host of ["https://app.jra.jp","https://sp.jra.jp"]){
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        const response=await fetch(host+"/JRADB/accessD.html?CNAME="+encodeURIComponent(cardCname),{
+          headers:{"User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Referer":host+"/"},
+          signal:AbortSignal.timeout(12000)
+        });
+        const html=response.ok?new TextDecoder("shift_jis").decode(await response.arrayBuffer()):"";
+        entryAttempts.push({host,attempt:attempt+1,status:response.status,htmlLength:html.length});
+        if(response.ok&&html.length>5000){entry=response;entryHtml=html;entryHost=host;break;}
+      }catch(error){entryAttempts.push({host,attempt:attempt+1,error:String(error?.message||error).slice(0,120)});}
+      await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+    }
+    if(entry)break;
+  }
+  assert.ok(entry,"JRA race-card page GET failed on mobile hosts: "+JSON.stringify(entryAttempts));
   const parsed=parseJraRaceEntries(entryHtml,16);
   const entryCnames=[...new Set([
     ...[...entryHtml.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m=>m[1]),
@@ -52,7 +65,7 @@ const assert=require("node:assert/strict");
     firstStep:{status:first.response.status,bytes:first.html.length,followCname},
     secondStep:{status:second.response.status,bytes:second.html.length},
     targetCname:cardCname,linkText,selectorContext,entryCnames,cardButtonContext,horseAnchorSamples,
-    entryStatus:entry.status,entryBytes:entryHtml.length,
+    entryStatus:entry.status,entryHost,entryAttempts,entryBytes:entryHtml.length,
     parsed:{complete:parsed.complete,expected:parsed.expectedCount,parsed:parsed.parsedCount,
       candidateRows:parsed.candidateRows,skipped:parsed.skipped,duplicates:parsed.duplicates,
       sample:parsed.entries.slice(0,3)},
