@@ -22,7 +22,7 @@ for (const race of races) {
       const response = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(45000) });
       const bytes = await response.arrayBuffer();
       const html = new TextDecoder("shift_jis").decode(bytes);
-      const links = [...html.matchAll(/<a\\b([^>]*)>([\\s\\S]*?)<\\/a>/gi)].map(match => {
+      const links = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)].map(match => {
         const href = (match[1].match(/href=["']([^"']+)["']/i) || [])[1] || "";
         const text = match[2].replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim();
         const decoded = href.replace(/&amp;/g, "&");
@@ -30,10 +30,10 @@ for (const race of races) {
         return { text, cname: decodeURIComponent(cname || "") };
       }).filter(item => item.cname);
       const mobileLinks = links.filter(item => item.cname.startsWith("sj01ude"));
-      const horseRows = [...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)]
-        .filter(match => /accessU\\.html/i.test(match[1])).length;
+      const horseRows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
+        .filter(match => /accessU\.html/i.test(match[1])).length;
       const hasRace = html.includes(race.name);
-      const dateMatch = race.date.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      const dateMatch = race.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
       const expectedDateText = dateMatch
         ? Number(dateMatch[1]) + "年" + Number(dateMatch[2]) + "月" + Number(dateMatch[3]) + "日"
         : "";
@@ -42,7 +42,7 @@ for (const race of races) {
         date: race.date, raceName: race.name, raceCname: race.cname,
         requestedHost: host, finalUrl: response.url, status: response.status,
         bytes: bytes.byteLength,
-        title: (html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i) || [])[1]?.replace(/<[^>]+>/g, "").trim() || "",
+        title: (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]?.replace(/<[^>]+>/g, "").trim() || "",
         mobileProfileLinkCount: mobileLinks.length, horseProfileRows: horseRows,
         mobileProfileLinks: mobileLinks.slice(0, 5),
         containsRaceName: hasRace, containsExpectedDate
@@ -53,10 +53,10 @@ for (const race of races) {
       }
       const parsed = parseJraRaceMargins(html);
       const normalizeName = value => String(value || "").normalize("NFKC")
-        .replace(/^(?:マルガイ|カクチ|マルチ)\\s*/, "").replace(/[\\s　]+/g, "");
+        .replace(/^(?:マルガイ|カクチ|マルチ)\s*/, "").replace(/[\s　]+/g, "");
       const uniqueRows = new Map();
       for (const [key, value] of parsed.entries()) {
-        if (key && !/^\\d/.test(key)) uniqueRows.set(normalizeName(key), value);
+        if (key && !/^\d/.test(key)) uniqueRows.set(normalizeName(key), value);
       }
       const resultNames = [...uniqueRows.keys()];
       const marginRows = [...uniqueRows.values()].filter(value => value?.marginFetched).length;
