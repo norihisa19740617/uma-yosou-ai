@@ -27,7 +27,12 @@ const assert = require("node:assert/strict");
   const meeting=payload.kaisai_info.find(item=>item?.jyoname==="中山");
   assert.ok(meeting,"JRA smartphone JSON did not include Nakayama: "+JSON.stringify(payload.kaisai_info.map(item=>({jyoname:item?.jyoname,day:item?.day,kai:item?.kai}))));
   assert.ok(Array.isArray(meeting.race),"JRA smartphone meeting JSON has no race array");
-  const race=meeting.race.find(item=>String(item?.race_no||"").replace(/^0+/,"")==="11");
+  console.log("JRA_MOBILE_MEETING_SHAPE "+JSON.stringify({
+    meetingKeys:Object.keys(meeting||{}),meeting:{jyoname:meeting.jyoname,day:meeting.day,kai:meeting.kai},
+    raceCount:meeting.race.length,
+    races:meeting.race.map(item=>({keys:Object.keys(item||{}),race_no:item?.race_no,race_name:item?.race_name,para_sp:item?.para_sp}))
+  }));
+  const race=meeting.race.find(item=>String(item?.race_no||"").replace(/R$/i,"").replace(/^0+/,"")==="11");
   assert.ok(race,"JRA smartphone JSON did not include Nakayama 11R");
   assert.ok(typeof race.para_sp==="string" && race.para_sp,"JRA smartphone JSON has no para_sp for Nakayama 11R");
   console.log("JRA_MOBILE_KAISAI_SHAPE "+JSON.stringify({
