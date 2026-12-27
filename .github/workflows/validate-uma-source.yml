@@ -574,13 +574,18 @@ jobs:
             vm.runInContext(appSource.slice(classStart,classEnd)+appSource.slice(helperStart,scoreEnd),context);
             vm.runInContext(appSource.slice(paceImpactStart,paceImpactEnd),context);
             vm.runInContext(appSource.slice(dateStart,dateEnd),context);
-            const scored = profiles.map(profile => {
+            const fieldHorses = profiles.map(profile => {
               const pastRuns = context.jraRunsBeforeRaceDate(profile.runs,targetDate);
               if (!pastRuns.length) throw new Error(label+" "+profile.name+" has no verified pre-race history.");
               const targetKey = Number(targetDate.replace(/-/g,""));
               const futureRuns = pastRuns.filter(run => {const m=String(run.date||"").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);return m&&Number(m[1]+m[2].padStart(2,"0")+m[3].padStart(2,"0"))>=targetKey;});
               if (futureRuns.length) throw new Error(label+" includes same-day/future results for "+profile.name);
-              const horse={ability:8,course:5,form:5,manualScoreOverrides:{},jraPastRuns:pastRuns};
+              return {profile,pastRuns,horse:{ability:8,course:5,form:5,manualScoreOverrides:{},jraPastRuns:pastRuns}};
+            });
+            // App paceCoverage/currentScenario read the global field. Register all 16
+            // runners before rawScore so the live validation uses the actual race field.
+            context.horses=fieldHorses.map(item=>item.horse);
+            const scored = fieldHorses.map(({profile,pastRuns,horse}) => {
               const scores=context.jraHistoryScores(horse);
               if (!scores || !Number.isFinite(scores.ability) || !Number.isFinite(scores.form)) {
                 throw new Error(label+" JRA score calculation failed for "+profile.name);
@@ -611,7 +616,6 @@ jobs:
               classAdjustmentTotal:sum.classAdjustmentTotal+item.classDelta,styleHorses:sum.styleHorses+(item.styleRuns>=3?1:0),
               paceHorses:sum.paceHorses+(item.paceRuns>=2?1:0)}),{runs:0,marginRuns:0,marginInfluence:0,marginScoreChanges:0,
                 courseMatchedRuns:0,classAdjustedHorses:0,classAdjustmentTotal:0,styleHorses:0,paceHorses:0});
-            context.horses=scored.map(item=>item.horse);
             const scenario=context.currentScenario();
             const paceDeltas=scored.map(item=>{
               const withPace=context.score(item.horse);
