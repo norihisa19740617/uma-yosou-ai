@@ -8,12 +8,12 @@ const assert = require("node:assert/strict");
   const results = [];
   const failures = [];
   const extractCnames = html => [
-    ...[...html.matchAll(/doAction\\(\\s*['"]\\/JRADB\\/accessD\\.html['"]\\s*,\\s*['"]([^'"]+)['"]/gi)].map(m => m[1]),
-    ...[...html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl|li)[^&"'<>\\s]+)/gi)].map(m => m[1])
+    ...[...html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m => m[1]),
+    ...[...html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl|li)[^&"'<>\s]+)/gi)].map(m => m[1])
   ];
   const isWantedRace = cname => {
-    const event = cname.match(/^(?:sw|pw)01ddd\\d{2}(\\d{2})\\d{4}\\d{2}\\d{2}\\d{2}(\\d{8})\\//) ||
-      cname.match(/^(?:sw|pw)01drl(\\d{4})\\d{8}(\\d{8})\\//);
+    const event = cname.match(/^(?:sw|pw)01ddd\d{2}(\d{2})\d{4}\d{2}\d{2}\d{2}(\d{8})\//) ||
+      cname.match(/^(?:sw|pw)01drl(\d{4})\d{8}(\d{8})\//);
     if (!event) return false;
     const venue = cname.includes("01drl") ? event[1].slice(-2) : event[1];
     return venue === wantedVenue && event[2] === compactDate;
