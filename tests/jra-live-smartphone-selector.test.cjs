@@ -34,7 +34,11 @@ const assert = require("node:assert/strict");
           const paraContexts = [...source.matchAll(/para_sp/gi)].slice(0, 30)
             .map(match => source.slice(Math.max(0,match.index-500),Math.min(source.length,match.index+900)).replace(/\\s+/g," ").slice(0,1500));
           const dataEndpoints = [...new Set([...source.matchAll(/(?:url|src|dataUrl|ajaxUrl)\\s*:\\s*['"]([^'"]+)['"]/gi)].map(match=>match[1]))].slice(0,40);
-          if (snippets.length) scriptDiagnostics.push({url,status:scriptResponse.status,sourceLength:source.length,snippets,paraContexts,dataEndpoints});
+          const ajaxContexts = [...source.matchAll(/\\$\\.ajax\\s*\\(\\s*\\{/gi)].slice(0,20)
+            .map(match => source.slice(Math.max(0,match.index-350),Math.min(source.length,match.index+2600)).replace(/\\s+/g," ").slice(0,3000));
+          const raceDataContexts = [...source.matchAll(/decided_link_para_sp|para_sp|race_no/gi)].slice(0,30)
+            .map(match => source.slice(Math.max(0,match.index-300),Math.min(source.length,match.index+500)).replace(/\\s+/g," ").slice(0,900));
+          if (snippets.length) scriptDiagnostics.push({url,status:scriptResponse.status,sourceLength:source.length,snippets,paraContexts,dataEndpoints,ajaxContexts,raceDataContexts});
         } catch (error) {
           scriptDiagnostics.push({url,error:String(error?.message||error).slice(0,120)});
         }
