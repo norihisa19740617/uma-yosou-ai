@@ -30,6 +30,9 @@ const assert = require("node:assert/strict");
   console.log("JRA_MOBILE_MEETING_SHAPE "+JSON.stringify({
     meetingKeys:Object.keys(meeting||{}),meeting:{jyoname:meeting.jyoname,day:meeting.day,kai:meeting.kai},
     raceCount:meeting.race.length,
+    kaisai_ymd:meeting.kaisai_ymd,decided_link_para:meeting.decided_link_para,
+    decided_link_para_sp:meeting.decided_link_para_sp,ba_s:meeting.ba_s,ba_d:meeting.ba_d,
+    class:meeting.class,meetingJson:meeting,
     races:meeting.race.map(item=>({keys:Object.keys(item||{}),race_no:item?.race_no,race_name:item?.race_name,para_sp:item?.para_sp}))
   }));
   const race=meeting.race.find(item=>String(item?.race_no||"").replace(/R$/i,"").replace(/^0+/,"")==="11");
