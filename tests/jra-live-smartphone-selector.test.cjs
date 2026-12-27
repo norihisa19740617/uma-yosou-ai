@@ -129,6 +129,12 @@ const assert = require("node:assert/strict");
     mobileKaisaiJsonDiagnostic = {error:String(error?.message || error).slice(0,300)};
   }
   console.log("JRA_MOBILE_KAISAI_JSON " + JSON.stringify(mobileKaisaiJsonDiagnostic));
+  const mobileJsonEntryVerified = Boolean(
+    mobileKaisaiJsonDiagnostic?.targetRace?.para_sp &&
+    mobileKaisaiJsonDiagnostic?.targetEntry?.status === 200 &&
+    mobileKaisaiJsonDiagnostic?.targetEntry?.htmlLength > 5000 &&
+    mobileKaisaiJsonDiagnostic?.targetEntry?.hasExpectedRaceName
+  );
   const extractCnames = html => [
     ...[...html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m => m[1]),
     ...[...html.matchAll(/(?:CNAME|cname)=((?:sw|pw)01d(?:dd|rl|li)[^&"'<>\s]+)/gi)].map(m => m[1])
@@ -140,6 +146,7 @@ const assert = require("node:assert/strict");
     const venue = cname.includes("01drl") ? event[1].slice(-2) : event[1];
     return venue === wantedVenue && event[2] === compactDate;
   };
+  if (!mobileJsonEntryVerified) {
   for (const selector of selectors) {
     const bases = selector.startsWith("sw")
       ? ["https://app.jra.jp", "https://sp.jra.jp", "https://jra.jp", "https://www.jra.go.jp"]
@@ -203,13 +210,16 @@ const assert = require("node:assert/strict");
       }
     }
   }
+  }
   const found = results.find(item => item.matchedCname);
-  assert.ok(found, "JRA official selector did not expose 2026-12-27 Nakayama CNAME: " + JSON.stringify({results,failures}));
+  assert.ok(found || mobileJsonEntryVerified, "JRA official smartphone JSON did not expose a verified 2026-12-27 Nakayama entry and desktop selector fallback also failed: " + JSON.stringify({mobileKaisaiJsonDiagnostic,results,failures}));
   const mobile = results.find(item => item.matchedCname && item.mobileCname &&
     ["https://app.jra.jp","https://sp.jra.jp"].includes(item.host));
-  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({mobileHomeDiagnostics,mobileKaisaiJsonDiagnostic,results,failures,mobileSelectorMatched:!!mobile,selected:found}));
-  if (!mobile) {
+  console.log("JRA_CURRENT_SELECTOR_DIAGNOSTICS " + JSON.stringify({mobileHomeDiagnostics,mobileKaisaiJsonDiagnostic,results,failures,mobileSelectorMatched:!!mobile,mobileJsonEntryVerified,selected:found}));
+  if (!mobile && !mobileJsonEntryVerified) {
     console.warn("UNVERIFIED: the current selector did not expose a smartphone CNAME on app.jra.jp/sp.jra.jp; desktop official fallback was used.");
+  } else if (mobileJsonEntryVerified) {
+    console.log("PASS JRA smartphone current meeting JSON para_sp: " + mobileKaisaiJsonDiagnostic.targetEntry.cname);
   } else {
     console.log("PASS JRA smartphone current selector: " + mobile.host + " " + mobile.matchedCname);
   }
