@@ -145,3 +145,17 @@ console.log("PASS JRA corner parser: real mobile whitespace and * marker regress
   assert.equal(equipmentParsed.get("オオタニズスマイル").horseNo, 1);
   console.log("PASS JRA mobile result parser: equipment image alt text excluded from horse-name matching");
 }
+/* Regression: JRA result rows show a dead-heat margin as "(同着)".
+   The parentheses are part of the official display and must not make the
+   margin parser return null. */
+{
+  const marginStart=source.indexOf("function jraMarginLengths(");
+  const marginEnd=source.indexOf("\\nfunction jraCellText(",marginStart);
+  assert.ok(marginStart>=0&&marginEnd>marginStart,"JRA margin-length parser must exist");
+  const jraMarginLengths=vm.runInNewContext("("+source.slice(marginStart,marginEnd).trim()+")");
+  assert.equal(jraMarginLengths("(同着)"),0);
+  assert.equal(jraMarginLengths("同着"),0);
+  assert.equal(jraMarginLengths("(アタマ)"),0.2);
+  assert.equal(jraMarginLengths("(１ 1/2)"),1.5);
+  console.log("PASS JRA margin parser: parenthesized dead-heat and standard margins");
+}
