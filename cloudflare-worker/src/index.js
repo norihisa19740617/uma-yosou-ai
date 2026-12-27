@@ -135,14 +135,33 @@ async function getRaceInfo(date, venue, raceNo) {
     "Referer":JRA_BASE + "/"
   };
   async function postJraDb(cname) {
-    const url = JRA_BASE + "/JRADB/accessD.html";
-    const response = await fetchJraWithRetry(url, {
-      method:"POST",
-      headers:{ ...headers, "Content-Type":"application/x-www-form-urlencoded" },
-      body:"cname=" + encodeURIComponent(cname)
-    });
-    const bytes = await response.arrayBuffer();
-    return new TextDecoder("shift_jis").decode(bytes);
+    // Smartphone CNAMEs must be queried on JRA's smartphone hosts first.
+    // A 403 on app.jra.jp is a host-level denial, not proof that the official
+    // smartphone page is absent; continue to sp.jra.jp before PC fallbacks.
+    const bases = String(cname || "").startsWith("sw")
+      ? ["https://app.jra.jp", "https://sp.jra.jp", JRA_RESULT_BASE, JRA_BASE]
+      : [JRA_RESULT_BASE, JRA_BASE];
+    const failures = [];
+    for (const base of bases) {
+      try {
+        const response = await fetchJraWithRetry(base + "/JRADB/accessD.html", {
+          method:"POST",
+          headers:{
+            ...headers,
+            "Origin":base,
+            "Referer":base + "/",
+            "Content-Type":"application/x-www-form-urlencoded"
+          },
+          body:"cname=" + encodeURIComponent(cname)
+        });
+        const bytes = await response.arrayBuffer();
+        return { html:new TextDecoder("shift_jis").decode(bytes), base };
+      } catch (error) {
+        failures.push({host:new URL(base).hostname,error:String(error?.message || error).slice(0,120)});
+      }
+    }
+    throw new Error("JRA公式開催情報の取得先を切り替えましたが取得できませんでした: " +
+      JSON.stringify({cname,failures}));
   }
 
   // JRA公式では sw/pw の両接頭辞が使われる。開催選択ページのCNAME種別は ddd。
@@ -151,7 +170,8 @@ async function getRaceInfo(date, venue, raceNo) {
   for (const selectorCname of ["sw01dli00/F3", "pw01dli00/F3"]) {
     let selectionHtml = "";
     try {
-      selectionHtml = await postJraDb(selectorCname);
+      const selectionResult = await postJraDb(selectorCname);
+      selectionHtml = selectionResult.html;
     } catch (error) {
       selectionDiagnostics.push({ selectorCname, fetchError: String(error.message || error) });
       continue;
@@ -188,7 +208,8 @@ async function getRaceInfo(date, venue, raceNo) {
       "開催を確認できませんでした。取得診断：" + JSON.stringify(selectionDiagnostics));
   }
 
-  const meetingHtml = await postJraDb(meetingCname);
+  const meetingResult = await postJraDb(meetingCname);
+  const meetingHtml = meetingResult.html;
   const rows = [...meetingHtml.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)]
     .map(match => match[1])
     .filter(row => /class=["'][^"']*\brace_num\b/i.test(row) && /CNAME=(?:sw|pw)01dde/i.test(row));
@@ -230,7 +251,12 @@ async function getRaceInfo(date, venue, raceNo) {
     fieldSize:distanceMatch[3] || "",
     type:classification.type, raceClass:classification.raceClass,
     cardCname,
-    source:JRA_BASE + "/JRADB/accessD.html?CNAME=" + encodeURIComponent(cardCname),
+    source:(cardCname.startsWith("sw")
+      ? (["https://app.jra.jp", "https://sp.jra.jp"].includes(meetingResult.base)
+        ? meetingResult.base : "https://app.jra.jp")
+      : (["https://jra.jp", "https://www.jra.go.jp"].includes(meetingResult.base)
+        ? meetingResult.base : JRA_RESULT_BASE)) +
+      "/JRADB/accessD.html?CNAME=" + encodeURIComponent(cardCname),
     fetchedAt:new Date().toISOString()
   };
 }
