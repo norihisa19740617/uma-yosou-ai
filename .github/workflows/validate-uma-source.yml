@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "fix/**"
     paths:
       - "app.js"
       - "index.html"
@@ -138,11 +139,11 @@ jobs:
           }
           NODE
       - name: Smoke test latest Cloudflare PR preview app and archive PDFs
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/jra-current-cname-format'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '5' }}
         run: |
           node --input-type=module <<'NODE'
           const headers = {
