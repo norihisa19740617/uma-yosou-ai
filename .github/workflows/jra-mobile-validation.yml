@@ -7,6 +7,7 @@ on:
     paths:
       - "cloudflare-worker/src/index.js"
       - "tests/jra-live-smartphone-entry.test.cjs"
+      - "tests/jra-live-smartphone-selector.test.cjs"
       - "tests/jra-mobile-profile-priority.test.cjs"
       - "tests/jra-mobile-result-host-probe.cjs"
       - ".github/workflows/jra-mobile-validation.yml"
@@ -50,5 +51,7 @@ jobs:
         run: node tests/jra-mobile-profile-priority.test.cjs
       - name: Test mobile result host fallback
         run: node tests/jra-mobile-result-host-probe.cjs
+      - name: Diagnose live JRA smartphone selector host and CNAME
+        run: node tests/jra-live-smartphone-selector.test.cjs
       - name: Verify live JRA smartphone entries
         run: node tests/jra-live-smartphone-entry.test.cjs
