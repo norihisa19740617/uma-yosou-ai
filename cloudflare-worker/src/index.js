@@ -1016,8 +1016,12 @@ function parseJraHorseProfile(html) {
   // JRA has served the same profile with different heading/container markup.
   // Read the visible text between the horse-information title and profile
   // section as a final identity fallback; do not infer a name from the history.
-  const flatProfileText=jraCellText(html);
-  const infoStart=flatProfileText.indexOf("競走馬情報");
+  const flatProfileText=jraCellText(String(html)
+    .replace(/<script[\\s\\S]*?<\\/script>/gi," ")
+    .replace(/<style[\\s\\S]*?<\\/style>/gi," "));
+  // Prefer the last visible title occurrence so a document title or navigation
+  // label cannot be mistaken for the actual horse-information section.
+  const infoStart=flatProfileText.lastIndexOf("競走馬情報");
   const profileStart=infoStart>=0
     ? flatProfileText.indexOf("プロフィール",infoStart+"競走馬情報".length) : -1;
   const flatInfoText=infoStart>=0&&profileStart>infoStart
