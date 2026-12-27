@@ -37,13 +37,21 @@ const assert=require("node:assert/strict");
   });
   const entryHtml=new TextDecoder("shift_jis").decode(await entry.arrayBuffer());
   const parsed=parseJraRaceEntries(entryHtml,16);
+  const entryCnames=[...new Set([
+    ...[...entryHtml.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]([^'"]+)['"]/gi)].map(m=>m[1]),
+    ...[...entryHtml.matchAll(/CNAME=((?:sw|pw)01d[a-z0-9]+\/[a-z0-9]+)/gi)].map(m=>m[1])
+  ])];
+  const cardButtonIndex=entryHtml.indexOf("shutubahyoToBtnArea");
+  const cardButtonContext=cardButtonIndex>=0?entryHtml.slice(Math.max(0,cardButtonIndex-500),cardButtonIndex+1800):"";
+  const horseAnchorSamples=[...entryHtml.matchAll(/<a\b[^>]*href=["'][^"']*accessU\.html[^"']*["'][^>]*>[\s\S]*?<\/a>/gi)]
+    .slice(0,25).map(m=>m[0].replace(/\s+/g," ").slice(0,500));
   const metadataSnippets=[...entryHtml.matchAll(/.{0,120}(?:有馬記念|2026年12月27日|芝|ダート|発走|m\s|頭).{0,180}/gi)]
     .slice(0,35).map(m=>m[0].replace(/\s+/g," ").slice(0,320));
   const classSamples=[...new Set([...entryHtml.matchAll(/class=["']([^"']*(?:race|dist|time|data)[^"']*)["']/gi)].map(m=>m[1]))].slice(0,50);
   console.log("JRA_MOBILE_SELECTOR_DIRECT_CARD "+JSON.stringify({
     firstStep:{status:first.response.status,bytes:first.html.length,followCname},
     secondStep:{status:second.response.status,bytes:second.html.length},
-    targetCname:cardCname,linkText,selectorContext,
+    targetCname:cardCname,linkText,selectorContext,entryCnames,cardButtonContext,horseAnchorSamples,
     entryStatus:entry.status,entryBytes:entryHtml.length,
     parsed:{complete:parsed.complete,expected:parsed.expectedCount,parsed:parsed.parsedCount,
       candidateRows:parsed.candidateRows,skipped:parsed.skipped,duplicates:parsed.duplicates,
