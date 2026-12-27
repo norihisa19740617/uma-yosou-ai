@@ -50,9 +50,9 @@ jobs:
         run: node --check cloudflare-worker/src/index.js
       - name: Test smartphone source priority
         run: node tests/jra-mobile-profile-priority.test.cjs
-      - name: Test mobile result host fallback
-        run: node tests/jra-mobile-result-host-probe.cjs
       - name: Diagnose live JRA smartphone selector host and CNAME
         run: node tests/jra-live-smartphone-selector.test.cjs
+      - name: Test mobile result host fallback
+        run: node tests/jra-mobile-result-host-probe.cjs
       - name: Verify live JRA smartphone entries
         run: node tests/jra-live-smartphone-entry.test.cjs
