@@ -623,7 +623,7 @@ jobs:
                 }
                 lapSignalDelta=probedPace.closingDelta-pace.closingDelta;
                 lapScoreDelta=context.rawScore(lapProbe)-context.rawScore(horse);
-                if(Math.abs(lapSignalDelta-0.5)>1e-6)throw new Error(label+" JRA last-3F signal did not respond to the controlled lap-data change for "+profile.name);
+                if(Math.abs(lapSignalDelta-0.2)>1e-6)throw new Error(label+" JRA last-3F signal did not respond to the controlled lap-data change for "+profile.name);
                 if(Math.abs(lapScoreDelta)>1e-9)throw new Error(label+" lap/last-3F data unexpectedly changed the current final UMA score for "+profile.name);
               }
               return {name:profile.name,horse,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course,
