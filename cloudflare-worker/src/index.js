@@ -422,6 +422,7 @@ function parseJraHorseProfile(html) {
       const raceCname=raceAnchor?raceAnchor[1].replace(/&amp;/g,"&"):"";
       const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\s+(?:芝|ダ|障害)/)[0].trim();
       const finishMatch=second.match(/(\d+)着/);
+      const resultStatus=/除外/.test(second)?"excluded":/取消/.test(second)?"cancelled":/中止/.test(second)?"dnf":finishMatch?"finished":"unknown";
       const popularityMatch=second.match(/(\d+)人気/);
       const timeMatch=second.match(/\b(\d+:\d+(?:\.\d+)?)\b/);
       const bodyWeightMatch=second.match(/(\d+)kg/);
@@ -439,6 +440,7 @@ function parseJraHorseProfile(html) {
         distance:Number(distanceMatch[2].replace(/,/g,"")),going:distanceMatch[3]||"",
         fieldSize:Number(distanceMatch[4])||null,
         popularity:Number(popularityMatch?.[1])||null,finish:Number(finishMatch?.[1])||null,
+        resultStatus,excluded:resultStatus==="excluded"||resultStatus==="cancelled",marginNotApplicable:resultStatus==="excluded"||resultStatus==="cancelled",
         jockey,carriedWeight:Number(weightMatch?.[1])||null,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,time:timeMatch?.[1]||"",
         rating:Number(ratingText)||null,winner:first.slice(winnerStart).trim()
@@ -585,6 +587,7 @@ function parseJraRaceMargins(html) {
       const paceFetched=lapTimes.length>0||last3F!==null;
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
+      resultStatus:"finished",excluded:false,
         horseNo,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
@@ -599,6 +602,7 @@ function parseJraRaceMargins(html) {
     const finishCell=(cells[0]||"").trim();
     const finishText=finishCell.replace(/[^0-9]/g,"");
     const horseName=cells[3]||"";
+    const resultStatus=/除外/.test(finishCell)?"excluded":/取消/.test(finishCell)?"cancelled":/中止/.test(finishCell)||/競走中止/.test(finishCell)?"dnf":"unknown";
     if(!horseName)continue;
     const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
     const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
@@ -610,7 +614,8 @@ function parseJraRaceMargins(html) {
     if(!/^\d+$/.test(finishCell)){
       if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
         const value={
-          marginFetched:false,marginNotApplicable:true,status:finishCell,horseNo,
+          marginFetched:false,marginNotApplicable:true,status:finishCell,resultStatus,
+          excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,
           cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,
           paceFetched:cornerPositions.length>0||lapTimes.length>0||last3F!==null
         };
