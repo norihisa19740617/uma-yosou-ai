@@ -594,7 +594,16 @@ jobs:
               const actualResultRow=Object.entries(targetResultRows).find(([name])=>normalizeJraName(name)===normalizeJraName(profile.name))?.[1]||null;
               const actualFirstCornerRate=actualResultRow?context.firstRecordedCornerRate(actualResultRow):null;
               const predictedStyle=style?Object.entries(style.rates).sort((a,b)=>b[1]-a[1])[0]?.[0]||null:null;
-              const actualStyle=actualFirstCornerRate===null?null:context.styleFromPositionRate(actualFirstCornerRate);
+              const actualStyle=Number.isFinite(actualFirstCornerRate)?context.styleFromPositionRate(actualFirstCornerRate):null;
+              const priorPositionRates=(Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[])
+                .filter(run=>run.paceFetched===true&&context.firstRecordedCornerRate(run)!==null)
+                .slice(0,5).map(run=>context.firstRecordedCornerRate(run)).filter(Number.isFinite);
+              const predictedPositionRate=priorPositionRates.length
+                ?priorPositionRates.reduce((sum,value)=>sum+value,0)/priorPositionRates.length:null;
+              const positionRateError=Number.isFinite(actualFirstCornerRate)&&Number.isFinite(predictedPositionRate)
+                ?Math.abs(predictedPositionRate-actualFirstCornerRate):null;
+              const midpointPositionRateError=Number.isFinite(actualFirstCornerRate)
+                ?Math.abs(0.5-actualFirstCornerRate):null;
               const pace=context.jraPaceHistory(horse);
               const jockeyInfo=context.jraJockeyCompatibility(horse);
               let lapScoreDelta=0,lapSignalDelta=null;
@@ -615,7 +624,8 @@ jobs:
               return {name:profile.name,horse,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course,
                 courseRuns:scores.courseCount,marginRuns:marginRuns.length,marginInfluence,marginScoreDelta,
                 classKey:classInfo?.key||"unclassified",classDelta,classScoreDelta,styleRuns:style?.count||0,paceRuns:pace?.count||0,
-                pace,jockeyInfo,lapSignalDelta,lapScoreDelta,predictedStyle,actualStyle,actualFirstCornerRate};
+                pace,jockeyInfo,lapSignalDelta,lapScoreDelta,predictedStyle,actualStyle,actualFirstCornerRate,
+                priorPositionRuns:priorPositionRates.length,predictedPositionRate,positionRateError,midpointPositionRateError};
             });
             if (scored.length!==16) throw new Error(label+" scoring coverage is "+scored.length+"/16");
             const totals=scored.reduce((sum,item)=>({runs:sum.runs+item.runs,marginRuns:sum.marginRuns+item.marginRuns,
@@ -659,7 +669,10 @@ jobs:
             console.log("STYLE_PROFILE_DIAGNOSTICS "+label+" "+JSON.stringify(scored.map(item=>({name:item.name,styleRuns:item.styleRuns,paceRuns:item.paceRuns}))));
             const styleBacktest=scored.filter(item=>item.predictedStyle&&item.actualStyle);
             const styleHits=styleBacktest.filter(item=>item.predictedStyle===item.actualStyle).length;
-            console.log("CHRONOLOGICAL_STYLE_CHECK "+label+" "+JSON.stringify({targetDate,method:"up to five JRA corner-history runs strictly before target date; compared with target race official first recorded corner",sample:styleBacktest.length,correct:styleHits,accuracy:styleBacktest.length?Number((styleHits/styleBacktest.length).toFixed(4)):null,unscored:16-styleBacktest.length,rows:styleBacktest.map(item=>({name:item.name,predicted:item.predictedStyle,actual:item.actualStyle,priorRuns:item.styleRuns}))}));
+            const positionBacktest=scored.filter(item=>Number.isFinite(item.positionRateError));
+            const modelMae=positionBacktest.length?positionBacktest.reduce((sum,item)=>sum+item.positionRateError,0)/positionBacktest.length:null;
+            const midpointMae=positionBacktest.length?positionBacktest.reduce((sum,item)=>sum+item.midpointPositionRateError,0)/positionBacktest.length:null;
+            console.log("CHRONOLOGICAL_STYLE_CHECK "+label+" "+JSON.stringify({targetDate,method:"up to five JRA corner-history runs strictly before target date; compare categorical style and continuous normalized first-corner position",sample:styleBacktest.length,correct:styleHits,accuracy:styleBacktest.length?Number((styleHits/styleBacktest.length).toFixed(4)):null,unscored:scored.length-styleBacktest.length,positionRateSample:positionBacktest.length,modelMae:modelMae===null?null:Number(modelMae.toFixed(4)),midpointMae:midpointMae===null?null:Number(midpointMae.toFixed(4)),maeImprovement:modelMae===null||midpointMae===null?null:Number((midpointMae-modelMae).toFixed(4)),rows:scored.filter(item=>item.actualStyle).map(item=>({name:item.name,predicted:item.predictedStyle,actual:item.actualStyle,priorRuns:item.styleRuns,priorPositionRuns:item.priorPositionRuns,predictedPositionRate:item.predictedPositionRate,actualPositionRate:item.actualFirstCornerRate,absoluteError:item.positionRateError}))}));
             if(totals.styleHorses===0)throw new Error(label+" official corner history did not form any historical style profiles.");
             if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
             if(totals.lapHistoryHorses===0||totals.lapSignalChanges!==totals.lapHistoryHorses)throw new Error(label+" official lap/last-3F history did not produce a responsive diagnostic signal.");
