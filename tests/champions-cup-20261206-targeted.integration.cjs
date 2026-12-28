@@ -199,7 +199,7 @@ const predicted=summarize(comparisons.map(x=>x.predictedStyle));
 const actual=summarize(comparisons.map(x=>x.actualStyle));
 const marginPriorRows=historyDiagnostics.flatMap(x=>x.priorRows);
 const report={
-  target:"2026-11-08 Kyoto 11R champions-cup Stakes",
+  target:"2026-12-06 Chukyo 11R Champions Cup",
   officialProfileCoverage:profiles.filter(p=>p.ok).length+"/16",
   expectedHorseNameCoverage:16-missingProfiles.length+"/16",
   targetOfficialResultPage:resultByRace.has(targetRaceCname),
@@ -234,12 +234,18 @@ const appPersistStart=appSource.indexOf("function persist()");
 const appPersistEnd=appSource.indexOf("function esc",appPersistStart);
 assert.ok([appStyleStart,appStyleEnd,appPaceStart,appPaceEnd,appScoreStart,appScoreEnd,appPersistStart,appPersistEnd].every(x=>x>=0),
   "Could not locate production app scoring and persistence functions");
-const appHorses=priorByHorse.map(item=>({
+const allPriorByHorse=selectedProfiles.map(profile=>({
+  horse:profile.name,
+  runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate)
+    .sort((a,b)=>dateKey(b.date)-dateKey(a.date))
+}));
+const allProfilePriorRuns=allPriorByHorse.reduce((sum,item)=>sum+item.runs.length,0);
+const appHorses=allPriorByHorse.map(item=>({
   no:expectedHorses.indexOf(item.horse)+1,name:item.horse,pace:5,draw:5,
   jraPastRuns:item.runs.map(run=>{
-    const row=findHorseRow(resultByRace.get(run.raceCname),item.horse);
-    return row?{...run,...row}:null;
-  }).filter(run=>run&&validPositionRun(run))
+    const row=run.raceCname?findHorseRow(resultByRace.get(run.raceCname),item.horse):null;
+    return row?{...run,...row}:run;
+  })
 }));
 assert.equal(appHorses.length,16);
 const appCode=[
@@ -276,9 +282,9 @@ assert.ok(appCheck.profileRunCounts.every(count=>count>=3),"Production app profi
 assert.ok(Number.isFinite(appCheck.scoreMin)&&Number.isFinite(appCheck.scoreMax),"Production app scores must be finite");
 assert.equal(appCheck.ratingNeutral,true,"JRA rating must not alter total score");
 assert.equal(appCheck.savedHorseCount,16,"Production persist() must save all 16 runners");
-assert.equal(appCheck.savedHistoryRunCount,80,"Production persist() must save all 80 validated prior runs");
-assert.equal(appCheck.savedMarginCount,80,"Production persist() must retain all 80 margin rows");
-assert.equal(appCheck.savedPaceCount,80,"Production persist() must retain all 80 pace rows");
+assert.equal(appCheck.savedHistoryRunCount,allProfilePriorRuns,"Production persist() must save all official profile history rows");
+assert.equal(appCheck.savedMarginCount,78,"Production persist() must retain all 78 JRA margin rows in the selected window");
+assert.equal(appCheck.savedPaceCount,78,"Production persist() must retain all 78 JRA pace rows in the selected window");
 assert.equal(appCheck.reloadRoundTrip,true,"Saved app data must survive JSON reload without changes");
 console.log("champions-cup_APP_SCORING_PERSISTENCE="+JSON.stringify(appCheck));
 
@@ -315,20 +321,22 @@ const reloaded=createAppDom({"uma_horses":browserSaved});
 const reloadedDom=reloaded.dom,reloadedRows=reloaded.rows;
 assert.equal(JSON.stringify(reloadedRows.map(row=>row.name)),JSON.stringify(browserRows.map(row=>row.name)),"Browser reload must preserve all runner identities");
 assert.equal(JSON.stringify(reloadedRows.map(row=>row.score)),JSON.stringify(browserRows.map(row=>row.score)),"Browser reload must preserve all calculated app scores");
-assert.equal(JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),80,"Browser app storage must retain all 80 validated history rows");
+assert.equal(JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),allProfilePriorRuns,"Browser app storage must retain all official profile history rows");
 console.log("champions-cup_BROWSER_APP_RUNTIME="+JSON.stringify({
   renderedHorseCount:browserRows.length,
   scores:browserRows.map(row=>({name:row.name,score:Number(row.score.toFixed(3)),paceAdjustment:Number(row.paceAdjustment.toFixed(3))})),
   scoreRange:[Number(Math.min(...browserRows.map(row=>row.score)).toFixed(3)),Number(Math.max(...browserRows.map(row=>row.score)).toFixed(3))],
   savedHistoryRows:JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),
+  allProfilePriorRuns,
   reloadScoresUnchanged:true
 }));
 browserDom.window.close();reloadedDom.window.close();
 
-const predictionProfiles=profiles.map(profile=>{
-  const selected=priorByHorse.find(item=>normalize(item.horse)===normalize(profile.name));
-  return {...profile,runs:selected?selected.runs.slice().reverse():[]};
-});
+const predictionProfiles=profiles.map(profile=>({
+  ...profile,
+  runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate).slice().reverse()
+}));
+const expectedImportedRuns=predictionProfiles.reduce((sum,profile)=>sum+profile.runs.length,0);
 const importSeed=predictionProfiles.map(profile=>({
   no:expectedHorses.indexOf(profile.name)+1,name:profile.name,jraProfileCname:profile.profileCname,
   ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7
@@ -363,11 +371,11 @@ const importedOrderMatches=importedHorses.every(h=>{
   return expected&&JSON.stringify(h.jraPastRuns.map(run=>run.date))===JSON.stringify(expected.runs.map(run=>run.date));
 });
 assert.equal(importedOrderMatches,true,"Actual JRA import flow must sort each horse's prior runs newest first");
-assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),80,"Actual JRA import flow must retain the five selected prior runs for all 16 horses");
-const importedFirstFive=importedHorses.flatMap(h=>(h.jraPastRuns||[]).slice(0,5));
-assert.equal(importedFirstFive.length,80,"Actual JRA import flow must use five prior runs for each of 16 horses");
-assert.equal(importedFirstFive.filter(r=>r.marginFetched===true).length,80,"Actual JRA import flow must attach margins to all 80 scoring-window runs");
-assert.equal(importedFirstFive.filter(r=>r.paceFetched===true).length,80,"Actual JRA import flow must attach pace data to all 80 scoring-window runs");
+assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),expectedImportedRuns,"Actual JRA import flow must retain all JRA, regional and overseas profile history rows");
+const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname).slice(0,5));
+assert.equal(importedJraWindow.length,78,"Actual JRA import flow must retain all available JRA rows in the five-start window");
+assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,78,"Actual JRA import flow must attach margins to all 78 available JRA scoring-window runs");
+assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,78,"Actual JRA import flow must attach pace data to all 78 available JRA scoring-window runs");
 assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
 assert.ok(importedScores.every(row=>Number.isFinite(row.score)),"Actual JRA import flow scores must be finite");
 assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual JRA import flow must link pace adjustments to scoring");
@@ -376,9 +384,10 @@ console.log("champions-cup_APP_IMPORT_FLOW="+JSON.stringify({
   importedHorseCount:importedHorses.length,
   newestFirst:importedOrderMatches,
   importedPriorRuns:importedHorses.reduce((n,h)=>n+h.jraPastRuns.length,0),
-  scoringWindowRuns:importedFirstFive.length,
-  scoringWindowMarginRows:importedFirstFive.filter(r=>r.marginFetched===true).length,
-  scoringWindowPaceRows:importedFirstFive.filter(r=>r.paceFetched===true).length,
+  expectedImportedRuns,
+  jraScoringWindowRuns:importedJraWindow.length,
+  jraScoringWindowMarginRows:importedJraWindow.filter(r=>r.marginFetched===true).length,
+  jraScoringWindowPaceRows:importedJraWindow.filter(r=>r.paceFetched===true).length,
   scores:importedScores.map(row=>({name:row.name,score:Number(row.score.toFixed(3)),paceAdjustment:Number(row.paceAdjustment.toFixed(3))})),
   status:importWindow.document.getElementById("jraProfileStatus").textContent.slice(0,500)
 }));
