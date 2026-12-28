@@ -36,6 +36,23 @@ const vm = require("node:vm");
   assert.equal(desktopProfile.runs[0].jockeyCname, "sw04kmk015473/20");
 
   const app = fs.readFileSync("app.js", "utf8");
+  // Verify the official current-entry identity survives the real registration path,
+  // and the official historical identity survives profile assignment to the horse.
+  assert.ok(app.includes("jockeyCname:sameSourceJockey?row.jockeyCname:''"),
+    "the current jockey CNAME must be retained only while the visible jockey value still matches the official source row");
+  assert.ok(app.includes("if (sourceLabel === 'JRA公式') old.jockeyCname = entry.jockeyCname || ''"),
+    "updating an existing horse from JRA must refresh the exact official jockey CNAME");
+  assert.ok(app.includes("jockeyCname:sourceLabel==='JRA公式'?entry.jockeyCname:''"),
+    "new JRA-imported horses must retain the exact official jockey CNAME; other sources must not invent it");
+  assert.ok(app.includes("horse.jraPastRuns=profile.runs;"),
+    "the historical JRA profile runs, including their jockey CNAMEs, must be assigned to the active horse");
+  assert.ok(app.includes("const jockeyIdentityHorses=horses.filter(h=>String(h.jockeyCname||'').trim()).length"),
+    "the UI identity coverage must count only stored official current jockey IDs");
+  const rawScoreStart=app.indexOf("function rawScore(h){");
+  const rawScoreEnd=app.indexOf("\\nfunction ",rawScoreStart+1);
+  assert.ok(rawScoreStart>=0&&rawScoreEnd>rawScoreStart,"raw score function exists");
+  assert.ok(!app.slice(rawScoreStart,rawScoreEnd).includes("jraJockeyCompatibility"),
+    "jockey compatibility must remain reference-only and must not enter the UMA score");
   const start = app.indexOf("function jraJockeyCompatibility(h){");
   const end = app.indexOf("\nfunction jraBodyWeightHistory", start);
   assert.ok(start >= 0 && end > start, "jockey compatibility function exists");
