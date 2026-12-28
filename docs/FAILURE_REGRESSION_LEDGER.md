@@ -397,3 +397,18 @@
 - The categorical sample differs from the continuous sample because the categorical style profile requires its own minimum-history/consistency conditions; a runner can have one or more usable position rates without a valid categorical style label. Keep these counts separate.
 - Verification: Actions run 52268634963 completed successfully (41/41 steps, no failed steps). Live JRA result and profile retrieval completed for both 16-horse target races; JRA result PDFs for both dates were also retrieved. The diagnostic used only pre-target-date history. App scoring logic and production Worker were not changed.
 - PR #5 remains open and unmerged. No production deployment or Android real-device verification was performed.
+
+
+## 2026-12-28 — JRA profile HTTP-200 incomplete-page retry and live parser verification
+
+- Reproduced the original identity failure with a directly verified JRA smartphone horse-profile CNAME for マーゴットゲイン: `sj01ude102022105495/70`. The official smartphone page at `sp.jra.jp` returned HTTP 200, contained the Japanese horse name, and included 15 past-run rows. The same CNAME returned HTTP 403 from `app.jra.jp` and an HTTP-200 JRA parameter-error page from `www.jra.go.jp`; neither response is valid profile data.
+- Root cause in the Worker fallback loop: an HTTP-200 response with an empty parsed horse name or no parsed past-run rows caused the host loop to stop immediately. A transient or host-mismatch response could therefore prevent the next official host from being tried.
+- Fix: continue the same official host retry loop after an incomplete HTTP-200 profile response, then continue through the remaining official hosts and verified CNAME aliases if needed. A profile is accepted only when both a horse name and past-run rows are parsed.
+- Regression-test adjustment: same-host retry adds one additional call before switching hosts. Updated expected host-call order to verify retry-first behavior; no parser acceptance criteria were weakened.
+- Live parser verification: `sp.jra.jp` parsed マーゴットゲイン correctly with 15 past-run rows. `app.jra.jp` 403 and `www.jra.go.jp` parameter-error responses were correctly rejected.
+- Latest PR preview live validation:
+  - 2026-12-13 Nakayama 11R: JRA official result page supplied 16/16 profile links; all 16 profile requests resolved from `sp.jra.jp`, with 16/16 horse names matching and past-run histories present.
+  - 2026-12-06 Nakayama 11R: JRA official result page supplied 16/16 profile links; all 16 profiles resolved (15 from `jra.jp`, 1 from `sp.jra.jp`) with past-run histories present.
+  - Targeted official result-page enrichment: 2026-12-13, 16/16 horses, 24 pages, 31/31 matched margins, 32/32 pace rows, 30/32 usable corner-position rows; 2026-12-06, 16/16 horses, 31 pages, 48/48 matched margins, 48/48 pace rows, 40/48 usable corner-position rows. Corner rows absent from official results remain unclassified; no values are fabricated.
+- Verification: PR syntax/preview workflow run 52289106596 completed successfully; push syntax/preview workflow run 52289098456 completed successfully; JRA smartphone source validation run 52289106595 completed successfully. The profile fallback test, live profile parser probe, preview Worker API checks, persistence tests, score-surface isolation tests, trifecta tests, and result parser tests passed. The historical pace backtest step was skipped and is not counted as passed.
+- PR #5 remains open and unmerged. No production Worker deployment or Android real-device verification was performed.
