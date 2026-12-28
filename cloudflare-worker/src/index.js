@@ -528,6 +528,20 @@ function classElementBlock(html, tagName, className) {
   ));
   return match ? match[1] : "";
 }
+function extractJraJockeyCname(html) {
+  const source = String(html || "").replace(/&amp;/g, "&");
+  const links = [...source.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/gi)].map(match => match[0]);
+  for (const link of links) {
+    if (!/accessK\.html/i.test(link)) continue;
+    const direct = link.match(/[?&]CNAME=([^&"'<>]+)/i);
+    const action = link.match(/doAction\(\s*['"][^'"]*accessK\.html['"]\s*,\s*['"]([^'"]+)['"]/i);
+    const value = direct?.[1] || action?.[1] || "";
+    if (!value) continue;
+    try { return decodeURIComponent(value); } catch { return value; }
+  }
+  return "";
+}
+
 function parseJraRaceEntries(html, expectedCount) {
   const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match => match[1]);
   const candidates = rows.filter(row =>
@@ -547,6 +561,7 @@ function parseJraRaceEntries(html, expectedCount) {
     const horseCnameMatch = horseHref.replace(/&amp;/g, "&").match(/[?&]CNAME=((?:pw01dud|sj01ude)[^&"'#]+)/i);
     const profileCname = horseCnameMatch ? decodeURIComponent(horseCnameMatch[1]) : "";
     const jockeyText = classCellText(row, "jockey");
+    const jockeyCname = extractJraJockeyCname(row);
     // JRA詳細出馬表では騎手セル末尾にプレレーティングが付く形式を確認。
     // 騎手名・斤量・性齢と分離し、末尾の数値だけをPRtとして取得する。
     const fallbackRatingText = classCellText(row, "rating") || classCellText(row, "pre_rating") ||
@@ -571,7 +586,7 @@ function parseJraRaceEntries(html, expectedCount) {
     }
     const currentRow = row.replace(/<td\b[^>]*class=["'][^"']*\bpast\b[^"']*["'][\s\S]*?<\/td>/gi, " ");
     entries.push({
-      no, name, jockey, rating, ratingCategory, profileCname,
+      no, name, jockey, jockeyCname, rating, ratingCategory, profileCname,
       frameNo: /^([1-8])$/.test(frameNo) ? frameNo : "",
       sexAge, weightCarried,
       status: /出走取消|競走除外|取消|除外/.test(htmlText(currentRow)) ? "withdrawn" : "active"
@@ -956,8 +971,10 @@ function parseJraHorseProfile(html) {
       const bodyWeightMatch=second.match(/(\d+)kg/);
       const ratingBlock=rawCells[1].match(/class=[\"'][^\"']*\bsyussoRating\b[^\"']*[\"'][^>]*>([\s\S]*?)<\/span>/i);
       const ratingText=ratingBlock?jraCellText(ratingBlock[1]):"";
-      const jockeyAnchor=rawCells[1].match(/<a\b[^>]*>([\s\S]*?)<\/a>/i);
-      const jockey=jockeyAnchor?jraCellText(jockeyAnchor[1]):"";
+      const jockeyLinks=[...rawCells[1].matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+      const jockeyAnchor=jockeyLinks.find(match=>/accessK\.html/i.test(match[1]))||jockeyLinks[0]||null;
+      const jockey=jockeyAnchor?jraCellText(jockeyAnchor[2]):"";
+      const jockeyCname=extractJraJockeyCname(rawCells[1]);
       const weightMatch=second.match(/(\d{2}(?:\.\d+)?)\s*$/);
       let decodedRaceCname=raceCname;
       try{decodedRaceCname=decodeURIComponent(raceCname);}catch{}
@@ -969,7 +986,7 @@ function parseJraHorseProfile(html) {
         fieldSize:Number(distanceMatch[4])||null,
         popularity:Number(popularityMatch?.[1])||null,finish:Number(finishMatch?.[1])||null,
         finishText:statusMatch?.[1]||"",nonStarter:Boolean(statusMatch),
-        jockey,carriedWeight:Number(weightMatch?.[1])||null,
+        jockey,jockeyCname,carriedWeight:Number(weightMatch?.[1])||null,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,time:timeMatch?.[1]||"",
         rating:Number(ratingText)||null,winner:first.slice(winnerStart).trim()
       });
@@ -987,7 +1004,7 @@ function parseJraHorseProfile(html) {
       distance:distance?Number(distance[2].replace(/,/g,"")):null,
       going:cells[4]||"",fieldSize:Number(cells[5])||null,
       popularity:Number(cells[6])||null,finish:Number(cells[7])||null,
-      jockey:cells[8]||"",carriedWeight:Number(cells[9])||null,
+      jockey:cells[8]||"",jockeyCname:extractJraJockeyCname(rawCells[8]||""),carriedWeight:Number(cells[9])||null,
       bodyWeight:Number((cells[10]||"").replace(/[^0-9]/g,""))||null,
       time:cells[11]||"",rating:Number(cells[12])||null,winner:cells[13]||""
     });
@@ -1642,7 +1659,7 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
-export { parseNetkeibaRaceEntries, parseJraRaceEntries, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceEntryBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
+export { parseNetkeibaRaceEntries, parseJraRaceEntries, parseJraHorseProfile, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceEntryBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
 
 export default {
   async fetch(request) {
