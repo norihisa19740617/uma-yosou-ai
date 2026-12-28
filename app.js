@@ -178,13 +178,15 @@ function jraHistoryScores(h){
 function jraJockeyCompatibility(h){
  const jockey=String(h?.jockey||'').normalize('NFKC').replace(/\s/g,'').trim();
  if(!jockey)return null;
- const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).filter(run=>String(run.jockey||'').normalize('NFKC').replace(/\s/g,'').trim()&&jraRunPerformance(run,false)!==null).slice(0,10);
- const same=runs.filter(run=>String(run.jockey||'').normalize('NFKC').replace(/\s/g,'').trim()===jockey);
- const others=runs.filter(run=>String(run.jockey||'').normalize('NFKC').replace(/\s/g,'').trim()!==jockey);
- if(same.length<2||others.length<2)return {jockey,matchedCount:same.length,comparisonCount:others.length,delta:null};
+ const jockeyCname=String(h?.jockeyCname||'').trim();
+ if(!jockeyCname)return {jockey,matchedCount:0,comparisonCount:0,delta:null,identityVerified:false};
+ const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).filter(run=>String(run.jockeyCname||'').trim()&&jraRunPerformance(run,false)!==null).slice(0,10);
+ const same=runs.filter(run=>String(run.jockeyCname||'').trim()===jockeyCname);
+ const others=runs.filter(run=>String(run.jockeyCname||'').trim()!==jockeyCname);
+ if(same.length<2||others.length<2)return {jockey,matchedCount:same.length,comparisonCount:others.length,delta:null,identityVerified:true};
  const sameAverage=weightedRunAverage(same,false);
  const otherAverage=weightedRunAverage(others,false);
- return {jockey,matchedCount:same.length,comparisonCount:others.length,delta:sameAverage-otherAverage};
+ return {jockey,matchedCount:same.length,comparisonCount:others.length,delta:sameAverage-otherAverage,identityVerified:true};
 }
 function jraBodyWeightHistory(h){
  const runs=(Array.isArray(h.jraPastRuns)?h.jraPastRuns:[]).filter(run=>Number.isFinite(Number(run.bodyWeight))&&Number(run.bodyWeight)>0).slice(0,5);
@@ -1560,7 +1562,7 @@ function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公�
     });
     row.append(no,name,rating,jockey);
     panel.appendChild(row);
-    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',status:entry.status || 'active',frameNo:entry.frameNo || '',sexAge:entry.sexAge || '',weightCarried:entry.weightCarried || ''});
+    rows.push({no,name,jockey,rating,profileCname:entry.profileCname || '',jockeyCname:entry.jockeyCname || '',sourceJockey:cleanJockey,status:entry.status || 'active',frameNo:entry.frameNo || '',sexAge:entry.sexAge || '',weightCarried:entry.weightCarried || ''});
   });
   const withdrawn = rows.filter(row => row.status !== 'active');
   if (withdrawn.length) {
@@ -1580,7 +1582,7 @@ function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公�
       alert('レース選択が変わっています。最新の出馬表を取得し直してください。');
       return;
     }
-    const parsed = rows.map(row => { const match = row.rating.value.trim().match(/^(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?$/); return {no:row.no.value.trim(),name:row.name.value.trim(),jockey:row.jockey.value.trim(),rating:match ? match[1] : '',ratingCategory:match ? (match[2] || '').replace(/\s+/g,'') : '',ratingInvalid:!!row.rating.value.trim() && !match}; });
+    const parsed = rows.map(row => { const match = row.rating.value.trim().match(/^(\d{2,3})(?:\s+([A-Z](?:\s*,\s*[A-Z])*))?$/); const jockey=row.jockey.value.trim(); const sameSourceJockey=jockey.normalize('NFKC').replace(/\s/g,'')===String(row.sourceJockey||'').normalize('NFKC').replace(/\s/g,''); return {no:row.no.value.trim(),name:row.name.value.trim(),jockey,jockeyCname:sameSourceJockey?row.jockeyCname:'',rating:match ? match[1] : '',ratingCategory:match ? (match[2] || '').replace(/\s+/g,'') : '',ratingInvalid:!!row.rating.value.trim() && !match}; });
     const errors = [];
     if (parsed.length !== Number(expectedCount)) errors.push('出走頭数と登録候補の頭数が一致しません。');
     const seen = new Set();
@@ -1603,9 +1605,9 @@ function showJraEntriesPanel(entries, expectedCount, key, sourceLabel = 'JRA公�
       const sourceRow = rows.find(row => row.no.value.trim() === entry.no);
       const profileCname = sourceRow ? sourceRow.profileCname : '';
       const old = horses.find(h => String(h.no) === entry.no && h.name === entry.name);
-      if (old) { if (sourceLabel !== 'netkeiba保存データ' || !old.jockey) old.jockey = entry.jockey; if (profileCname) old.jraProfileCname = profileCname; if (sourceRow) { if (sourceRow.frameNo) old.frameNo = sourceRow.frameNo; if (sourceRow.sexAge) old.sexAge = sourceRow.sexAge; if (sourceRow.weightCarried) old.weightCarried = sourceRow.weightCarried; } if (entry.rating && sourceLabel === 'JRA公式') { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
+      if (old) { if (sourceLabel !== 'netkeiba保存データ' || !old.jockey) old.jockey = entry.jockey; if (sourceLabel === 'JRA公式') old.jockeyCname = entry.jockeyCname || ''; if (profileCname) old.jraProfileCname = profileCname; if (sourceRow) { if (sourceRow.frameNo) old.frameNo = sourceRow.frameNo; if (sourceRow.sexAge) old.sexAge = sourceRow.sexAge; if (sourceRow.weightCarried) old.weightCarried = sourceRow.weightCarried; } if (entry.rating && sourceLabel === 'JRA公式') { old.rating = entry.rating; old.ratingCategory = entry.ratingCategory; old.ratingSource = 'JRA公式プレレーティング'; } updated++; }
       else {
-        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jraProfileCname:profileCname,frameNo:sourceRow?.frameNo || '',sexAge:sourceRow?.sexAge || '',weightCarried:sourceRow?.weightCarried || '',rating:sourceLabel==='JRA公式'?entry.rating:'',ratingCategory:sourceLabel==='JRA公式'?entry.ratingCategory:'',ratingSource:sourceLabel==='JRA公式'&&entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
+        horses.push({id:String(Date.now())+'-jra-'+entry.no+'-'+added,no:entry.no,name:entry.name,jockey:entry.jockey,jockeyCname:sourceLabel==='JRA公式'?entry.jockeyCname:'',jraProfileCname:profileCname,frameNo:sourceRow?.frameNo || '',sexAge:sourceRow?.sexAge || '',weightCarried:sourceRow?.weightCarried || '',rating:sourceLabel==='JRA公式'?entry.rating:'',ratingCategory:sourceLabel==='JRA公式'?entry.ratingCategory:'',ratingSource:sourceLabel==='JRA公式'&&entry.rating?'JRA公式プレレーティング':'',classRecord:'unknown',runningStyle:'unknown',ability:0,course:0,form:0,pace:5,condition:0,jockeyScore:0,draw:0,bias:0});
         added++;
       }
     });
