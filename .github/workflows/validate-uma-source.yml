@@ -467,7 +467,7 @@ jobs:
                     Array.isArray(row.cornerNumbers)&&row.cornerNumbers.length===row.cornerPositions.length;
                   if(hasCorners)cornerMatched++;
                   if(cornerSamples.length<12)cornerSamples.push({horse:profile.name,date:run.date||"",raceName:run.raceName||"",
-                    cornerNumbers:row.cornerNumbers||[],cornerPositions:row.cornerPositions||[],paceFetched:row.paceFetched===true,
+                    fieldSize:row.fieldSize??null,cornerNumbers:row.cornerNumbers||[],cornerPositions:row.cornerPositions||[],paceFetched:row.paceFetched===true,
                     lapCount:Array.isArray(row.lapTimes)?row.lapTimes.length:0,last3F:row.last3F??null});
                 }
                 if(index<LIVE_ENRICH_RUN_LIMIT&&!row?.marginNotApplicable){
