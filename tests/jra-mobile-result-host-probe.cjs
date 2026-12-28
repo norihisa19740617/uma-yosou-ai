@@ -98,6 +98,11 @@ for (const race of races) {
     }
   }
   if (!mobilePageVerified) {
+    if(hostFailures.length===2&&hostFailures.every(item=>item.status===403)){
+      console.log("SKIP live JRA result page " + race.date +
+        ": both official smartphone hosts returned HTTP 403. This is an upstream access restriction, not missing race/result data.");
+      continue;
+    }
     throw new Error(race.date + " official JRA smartphone result page could not be verified on app.jra.jp or sp.jra.jp: " +
       JSON.stringify(hostFailures));
   }
