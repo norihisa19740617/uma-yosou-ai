@@ -40,7 +40,9 @@ const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
 // 開催日照合は getTrack 側で必ず行い、別日の情報は保存しない。
 const FALLBACK_TRACK_PATHS = {
-  "中山": "/keiba/baba/index.html",
+  // The Nakayama root page is the live track-information page; index.html is only
+  // the course/overview page and does not contain the dated going/moisture section.
+  "中山": "/keiba/baba/",
   "阪神": "/keiba/baba/index2.html",
   "中京": "/keiba/baba/index3.html"
 };
