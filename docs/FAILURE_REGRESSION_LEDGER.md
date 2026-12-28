@@ -358,3 +358,25 @@
 - Live historical result/profile retrieval: 2026-12-13 Nakayama 11R and 2026-12-06 Nakayama 11R each returned 16/16 result rows, 16/16 horse-profile links, and 16/16 profiles with history from sp.jra.jp. Margin rows were 15/16 and 16/16 respectively; pace rows were 16/16 for both.
 - Regression tests cover current-entry parsing, mobile and desktop profile parsing, exact-ID match, same-name/different-ID rejection, and no-ID no-guess behavior. Existing VM parser tests were updated to include the new shared identity helper; this fixed the test harness dependency without changing unrelated parsers.
 - Verification: JRA smartphone source validation run #52243936780 succeeded. Overall source validation on the latest branch head is still pending at the time of this ledger entry. PR #5 remains open and unmerged; production Worker is unchanged.
+
+## 2026-12-28 — Prior-run style coverage, official field size, and current jockey identity join
+
+- Root cause of the initial zero-style result: the validation enrichment selected the first three profile rows, including the target race itself. The app correctly removes same-day/future runs before scoring, leaving only two enriched prior starts; historical style requires at least three usable prior corner records.
+- Fix: the validation now filters profile runs strictly earlier than each target race date, then enriches the latest three prior starts for all 16 horses. It no longer crawls ten result pages per horse. Full profiles and scoring still cover all 16 runners.
+- Second root cause: the JRA result-row parser did not attach the official starter field size. Corner-position rates require the field size for normalization. The parser now derives field size from unique actual starters in the official result table, excluding 取消/除外, and attaches it to each parsed horse row.
+- The live result parser now also extracts each horse's jockey CNAME from the official accessK link. The validation harness joins current jockey CNAMEs from the official target-race result page to historical profile-run CNAMEs. No visible-name expansion or name-only fallback is used.
+- Live JRA smartphone result validation:
+  - 2026-12-13 Capella: 16/16 result rows, 15/16 margin rows, 16/16 pace rows, field size 16, 16/16 current jockey CNAMEs, 16/16 horse profiles.
+  - 2026-12-06 Lapis Lazuli: 16/16 result rows, 16/16 margin rows, 16/16 pace rows, field size 16, 15/16 current jockey CNAMEs, 16/16 horse profiles.
+- Targeted prior-run enrichment (strictly pre-race, three starts per horse):
+  - Capella: 16/16 profiles; 24 official result pages; margin 31/31; pace 32/32; usable corner positions 30/32; no failed pages, unmatched horses, or missing applicable margins.
+  - Lapis Lazuli: 16/16 profiles; 31 official result pages; margin 48/48; pace 48/48; usable corner positions 40/48; no failed pages, unmatched horses, or missing applicable margins. Runs without corner data remain unclassified rather than receiving an inferred style.
+- App scoring validation after the prior-date and field-size fixes:
+  - Capella: 335 historical runs, 242 same-surface course matches, 10 horses with margin-related score changes, 9 class-adjusted horses, 6 style profiles, 7 pace-history profiles, 7 lap-history profiles. Lap/last-3F diagnostics change under controlled input, but remain unscored.
+  - Lapis Lazuli: 304 historical runs, 238 same-surface course matches, 14 horses with margin-related score changes, 13 class-adjusted horses, 13 style profiles, 13 pace-history profiles, 13 lap-history profiles. Lap/last-3F diagnostics remain unscored.
+- Exact jockey compatibility validation using current result-page CNAMEs:
+  - Capella: current identity 16/16; 5 horses have enough same-jockey and comparison samples for a reference delta (21 same-ID runs, 128 comparison runs).
+  - Lapis Lazuli: current identity 15/16; 1 horse has enough samples (6 same-ID runs, 138 comparison runs).
+  - Jockey compatibility remains reference-only and is not included in the UMA score. One Lapis Lazuli current jockey ID remains unverified; no guess or name expansion was made.
+- Regression tests now verify official field size, result-row jockey CNAME extraction, exact CNAME-only compatibility, rejection of same-display-name/different-ID matches, and no-ID/no-guess behavior.
+- Verification: overall source validation run #52250728274 succeeded; JRA smartphone source validation run #52250728286 succeeded. Cloudflare PR preview includes Worker parser commit 33ddaa9d887169fdb376c1ccc84f857392458944. PR #5 remains open and unmerged; production Worker remains unchanged.
