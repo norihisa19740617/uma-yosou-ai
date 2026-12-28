@@ -33,7 +33,8 @@ const assert = require("node:assert/strict");
     assert.equal(profile.ok, true, "profile retrieval should continue after a 200 response without horse identity");
     assert.equal(profile.name, "テストホース");
     assert.equal(profile.sourceHost, "www.jra.go.jp", "the valid PC profile should be used after the unusable first official PC host");
-    assert.deepEqual(calls.slice(0, 2), ["jra.jp", "www.jra.go.jp"]);
+    assert.deepEqual(calls.slice(0, 3), ["jra.jp", "jra.jp", "www.jra.go.jp"],
+      "an incomplete HTTP-200 response is retried once on the same official host");
     assert.deepEqual(profile.attemptedHosts.map(item => item.host), ["jra.jp", "www.jra.go.jp"]);
     assert.equal(profile.runs.length, 1);
     console.log("PASS JRA profile identity fallback: HTTP-200 page without horse name is rejected; next official PC host is tried");
@@ -50,7 +51,8 @@ const assert = require("node:assert/strict");
     assert.equal(mobileProfile.ok, true, "mobile profile should parse identity from visible text when heading tags differ");
     assert.equal(mobileProfile.name, "クラスペディア");
     assert.equal(mobileProfile.sourceHost, "sp.jra.jp");
-    assert.deepEqual(calls.slice(0, 2), ["app.jra.jp", "sp.jra.jp"]);
+    assert.deepEqual(calls.slice(0, 3), ["app.jra.jp", "app.jra.jp", "sp.jra.jp"],
+      "an incomplete mobile HTTP-200 response is retried before the next official host");
     assert.equal(mobileProfile.runs.length, 1);
     console.log("PASS JRA profile identity fallback: visible horse-name text is parsed when heading/container markup differs");
 
