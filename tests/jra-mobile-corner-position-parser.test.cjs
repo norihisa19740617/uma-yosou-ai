@@ -31,6 +31,11 @@ console.log("PASS JRA mobile corner parser: Aso Stakes official horse positions 
 
 // Regression: a non-numeric/unrecognized margin must not discard independently
 // available official corner positions from the same JRA mobile result row.
+const jockeyParserStart = source.indexOf("function extractJraJockeyCname(");
+const jockeyParserEnd = source.indexOf("\nfunction parseJraRaceEntries(", jockeyParserStart);
+assert.ok(jockeyParserStart >= 0 && jockeyParserEnd > jockeyParserStart,
+  "official JRA jockey CNAME extractor must exist");
+const jockeySource = source.slice(jockeyParserStart,jockeyParserEnd).trim();
 const marginParserStart = source.indexOf("function parseJraRaceMargins(");
 const marginParserEnd = source.indexOf("\nasync function fetchJraRaceMargins(", marginParserStart);
 assert.ok(marginParserStart >= 0 && marginParserEnd > marginParserStart,
@@ -41,12 +46,12 @@ const parserContext = {
   normalizeJraHorseName: value => String(value || "").replace(/[\s　]+/g, "")
 };
 vm.createContext(parserContext);
-vm.runInContext(functionSource + "\n" + source.slice(marginParserStart, marginParserEnd) +
+vm.runInContext(jockeySource + "\n" + functionSource + "\n" + source.slice(marginParserStart, marginParserEnd) +
   "\nthis.parseJraRaceMargins = parseJraRaceMargins;", parserContext);
 const mobileResultFixture = `
 <table>
 <tr><td>1</td><td>7</td><td>7</td><td>モンブランミノル 1番人気 1:50.0 / 不明 / 35.5 510kg</td></tr>
-<tr><td>2</td><td>8</td><td>8</td><td>メイショウズイウン 2番人気 1:50.1 / 不明 / 35.6 500kg</td></tr>
+<tr><td>2</td><td>8</td><td>8</td><td><a href="/JRADB/accessU.html?CNAME=sj01ude102022106394%2FBB">メイショウズイウン</a> <a href="/JRADB/accessK.html?CNAME=sw04kmk010666%2F20">騎手A</a> 2番人気 1:50.1 / 不明 / 35.6 500kg</td></tr>
 <tr><td>除外</td><td>-</td><td>13</td><td>モンドプリューム 除外</td></tr>
 </table>
 <div>コーナー通過順位
@@ -64,6 +69,8 @@ assert.equal(preservedHorse8.marginFetched, false);
 assert.equal(preservedHorse8.paceFetched, true);
 assert.equal(preservedHorse7.paceFetched, true);
 assert.equal(preservedHorse8.fieldSize,2,"field size must count only actual starters from the official result table");
+assert.equal(preservedHorse8.jockeyCname,"sw04kmk010666/20",
+  "official result row must preserve the jockey's exact JRA CNAME rather than matching display names");
 assert.equal(preservedHorse7.fieldSize,2);
 const excludedHorse=parsedMobile.get("モンドプリューム");
 assert.equal(excludedHorse.status,"除外");
