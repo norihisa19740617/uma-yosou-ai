@@ -310,8 +310,14 @@ jobs:
           if (currentEntriesPayload.data.entries.some(entry => !entry.name || !entry.jockey)) {
             throw new Error("JRA official detailed entries contain a missing horse name or jockey.");
           }
+          const identifiedCurrentJockeys = currentEntriesPayload.data.entries.filter(entry => entry.jockeyCname);
+          if (identifiedCurrentJockeys.length !== 16) {
+            throw new Error("JRA official detailed entries did not return exact jockey accessK identities for all 16 horses: " +
+              identifiedCurrentJockeys.length + "/16");
+          }
           console.log("PASS current JRA selector /entries 2026-12-27 Nakayama 11R: " +
-            currentEntriesPayload.data.entries.length + " horses from JRA official detailed entry page.");
+            currentEntriesPayload.data.entries.length + " horses and " + identifiedCurrentJockeys.length +
+            "/16 official jockey identity CNAMEs from JRA detailed entry page.");
 
           // Live regression for the exact profile that previously returned HTTP 200
           // without a parsed identity. The official page currently identifies
@@ -329,8 +335,13 @@ jobs:
             throw new Error("Live JRA profile identity regression failed for クラスペディア: HTTP " +
               profileResponse.status + " " + profileBody.slice(0, 1200));
           }
+          const identifiedPastJockeys = liveProfile.runs.filter(run => run.jockeyCname);
+          if (!identifiedPastJockeys.length) {
+            throw new Error("Live JRA mobile horse profile did not expose any official jockey identity CNAMEs.");
+          }
           console.log("PASS live JRA profile identity via PR Worker: " + liveProfile.name +
-            " / " + liveProfile.runs.length + " past runs / resolved CNAME=" +
+            " / " + liveProfile.runs.length + " past runs / " + identifiedPastJockeys.length +
+            " exact jockey identity CNAMEs / resolved CNAME=" +
             liveProfile.resolvedProfileCname + " / source=" + liveProfile.sourceHost);
 
           
