@@ -1383,7 +1383,12 @@ function jraProfileCandidates(cname) {
   // Mobile and desktop profile IDs are not mechanically interchangeable.
   // Keep the supplied smartphone ID first; use only independently verified aliases as fallback.
   const aliases=JRA_PROFILE_ALTERNATES.get(cname)||[];
-  return [...new Set(cname.startsWith("sj01ude")?[cname,...aliases]:[...aliases,cname])];
+  const reverseAliases=cname.startsWith("sj01ude")
+    ?[...JRA_PROFILE_ALTERNATES.entries()].filter(([,mobileCnames])=>mobileCnames.includes(cname)).map(([pcCname])=>pcCname)
+    :[];
+  return [...new Set(cname.startsWith("sj01ude")
+    ?[cname,...aliases,...reverseAliases]
+    :[...aliases,cname])];
 }
 function jraProfileBases(candidate) {
   return candidate.startsWith("sj01ude")
@@ -1400,11 +1405,15 @@ const JRA_PROFILE_ALTERNATES = new Map([
   // モックモック: official JRA desktop/mobile profile aliases independently verified.
   ["pw01dud102020100061/78", ["sj01ude102020100061/ED"]],
   ["pw01dud002020100061/91", ["sj01ude002020100061/06"]],
-  // JRA desktop profile returns HTTP 403 for these Capella Stakes runners;
-  // the corresponding official mobile profile CNAMEs are independently verified.
+  // 2026-12-13 Capella Stakes: exact PC profile CNAMEs were read from the
+  // official JRA PC result page; each matching mobile CNAME was read from the
+  // official JRA smartphone result page. Keep both directions as verified aliases.
   ["pw01dud102022106610/8D", ["sj01ude102022106610/02"]],
-  ["pw01dud102022100490/11", ["sj01ude002022100490/9F"]],
-  ["pw01dud102020103876/1C", ["sj01ude002020103876/AA"]],
+  ["pw01dud102021110164/5C", ["sj01ude102021110164/D1"]],
+  ["pw01dud102019102238/2E", ["sj01ude102019102238/A3"]],
+  ["pw01dud102020103876/1C", ["sj01ude002020103876/AA", "sj01ude102020103876/91"]],
+  ["pw01dud102023100496/4F", ["sj01ude102023100496/C4"]],
+  ["pw01dud102022100490/11", ["sj01ude002022100490/9F", "sj01ude102022100490/86"]],
   ["pw01dud102023104015/54", ["sj01ude002023104015/E2"]],
   // クラスペディア: both CNAMEs were independently read from the official
   // 2026-12-13 Capella Stakes mobile and PC result pages for the same horse.
