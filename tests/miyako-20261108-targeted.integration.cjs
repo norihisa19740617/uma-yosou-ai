@@ -210,7 +210,7 @@ const appCode=[
   "savedPaceCount:saved.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.paceFetched===true).length,0),",
   "reloadRoundTrip:JSON.stringify(saved)===JSON.stringify(horses)};",
   "})();"
-].join("\\n");
+].join("\n");
 const appSandbox={};
 vm.runInNewContext(appCode,appSandbox,{timeout:5000});
 const appCheck=appSandbox.__appCheck;
