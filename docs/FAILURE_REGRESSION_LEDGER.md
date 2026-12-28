@@ -137,8 +137,7 @@
 
 - Symptom: Live JRA profile validation found 8/16 profiles with past-run rows but blank horse names. The workflow correctly stopped before claiming identity matching or scoring success.
 - Root cause: `getJraHorseProfiles` accepted the first HTTP-200 host response when it contained run rows, even if `parseJraHorseProfile` could not identify the horse name. It returned early and did not try the remaining official hosts/CNAME candidates.
-- Fix: A profile response is now accepted only when both a horse name and history rows are parsed. A missing name continues to the next official host and then the next verified CNAME candidate. The response records attempted hosts for diagnostics.
-- Regression check: Live validation logs entry name, parsed profile name, resolved CNAME, source host, attempted hosts, error and run count for every runner. Missing identity is a hard failure; no score is treated as valid without horse-name reconciliation.
+- Fix: A profile response is now accepted only when both a horse name and history rows are parsed. A missing name continues to the next official host and then the next verified CNAME candidate. The response records attempted hosts for diagnostics.- Regression check: Live validation logs entry name, parsed profile name, resolved CNAME, source host, attempted hosts, error and run count for every runner. Missing identity is a hard failure; no score is treated as valid without horse-name reconciliation.
 
 
 ## 2026-12-24 — Cloudflare Worker subrequest quota truncated full-field profile retrieval
@@ -277,7 +276,6 @@
 - 一方、`pw01dli00/F3` を `jra.jp` にPOSTすると、対象日の開催CNAME `pw01drl00062026050820261227/1A` とレースリンクが取得できる。Workerの現行 `/race` 実行結果も `jra.jp` のPC CNAME `pw01dde0106202605081120261227/D3` を返した。
 - 結論：現行出馬表のスマートフォン詳細ページ取得は直接CNAME指定で成功しているが、日付・競馬場・RからスマートフォンCNAMEを自動発見するセレクタ経路は未完成。現状の自動選択はPC公式セレクタへフォールバックしている。PC→スマホCNAMEを接頭辞置換で推測してはいけない。
 - 追加した `tests/jra-live-smartphone-selector.test.cjs` はこの差を実ページで記録する。mobile selectorの自動発見方法が見つかるまでは「JRAスマホ版の自動選択まで完成」と報告しない。
-
 ## 2026-12-27 — 全体回帰検証の再実行結果
 
 - PR Actions #52050414962（commit `5dcd150`）は全体success。actionlint、全ユニット/統合テスト、JRA公式スマホ出馬表16/16、12/13・12/06の過去走・着差・ペース補完、アプリ採点反映、Cloudflareプレビューの現行/過去レース確認、PDF経路まで通過。
@@ -389,3 +387,13 @@
 - The test is deliberately limited to these two existing races and reuses the retrieved official JRA profiles/results; it does not launch a broad multi-year crawl. The small sample is not evidence of general predictive accuracy.
 - Verification: overall Actions run 52261250964 completed successfully (41/41 steps, no failed steps). Both target-race checks emitted nonzero comparable samples. The workflow also validated the two official JRA result PDFs and preview PDFs.
 - This change is validation/workflow-only. It does not change production scoring, deploy the Worker, merge PR #5, or establish Android real-device verification. PR #5 remains open and unmerged; production Worker remains unchanged.
+
+## 2026-12-28 — Continuous chronological first-corner position error diagnostic
+
+- Added a continuous-position diagnostic alongside the categorical running-style comparison. For each target runner, it averages up to five available JRA historical first-corner position rates from runs strictly before the target date, then compares that estimate with the official target-race first-corner position rate. A neutral 0.50 estimate is used as the baseline. This is a descriptive diagnostic only.
+- 2026-12-13 Capella Stakes: categorical comparison 2 runners, 1 match (50.0%), 14 unscored; continuous position sample 12; model MAE 0.1545 versus midpoint baseline MAE 0.2448; improvement 0.0903.
+- 2026-12-06 Lapis Lazuli Stakes: categorical comparison 13 runners, 4 matches (30.8%), 3 unscored; continuous position sample 14; model MAE 0.2266 versus midpoint baseline MAE 0.2545; improvement 0.0279.
+- Interpretation: the continuous historical average beat the 0.50 baseline on these two small, selected race samples, but the advantage is modest on Lapis and does not establish general predictive value. Several runners have only one to three usable prior position records; the samples are not independent multi-season validation. Do not promote this signal to production scoring or claim validated running-style prediction.
+- The categorical sample differs from the continuous sample because the categorical style profile requires its own minimum-history/consistency conditions; a runner can have one or more usable position rates without a valid categorical style label. Keep these counts separate.
+- Verification: Actions run 52268634963 completed successfully (41/41 steps, no failed steps). Live JRA result and profile retrieval completed for both 16-horse target races; JRA result PDFs for both dates were also retrieved. The diagnostic used only pre-target-date history. App scoring logic and production Worker were not changed.
+- PR #5 remains open and unmerged. No production deployment or Android real-device verification was performed.
