@@ -328,9 +328,11 @@ await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 Miyako runners");
-assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),80,"Actual JRA import flow must attach all 80 prior runs");
-assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).filter(r=>r.marginFetched===true).length,0),80,"Actual JRA import flow must attach all 80 margins");
-assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).filter(r=>r.paceFetched===true).length,0),80,"Actual JRA import flow must attach all 80 pace rows");
+assert.ok(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0)>=80,"Actual JRA import flow must retain the complete official profile history");
+const importedFirstFive=importedHorses.flatMap(h=>(h.jraPastRuns||[]).slice(0,5));
+assert.equal(importedFirstFive.length,80,"Actual JRA import flow must use five prior runs for each of 16 horses");
+assert.equal(importedFirstFive.filter(r=>r.marginFetched===true).length,80,"Actual JRA import flow must attach margins to all 80 scoring-window runs");
+assert.equal(importedFirstFive.filter(r=>r.paceFetched===true).length,80,"Actual JRA import flow must attach pace data to all 80 scoring-window runs");
 assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
 assert.ok(importedScores.every(row=>Number.isFinite(row.score)),"Actual JRA import flow scores must be finite");
 assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual JRA import flow must link pace adjustments to scoring");
@@ -338,8 +340,9 @@ assert.ok(importWindow.localStorage.getItem("uma_margin_backtest_archive_v1"),"A
 console.log("MIYAKO_APP_IMPORT_FLOW="+JSON.stringify({
   importedHorseCount:importedHorses.length,
   importedPriorRuns:importedHorses.reduce((n,h)=>n+h.jraPastRuns.length,0),
-  importedMarginRows:importedHorses.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.marginFetched===true).length,0),
-  importedPaceRows:importedHorses.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.paceFetched===true).length,0),
+  scoringWindowRuns:importedFirstFive.length,
+  scoringWindowMarginRows:importedFirstFive.filter(r=>r.marginFetched===true).length,
+  scoringWindowPaceRows:importedFirstFive.filter(r=>r.paceFetched===true).length,
   scores:importedScores.map(row=>({name:row.name,score:Number(row.score.toFixed(3)),paceAdjustment:Number(row.paceAdjustment.toFixed(3))})),
   status:importWindow.document.getElementById("jraProfileStatus").textContent.slice(0,500)
 }));
