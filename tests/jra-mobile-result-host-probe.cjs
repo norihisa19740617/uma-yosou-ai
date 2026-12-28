@@ -63,13 +63,14 @@ for (const race of races) {
       const paceRows = [...uniqueRows.values()].filter(value => value?.paceFetched).length;
       const expectedFieldSize=[...uniqueRows.values()].filter(value=>!["取消","除外"].includes(value?.status)).length;
       const fieldSizes=[...new Set([...uniqueRows.values()].map(value=>value?.fieldSize).filter(Number.isFinite))];
+      const jockeyIdentityRows=[...uniqueRows.values()].filter(value=>Boolean(value?.jockeyCname)).length;
       if (resultNames.length !== 16 || marginRows < race.expectedMarginRows || paceRows !== 16 ||
           fieldSizes.length!==1 || fieldSizes[0]!==expectedFieldSize) {
         throw new Error(race.date + " live smartphone result parser mismatch: " +
           JSON.stringify({
             sourceHost:host,resultNames:resultNames.length,marginRows,paceRows,expectedMarginRows:race.expectedMarginRows,
-            expectedFieldSize,fieldSizes,
-            parsedRows:[...uniqueRows.entries()].map(([name,value])=>({name,horseNo:value?.horseNo,finish:value?.finish,status:value?.status,fieldSize:value?.fieldSize}))
+            expectedFieldSize,fieldSizes,jockeyIdentityRows,
+            parsedRows:[...uniqueRows.entries()].map(([name,value])=>({name,horseNo:value?.horseNo,finish:value?.finish,status:value?.status,fieldSize:value?.fieldSize,jockeyCname:value?.jockeyCname||""}))
           }));
       }
       const profiles = await getJraHorseProfiles(mobileLinks.map(item => item.cname));
@@ -86,7 +87,7 @@ for (const race of races) {
         return counts;
       }, {});
       console.log("JRA_MOBILE_RESULT_FULL_CHECK " + JSON.stringify({
-        date:race.date, sourceHost:host, resultRows:resultNames.length, marginRows, paceRows,fieldSize:fieldSizes[0],
+        date:race.date, sourceHost:host, resultRows:resultNames.length, marginRows, paceRows,fieldSize:fieldSizes[0],jockeyIdentityRows,
         mobileProfileLinks:mobileLinks.length, mobileProfiles:profiles.length,
         profilesWithHistory:profiles.filter(profile=>profile.runs.length>0).length,
         profileHosts
