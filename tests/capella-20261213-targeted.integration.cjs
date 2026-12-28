@@ -94,7 +94,7 @@ assert.ok(allPriorByHorse.every(item=>item.runs.length>=3),
   "At least one Capella runner has fewer than three total prior JRA-profile history rows");
 const priorByHorse=selectedProfiles.map(profile=>({
   horse:profile.name,
-  runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate&&run.raceCname)
+  runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate&&run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled")
     .sort((a,b)=>dateKey(b.date)-dateKey(a.date)).slice(0,5)
 }));
 
@@ -379,7 +379,7 @@ const importedOrderMatches=importedHorses.every(h=>{
 });
 assert.equal(importedOrderMatches,true,"Actual JRA import flow must sort each horse's prior runs newest first");
 assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),expectedImportedRuns,"Actual JRA import flow must retain all JRA, regional and overseas profile history rows");
-const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname).slice(0,5));
+const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,5));
 assert.equal(importedJraWindow.length,priorJraRows,"Actual JRA import flow must retain all available JRA rows in the five-start window");
 assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,priorJraRows,"Actual JRA import flow must attach margins to every available JRA scoring-window run");
 assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,priorJraRows,"Actual JRA import flow must attach pace data to every available JRA scoring-window run");
