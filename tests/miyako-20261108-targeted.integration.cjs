@@ -298,6 +298,54 @@ console.log("MIYAKO_BROWSER_APP_RUNTIME="+JSON.stringify({
 }));
 browserDom.window.close();reloadedDom.window.close();
 
+const predictionProfiles=profiles.map(profile=>({...profile,runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate)}));
+const importSeed=predictionProfiles.map(profile=>({
+  no:expectedHorses.indexOf(profile.name)+1,name:profile.name,jraProfileCname:profile.profileCname,
+  ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7
+}));
+const importDom=new JSDOM(appHtml,{url:"https://uma-yosou-ai.test/",runScripts:"outside-only",pretendToBeVisual:true});
+const importWindow=importDom.window;
+importWindow.alert=()=>{};importWindow.confirm=()=>true;importWindow.open=()=>null;
+importWindow.localStorage.setItem("uma_horses",JSON.stringify(importSeed));
+importWindow.document.getElementById("raceSurface").value="ダート";
+importWindow.document.getElementById("raceDistance").value="1800m";
+importWindow.document.getElementById("raceType").value="重賞";
+importWindow.document.getElementById("raceClass").innerHTML='<option value="G3">GⅢ</option>';
+importWindow.document.getElementById("raceClass").value="G3";
+importWindow.fetch=async input=>{
+  const url=new URL(String(input));
+  if(url.pathname.endsWith("/profiles"))return {ok:true,json:async()=>({ok:true,data:{profiles:predictionProfiles}})};
+  if(url.pathname.endsWith("/margins")){
+    const cnames=(url.searchParams.get("cname")||"").split(",").filter(Boolean),results={};
+    cnames.forEach(cname=>{if(resultByRace.has(cname))results[cname]=resultByRace.get(cname);});
+    return {ok:true,json:async()=>({ok:true,data:{results,failures:{},requestedCount:cnames.length,pageCount:Object.keys(results).length}})};
+  }
+  if(url.pathname.endsWith("/race-field-profiles"))return {ok:true,json:async()=>({ok:true,data:{entrantCount:0,profileCnames:[]}})};
+  throw new Error("Unexpected app API request: "+url.href);
+};
+importWindow.eval(appSource+"\\nglobalThis.__runJraImport=fetchJraHorseProfiles;globalThis.__getImportedScores=()=>horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h)}));");
+await importWindow.__runJraImport();
+const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
+const importedScores=importWindow.__getImportedScores();
+assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 Miyako runners");
+assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),80,"Actual JRA import flow must attach all 80 prior runs");
+assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).filter(r=>r.marginFetched===true).length,0),80,"Actual JRA import flow must attach all 80 margins");
+assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).filter(r=>r.paceFetched===true).length,0),80,"Actual JRA import flow must attach all 80 pace rows");
+assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
+assert.ok(importedScores.every(row=>Number.isFinite(row.score)),"Actual JRA import flow scores must be finite");
+assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual JRA import flow must link pace adjustments to scoring");
+assert.ok(importWindow.localStorage.getItem("uma_margin_backtest_archive_v1"),"Actual JRA import flow must save its margin archive");
+console.log("MIYAKO_APP_IMPORT_FLOW="+JSON.stringify({
+  importedHorseCount:importedHorses.length,
+  importedPriorRuns:importedHorses.reduce((n,h)=>n+h.jraPastRuns.length,0),
+  importedMarginRows:importedHorses.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.marginFetched===true).length,0),
+  importedPaceRows:importedHorses.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.paceFetched===true).length,0),
+  scores:importedScores.map(row=>({name:row.name,score:Number(row.score.toFixed(3)),paceAdjustment:Number(row.paceAdjustment.toFixed(3))})),
+  status:importWindow.document.getElementById("jraProfileStatus").textContent.slice(0,500)
+}));
+importWindow.close();
+
+
 
 console.log("PASS: Miyako 16-runner targeted official JRA history, margin, pace and corner-position verification.");
 })().catch(error=>{console.error(error);process.exitCode=1;});
