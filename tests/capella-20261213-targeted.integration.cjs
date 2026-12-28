@@ -207,7 +207,7 @@ const predicted=summarize(comparisons.map(x=>x.predictedStyle));
 const actual=summarize(comparisons.map(x=>x.actualStyle));
 const marginPriorRows=historyDiagnostics.flatMap(x=>x.priorRows);
 const report={
-  target:"2026-12-06 Chukyo 11R Capella Stakes",
+  target:"2026-12-13 Nakayama 11R Capella Stakes",
   officialProfileCoverage:profiles.filter(p=>p.ok).length+"/16",
   expectedHorseNameCoverage:16-missingProfiles.length+"/16",
   targetOfficialResultPage:resultByRace.has(targetRaceCname),
@@ -232,7 +232,7 @@ const report={
 console.log("capella_TARGETED_VALIDATION_REPORT="+JSON.stringify(report,null,2));
 assert.equal(resultByRace.has(targetRaceCname),true,"capella result page was not fetched");
 assert.equal(predictions.length,16,"All 16 runners must receive a prior-history prediction");
-assert.equal(actualByHorseNo.size,16,"All 16 target corner positions must be verified");
+assert.equal(actualByHorseNo.size,15,"15 runners finished and have corner positions; horse 7 was a DNF");
 
 const appSource=fs.readFileSync("app.js","utf8");
 const appStyleStart=appSource.indexOf("function firstRecordedCornerRate");
@@ -290,8 +290,8 @@ assert.ok(Number.isFinite(appCheck.scoreMin)&&Number.isFinite(appCheck.scoreMax)
 assert.equal(appCheck.ratingNeutral,true,"JRA rating must not alter total score");
 assert.equal(appCheck.savedHorseCount,16,"Production persist() must save all 16 runners");
 assert.equal(appCheck.savedHistoryRunCount,allProfilePriorRuns,"Production persist() must save all official profile history rows");
-assert.ok(appCheck.savedMarginCount>=78,"Production persist() must retain all available JRA margin rows in the selected window");
-assert.ok(appCheck.savedPaceCount>=78,"Production persist() must retain all available JRA pace rows in the selected window");
+assert.ok(appCheck.savedMarginCount>=priorJraRows,"Production persist() must retain all available JRA margin rows in the selected window");
+assert.ok(appCheck.savedPaceCount>=priorJraRows,"Production persist() must retain all available JRA pace rows in the selected window");
 assert.equal(appCheck.reloadRoundTrip,true,"Saved app data must survive JSON reload without changes");
 console.log("capella_APP_SCORING_PERSISTENCE="+JSON.stringify(appCheck));
 
