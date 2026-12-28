@@ -45,15 +45,7 @@ jobs:
               links.push({venue, url:url.href});
             }
           }
-          const verifiedCurrentPaths = {
-            "中山": "/keiba/baba/",
-            "阪神": "/keiba/baba/index2.html",
-            "中京": "/keiba/baba/index3.html"
-          };
-          const unique = [...new Map(links.map(item => [item.venue,item])).values()].map(item => ({
-            ...item,
-            url: new URL(verifiedCurrentPaths[item.venue] || item.url, base).href
-          }));
+          const unique = [...new Map(links.map(item => [item.venue,item])).values()];
           if (!unique.length) throw new Error("No active venue links found on JRA official index.");
           const failures = [];
           let upstreamBlocked = 0;
