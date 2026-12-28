@@ -272,7 +272,7 @@ const createAppDom=stored=>{
     appSource,
     "globalThis.__browserRows=horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h),style:styleLabel(h)}));",
     "persist(); globalThis.__browserSaved=localStorage.getItem('uma_horses');"
-  ].join("\\n");
+  ].join("\n");
   dom.window.eval(capture);
   return {dom,rows:dom.window.__browserRows,saved:dom.window.__browserSaved};
 };
