@@ -49,7 +49,7 @@ const vm = require("node:vm");
   assert.ok(app.includes("const jockeyIdentityHorses=horses.filter(h=>String(h.jockeyCname||'').trim()).length"),
     "the UI identity coverage must count only stored official current jockey IDs");
   const rawScoreStart=app.indexOf("function rawScore(h){");
-  const rawScoreEnd=app.indexOf("\\nfunction ",rawScoreStart+1);
+  const rawScoreEnd=app.indexOf("\nfunction ",rawScoreStart+1);
   assert.ok(rawScoreStart>=0&&rawScoreEnd>rawScoreStart,"raw score function exists");
   assert.ok(!app.slice(rawScoreStart,rawScoreEnd).includes("jraJockeyCompatibility"),
     "jockey compatibility must remain reference-only and must not enter the UMA score");
