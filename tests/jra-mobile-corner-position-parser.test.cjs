@@ -117,12 +117,17 @@ console.log("PASS JRA corner parser: real mobile whitespace and * marker regress
   const profileStart=source.indexOf("function parseJraHorseProfile(");
   const profileEnd=source.indexOf("\nfunction jraMarginLengths(",profileStart);
   assert.ok(profileStart>=0&&profileEnd>profileStart,"JRA horse-profile parser must exist");
+  const identityHelperStart=source.indexOf("function extractJraJockeyCname(");
+  const identityHelperEnd=source.indexOf("\nfunction parseJraRaceEntries(",identityHelperStart);
+  assert.ok(identityHelperStart>=0&&identityHelperEnd>identityHelperStart,
+    "JRA jockey identity helper must exist before the entry parser");
   const profileContext={
     jraCellText:value=>String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").replace(/\s+/g," ").trim(),
     classElementBlock:()=> ""
   };
   vm.createContext(profileContext);
-  vm.runInContext(source.slice(profileStart,profileEnd)+"\nthis.parseJraHorseProfile=parseJraHorseProfile;",profileContext);
+  vm.runInContext(source.slice(identityHelperStart,identityHelperEnd)+"\n"+
+    source.slice(profileStart,profileEnd)+"\nthis.parseJraHorseProfile=parseJraHorseProfile;",profileContext);
   const profileHtml='<h2>競走馬情報モンドプリューム</h2><table><tr>'+
     '<td>2026年9月12日 中山 ラジオ日本賞 <a href="/JRADB/accessS.html?CNAME=sw01sde1006202604031120260912/C5">レース</a> ダ 1200m 良 15頭</td>'+
     '<td>除外 57.0 武藤雅</td></tr></table>';
