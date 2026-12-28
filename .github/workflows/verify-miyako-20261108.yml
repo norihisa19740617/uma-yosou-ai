@@ -29,6 +29,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install browser DOM test dependency
+        run: npm init -y && npm install --no-save jsdom@26
       - name: Check targeted test syntax
         run: node --check tests/miyako-20261108-targeted.integration.cjs
       - name: Check Worker syntax
