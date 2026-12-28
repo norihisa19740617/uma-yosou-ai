@@ -76,6 +76,23 @@ for(let offset=0;offset<raceCnames.length;offset+=12){
   for(const [cname,error] of Object.entries(payload.data?.failures||{}))pageFailures.set(cname,error);
   console.log("MIYAKO_RESULT_PAGE_PROGRESS "+Math.min(offset+batch.length,raceCnames.length)+"/"+raceCnames.length+
     " fetched="+resultByRace.size+" failed="+pageFailures.size);
+
+}
+if(pageFailures.size){
+  const failedCnames=[...pageFailures.keys()];
+  for(let offset=0;offset<failedCnames.length;offset+=12){
+    const batch=failedCnames.slice(offset,offset+12);
+    const localQuery=new URLSearchParams({cname:batch.join(",")});
+    const localResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/margins?"+localQuery));
+    const localPayload=await localResponse.json();
+    assert.equal(localResponse.ok,true,"Local branch Worker result fallback request must succeed");
+    assert.equal(localPayload.ok,true,"Local branch Worker result fallback payload must succeed");
+    for(const [cname,rows] of Object.entries(localPayload.data?.results||{})){
+      resultByRace.set(cname,rows);
+      pageFailures.delete(cname);
+    }
+    for(const [cname,error] of Object.entries(localPayload.data?.failures||{}))pageFailures.set(cname,error);
+  }
 }
 const findHorseRow=(rows,name)=>{
   if(!rows)return null;
