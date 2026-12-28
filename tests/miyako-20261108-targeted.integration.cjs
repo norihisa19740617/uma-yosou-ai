@@ -255,5 +255,47 @@ assert.equal(appCheck.savedPaceCount,80,"Production persist() must retain all 80
 assert.equal(appCheck.reloadRoundTrip,true,"Saved app data must survive JSON reload without changes");
 console.log("MIYAKO_APP_SCORING_PERSISTENCE="+JSON.stringify(appCheck));
 
+const {JSDOM}=require("jsdom");
+const appHtml=fs.readFileSync("index.html","utf8");
+const createAppDom=stored=>{
+  const dom=new JSDOM(appHtml,{url:"https://uma-yosou-ai.test/",runScripts:"outside-only",pretendToBeVisual:true});
+  dom.window.alert=()=>{};
+  dom.window.confirm=()=>true;
+  dom.window.open=()=>null;
+  Object.entries(stored).forEach(([key,value])=>dom.window.localStorage.setItem(key,value));
+  dom.window.eval(appSource);
+  dom.window.document.getElementById("raceSurface").value="ダート";
+  dom.window.document.getElementById("raceDistance").value="1800m";
+  dom.window.document.getElementById("raceType").value="重賞";
+  dom.window.document.getElementById("raceClass").innerHTML='<option value="G3">GⅢ</option>';
+  dom.window.document.getElementById("raceClass").value="G3";
+  dom.window.render();
+  return dom;
+};
+const browserDom=createAppDom({"uma_horses":JSON.stringify(appHorses)});
+const browserRows=browserDom.window.eval("horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h),style:styleLabel(h)}))");
+assert.equal(browserRows.length,16,"Actual browser app must render all 16 Miyako runners");
+assert.ok(browserRows.every(row=>Number.isFinite(row.score)),"Actual browser app must calculate finite scores for all runners");
+assert.ok(browserRows.every(row=>row.style.includes("過去の脚質傾向")),"Actual browser app must show historical tendency labels");
+assert.ok(browserRows.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual browser app score pipeline must include pace adjustments");
+assert.ok(browserDom.window.document.getElementById("horseList").textContent.includes("ロードクロンヌ"),"Actual browser app must render horse names");
+browserDom.window.eval("persist()");
+const browserSaved=browserDom.window.localStorage.getItem("uma_horses");
+assert.ok(browserSaved,"Actual browser app persist() must write uma_horses");
+const reloadedDom=createAppDom({"uma_horses":browserSaved});
+const reloadedRows=reloadedDom.window.eval("horses.map(h=>({name:h.name,score:score(h)}))");
+assert.deepEqual(reloadedRows.map(row=>row.name),browserRows.map(row=>row.name),"Browser reload must preserve all runner identities");
+assert.deepEqual(reloadedRows.map(row=>row.score),browserRows.map(row=>row.score),"Browser reload must preserve all calculated app scores");
+assert.equal(JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),80,"Browser app storage must retain all 80 validated history rows");
+console.log("MIYAKO_BROWSER_APP_RUNTIME="+JSON.stringify({
+  renderedHorseCount:browserRows.length,
+  scores:browserRows.map(row=>({name:row.name,score:Number(row.score.toFixed(3)),paceAdjustment:Number(row.paceAdjustment.toFixed(3))})),
+  scoreRange:[Number(Math.min(...browserRows.map(row=>row.score)).toFixed(3)),Number(Math.max(...browserRows.map(row=>row.score)).toFixed(3))],
+  savedHistoryRows:JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),
+  reloadScoresUnchanged:true
+}));
+browserDom.window.close();reloadedDom.window.close();
+
+
 console.log("PASS: Miyako 16-runner targeted official JRA history, margin, pace and corner-position verification.");
 })().catch(error=>{console.error(error);process.exitCode=1;});
