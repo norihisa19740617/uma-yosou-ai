@@ -1,3 +1,4 @@
+(async () => {
 const { parseJraHorseProfile } = await import("../cloudflare-worker/src/index.js");
 
 const cname = "sj01ude102022105495/70";
@@ -32,3 +33,4 @@ for (const base of hosts) {
     console.log("JRA_PROFILE_LIVE_PARSER_PROBE " + JSON.stringify({host:base,status:"error",error:String(error?.message||error)}));
   }
 }
+})().catch(error => { console.error(error); process.exitCode = 1; });
