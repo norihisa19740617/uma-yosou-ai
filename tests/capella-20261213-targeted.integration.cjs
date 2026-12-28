@@ -38,9 +38,15 @@ assert.equal(fieldPayload.data?.entrantCount,16,"Official capella result page mu
 const profileCnames=fieldPayload.data.profileCnames;
 assert.equal(profileCnames.length,16,"Official capella result page must provide 16 profile CNAMEs");
 const profileQuery=new URLSearchParams({cname:profileCnames.join(",")});
-const profilePayload=await fetchJson(worker+"/profiles?"+profileQuery,"capella JRA horse profiles");
-let profiles=profilePayload.data?.profiles||[];
 const localWorkerModule=await import("../cloudflare-worker/src/index.js");
+const fetchLocalJson=async(path,label)=>{
+  const response=await localWorkerModule.default.fetch(new Request(worker+path));
+  const payload=await response.json();
+  if(!response.ok||!payload.ok)throw new Error(label+" failed: "+JSON.stringify(payload));
+  return payload;
+};
+const profilePayload=await fetchLocalJson("/profiles?"+profileQuery,"capella branch Worker JRA horse profiles");
+let profiles=profilePayload.data?.profiles||[];
 const nativeFetch=globalThis.fetch;
 const forced403=async(input,init)=>{
   const url=new URL(String(input));
@@ -104,7 +110,7 @@ const pageFailures=new Map();
 for(let offset=0;offset<raceCnames.length;offset+=12){
   const batch=raceCnames.slice(offset,offset+12);
   const query=new URLSearchParams({cname:batch.join(",")});
-  const payload=await fetchJson(worker+"/margins?"+query,"JRA historical result pages");
+  const payload=await fetchLocalJson("/margins?"+query,"JRA historical result pages");
   for(const [cname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(cname,rows);
   for(const [cname,error] of Object.entries(payload.data?.failures||{}))pageFailures.set(cname,error);
   console.log("capella_RESULT_PAGE_PROGRESS "+Math.min(offset+batch.length,raceCnames.length)+"/"+raceCnames.length+
