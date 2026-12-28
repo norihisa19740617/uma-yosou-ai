@@ -448,7 +448,8 @@ jobs:
               Object.assign(marginResults,payload.data.results);
               if(payload.data.failures)Object.assign(marginFailures,payload.data.failures);
             }
-            let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0;
+            let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0,cornerMatched=0,cornerTargets=0;
+            const cornerSamples=[];
             const unmatchedRows=[];
             const missingMarginRows=[];
             enrichmentProfiles.forEach(profile=>{
@@ -460,6 +461,15 @@ jobs:
                 let row=rows[key];
                 if(!row)row=Object.entries(rows).find(([name])=>normalizeJraName(name)===key)?.[1];
                 if(!row)unmatchedRows.push({horse:profile.name,raceCname:run.raceCname,reason:"horse-name-not-matched",availableNames:Object.keys(rows).slice(0,8)});
+                if(row){
+                  cornerTargets++;
+                  const hasCorners=Array.isArray(row.cornerPositions)&&row.cornerPositions.length>=2&&
+                    Array.isArray(row.cornerNumbers)&&row.cornerNumbers.length===row.cornerPositions.length;
+                  if(hasCorners)cornerMatched++;
+                  if(cornerSamples.length<12)cornerSamples.push({horse:profile.name,date:run.date||"",raceName:run.raceName||"",
+                    cornerNumbers:row.cornerNumbers||[],cornerPositions:row.cornerPositions||[],paceFetched:row.paceFetched===true,
+                    lapCount:Array.isArray(row.lapTimes)?row.lapTimes.length:0,last3F:row.last3F??null});
+                }
                 if(index<LIVE_ENRICH_RUN_LIMIT&&!row?.marginNotApplicable){
                   marginTargets++;
                   if(row?.marginFetched!==true)missingMarginRows.push({
@@ -483,7 +493,7 @@ jobs:
               if(run.sourceHost)resultHostCounts[run.sourceHost]=(resultHostCounts[run.sourceHost]||0)+1;
             }));
             console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({profilesAvailable:selectedProfiles.length+"/16",enrichedHorses:enrichmentProfiles.length+"/16",enrichedRunsPerHorse:LIVE_ENRICH_RUN_LIMIT,racePages:raceCnames.length,
-              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,resultHostCounts,
+              fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,cornerMatched,cornerTargets,cornerSamples,resultHostCounts,
               failures:Object.entries(marginFailures).slice(0,12),unmatched:unmatchedRows.slice(0,20),
               missingMarginRows:missingMarginRows.slice(0,20)}));
             return {marginMatched,marginTargets,paceMatched,paceTargets};
@@ -616,6 +626,7 @@ jobs:
             if(totals.marginRuns>0&&totals.marginScoreChanges===0)throw new Error(label+" matched official margins did not affect any final UMA history score.");
             if(totals.classAdjustedHorses>0&&totals.classScoreChanges===0)throw new Error(label+" inferred class adjustments did not affect any final UMA score.");
             if(totals.courseMatchedRuns===0)console.warn("UNVERIFIED "+label+" no same-surface/near-distance course history matched; no course score conclusion is made.");
+            console.log("STYLE_PROFILE_DIAGNOSTICS "+label+" "+JSON.stringify(scored.map(item=>({name:item.name,styleRuns:item.styleRuns,paceRuns:item.paceRuns}))));
             if(totals.styleHorses===0)throw new Error(label+" official corner history did not form any historical style profiles.");
             if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
             if(totals.lapHistoryHorses===0||totals.lapSignalChanges!==totals.lapHistoryHorses)throw new Error(label+" official lap/last-3F history did not produce a responsive diagnostic signal.");
