@@ -1179,10 +1179,11 @@ function parseJraRaceMargins(html) {
       const horseName=linkedHorseName||fallbackHorseName;
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+      const jockeyCname=extractJraJockeyCname(row);
       if(horseNo&&horseName&&!/^(取消|除外)$/.test(finishCell))starterHorseNos.add(horseNo);
       if(statusMatch&&horseName){
         const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
-        const value={marginFetched:false,marginNotApplicable:true,status:statusMatch[1],horseNo,
+        const value={marginFetched:false,marginNotApplicable:true,status:statusMatch[1],horseNo,jockeyCname,
           cornerPositions:corners.cornerPositions,cornerNumbers:corners.cornerNumbers,
           last3F:null,lapTimes,paceFetched:corners.cornerPositions.length>0||lapTimes.length>0};
         result.set(horseName,value);
@@ -1198,7 +1199,7 @@ function parseJraRaceMargins(html) {
         // 着差表記を数値化できなくても、公式コーナー順位は独立して保存する。
         const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
         if(corners.cornerPositions.length){
-          const value={finish,marginFetched:false,horseNo,cornerPositions:corners.cornerPositions,
+          const value={finish,marginFetched:false,horseNo,jockeyCname,cornerPositions:corners.cornerPositions,
             cornerNumbers:corners.cornerNumbers,last3F:null,lapTimes,paceFetched:true,cornerOrderText:cornerSection};
           result.set(horseName,value);
           result.set(normalizeJraHorseName(horseName),value);
@@ -1217,7 +1218,7 @@ function parseJraRaceMargins(html) {
       const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-        horseNo,cornerPositions,cornerNumbers:horseCornerNumbers,last3F,lapTimes,paceFetched,
+        horseNo,jockeyCname,cornerPositions,cornerNumbers:horseCornerNumbers,last3F,lapTimes,paceFetched,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
         rating:Number(ratingMatch?.[1])||null,
@@ -1233,6 +1234,7 @@ function parseJraRaceMargins(html) {
     const horseName=cells[3]||"";
     if(!horseName)continue;
     const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+    const jockeyCname=extractJraJockeyCname(row);
     if(horseNo&&!/^(取消|除外)$/.test(finishCell))starterHorseNos.add(horseNo);
     const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
     const cornerPositions=(cornerText.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
@@ -1243,7 +1245,7 @@ function parseJraRaceMargins(html) {
     if(!/^\d+$/.test(finishCell)){
       if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
         const value={
-          marginFetched:false,marginNotApplicable:true,status:finishCell,horseNo,
+          marginFetched:false,marginNotApplicable:true,status:finishCell,horseNo,jockeyCname,
           cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,
           paceFetched:cornerPositions.length>0||lapTimes.length>0||last3F!==null
         };
@@ -1258,7 +1260,7 @@ function parseJraRaceMargins(html) {
     if(gap===null){
       // 着差の変換失敗で、同じ行にある公式コーナー順位まで捨てない。
       if(cornerPositions.length||lapTimes.length||last3F!==null){
-        const value={finish,marginFetched:false,horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,
+        const value={finish,marginFetched:false,horseNo,jockeyCname,cornerPositions,cornerNumbers:alignedCornerNumbers,
           last3F,lapTimes,paceFetched:true};
         result.set(horseName,value);
         result.set(normalizeJraHorseName(horseName),value);
@@ -1269,7 +1271,7 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
+      horseNo,jockeyCname,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
     };
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
