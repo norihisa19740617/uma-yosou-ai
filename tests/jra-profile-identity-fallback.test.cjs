@@ -97,6 +97,27 @@ const assert = require("node:assert/strict");
         "official mobile CNAME must be tried first, then only its independently verified mobile/PC aliases");
     }
     console.log("PASS JRA Capella profile aliases: all six exact mobile-to-PC CNAME pairs verified from official PC/mobile result pages");
+
+    calls.length=0;
+    const primaryMondoCname="sj01ude102020103876/91";
+    const alternateMondoCname="sj01ude002020103876/AA";
+    const mondoPage=pageWithName.replace("テストホース","モンドプリューム").replace("Craspedia(JPN)","Mondo Plume");
+    global.fetch=async input=>{
+      const url=new URL(String(input));
+      const cname=url.searchParams.get("CNAME");
+      calls.push({host:url.hostname,cname});
+      if(cname===primaryMondoCname)return new Response("forbidden", {status:403});
+      if(cname===alternateMondoCname&&url.hostname==="app.jra.jp")return new Response("forbidden",{status:403});
+      if(cname===alternateMondoCname&&url.hostname==="sp.jra.jp")return new Response(mondoPage,{status:200});
+      return new Response("not found",{status:404});
+    };
+    const [mondoProfile]=await getJraHorseProfiles([primaryMondoCname]);
+    assert.equal(mondoProfile.ok,true,"the second verified mobile CNAME must be attempted before the PC alias");
+    assert.equal(mondoProfile.name,"モンドプリューム");
+    assert.equal(mondoProfile.resolvedProfileCname,alternateMondoCname);
+    assert.equal(mondoProfile.sourceHost,"sp.jra.jp");
+    assert.ok(calls.some(item=>item.cname===alternateMondoCname&&item.host==="sp.jra.jp"));
+    console.log("PASS JRA Mondo Plume fallback: primary mobile CNAME 403 -> alternate official mobile CNAME resolves the horse profile");
   } finally {
     global.fetch = originalFetch;
     global.TextDecoder = OriginalTextDecoder;
