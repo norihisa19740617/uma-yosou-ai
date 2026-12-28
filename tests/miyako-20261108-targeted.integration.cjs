@@ -263,27 +263,29 @@ const createAppDom=stored=>{
   dom.window.confirm=()=>true;
   dom.window.open=()=>null;
   Object.entries(stored).forEach(([key,value])=>dom.window.localStorage.setItem(key,value));
-  dom.window.eval(appSource);
   dom.window.document.getElementById("raceSurface").value="ダート";
   dom.window.document.getElementById("raceDistance").value="1800m";
   dom.window.document.getElementById("raceType").value="重賞";
   dom.window.document.getElementById("raceClass").innerHTML='<option value="G3">GⅢ</option>';
   dom.window.document.getElementById("raceClass").value="G3";
-  dom.window.render();
-  return dom;
+  const capture=[
+    appSource,
+    "globalThis.__browserRows=horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h),style:styleLabel(h)}));",
+    "persist(); globalThis.__browserSaved=localStorage.getItem('uma_horses');"
+  ].join("\\n");
+  dom.window.eval(capture);
+  return {dom,rows:dom.window.__browserRows,saved:dom.window.__browserSaved};
 };
-const browserDom=createAppDom({"uma_horses":JSON.stringify(appHorses)});
-const browserRows=browserDom.window.eval("horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h),style:styleLabel(h)}))");
+const browser=createAppDom({"uma_horses":JSON.stringify(appHorses)});
+const browserDom=browser.dom,browserRows=browser.rows,browserSaved=browser.saved;
 assert.equal(browserRows.length,16,"Actual browser app must render all 16 Miyako runners");
 assert.ok(browserRows.every(row=>Number.isFinite(row.score)),"Actual browser app must calculate finite scores for all runners");
 assert.ok(browserRows.every(row=>row.style.includes("過去の脚質傾向")),"Actual browser app must show historical tendency labels");
 assert.ok(browserRows.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual browser app score pipeline must include pace adjustments");
 assert.ok(browserDom.window.document.getElementById("horseList").textContent.includes("ロードクロンヌ"),"Actual browser app must render horse names");
-browserDom.window.eval("persist()");
-const browserSaved=browserDom.window.localStorage.getItem("uma_horses");
 assert.ok(browserSaved,"Actual browser app persist() must write uma_horses");
-const reloadedDom=createAppDom({"uma_horses":browserSaved});
-const reloadedRows=reloadedDom.window.eval("horses.map(h=>({name:h.name,score:score(h)}))");
+const reloaded=createAppDom({"uma_horses":browserSaved});
+const reloadedDom=reloaded.dom,reloadedRows=reloaded.rows;
 assert.deepEqual(reloadedRows.map(row=>row.name),browserRows.map(row=>row.name),"Browser reload must preserve all runner identities");
 assert.deepEqual(reloadedRows.map(row=>row.score),browserRows.map(row=>row.score),"Browser reload must preserve all calculated app scores");
 assert.equal(JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),80,"Browser app storage must retain all 80 validated history rows");
