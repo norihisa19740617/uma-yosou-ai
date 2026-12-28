@@ -1994,7 +1994,7 @@ async function fetchJraHorseProfiles() {
    success++;
   });
   const cnameSet=new Set();
-  profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).filter(run=>run.raceCname).slice(0,15).forEach(run=>cnameSet.add(run.raceCname)));
+  profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach(run=>cnameSet.add(run.raceCname)));
   const raceCnames=[...cnameSet], marginResults={}, marginFailures={};
   // 過去レース結果（着差・コーナー情報）を端末内に保存し、再取得を抑える。
   const raceCacheKey='uma_jra_race_data_cache_v1';
@@ -2035,8 +2035,8 @@ async function fetchJraHorseProfiles() {
   const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
    const key=normalizeHorseName(profile.name);
-   profile.marginCnameCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,10).length;
-   profile.paceTargetCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,15).length;
+   profile.marginCnameCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).length;
+   profile.paceTargetCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).length;
    profile.paceMatchedCount=0;
    profile.marginPageCount=pageCount;
    profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)).map(normalizeHorseName)).size,0);
@@ -2048,7 +2048,7 @@ async function fetchJraHorseProfiles() {
    profile.marginFetchFailureSamples=[];
    profile.marginUnmatchedRuns=[];
    profile.paceFetchFailureCount=0;
-   (profile.runs||[]).filter(run=>run.raceCname).slice(0,15).forEach((run,runIndex)=>{
+   (profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach((run,runIndex)=>{
     if(!run.raceCname)return;
     const rows=marginResults[run.raceCname];
     if(!rows){
@@ -2077,8 +2077,8 @@ async function fetchJraHorseProfiles() {
      else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
     }else if(!margin?.paceFetched)profile.paceFetchFailureCount++;
    });
-   profile.marginTargetCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,10).filter(run=>!run.marginNotApplicable).length;
-   profile.marginNotApplicableCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,10).filter(run=>run.marginNotApplicable).length;
+   profile.marginTargetCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).filter(run=>!run.marginNotApplicable).length;
+   profile.marginNotApplicableCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).filter(run=>run.marginNotApplicable).length;
    profile.marginFetchedCount=(profile.runs||[]).filter(run=>run.marginFetched).length;
    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
@@ -2119,8 +2119,8 @@ async function fetchJraHorseProfiles() {
   let fieldRaceProcessed=0;
   for(let pass=0;pass<3;pass++){
    const fieldRaceCandidates=[...new Set([
-    ...[...archiveMap.values()].reverse().flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname).slice(0,15).map(run=>run.raceCname)),
-    ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).filter(run=>run.raceCname).slice(0,15).map(run=>run.raceCname))
+    ...[...archiveMap.values()].reverse().flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).map(run=>run.raceCname)),
+    ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).map(run=>run.raceCname))
    ])];
    const fieldRaceTargets=fieldRaceCandidates.filter(cname=>!fieldCache[cname]).slice(0,3);
    const discoveredProfileCnames=new Set();
@@ -2162,7 +2162,7 @@ async function fetchJraHorseProfiles() {
 
   // 以前の実行で追加済みの馬も含め、アーカイブ全体の未照合データを補完する。
   const archiveProfiles=[...archiveMap.values()].filter(h=>Array.isArray(h.jraPastRuns));
-  const archiveRaceCnames=[...new Set(archiveProfiles.flatMap(h=>h.jraPastRuns.filter(run=>run.raceCname).slice(0,15).filter((run,index)=>{
+  const archiveRaceCnames=[...new Set(archiveProfiles.flatMap(h=>h.jraPastRuns.filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).filter((run,index)=>{
    const needsMargin=index<10&&run.marginFetched!==true&&run.marginNotApplicable!==true&&!run.marginResultNamesSample?.length;
    const needsPace=run.paceFetched!==true&&!run.marginResultNamesSample?.length;
    return needsMargin||needsPace;
@@ -2195,7 +2195,7 @@ async function fetchJraHorseProfiles() {
   archiveProfiles.forEach(profile=>{
    const horseKey=normalizeArchiveHorseName(profile.name);
    let profileEnriched=false;
-   profile.jraPastRuns.filter(run=>run.raceCname).slice(0,15).forEach((run,runIndex)=>{
+   profile.jraPastRuns.filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach((run,runIndex)=>{
     if(!run.raceCname)return;
     const needsMargin=runIndex<10&&!run.marginFetched&&!run.marginNotApplicable;
     if(!run.paceFetched)fieldPaceTargets++;
