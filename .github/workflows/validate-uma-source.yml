@@ -346,7 +346,7 @@ jobs:
               entryName:linked.find(item=>item.profileCname===profile.profileCname)?.name||"",
               profileName:profile.name||"",ok:profile.ok===true,sourceHost:profile.sourceHost||"",
               resolvedProfileCname:profile.resolvedProfileCname||"",attemptedHosts:profile.attemptedHosts||[],
-              error:profile.error||"",runCount:Array.isArray(profile.runs)?profile.runs.length:0
+              error:profile.error||"",profileParseDiagnostics:profile.profileParseDiagnostics||null,runCount:Array.isArray(profile.runs)?profile.runs.length:0
             }))));
             const errors = profiles.map(profile => profile.error || "").filter(Boolean);
             const normalizeHorseName = value => String(value || "").normalize("NFKC")
