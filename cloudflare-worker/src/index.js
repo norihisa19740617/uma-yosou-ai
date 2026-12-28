@@ -1383,11 +1383,13 @@ function jraProfileCandidates(cname) {
   // Mobile and desktop profile IDs are not mechanically interchangeable.
   // Keep the supplied smartphone ID first; use only independently verified aliases as fallback.
   const aliases=JRA_PROFILE_ALTERNATES.get(cname)||[];
-  const reverseAliases=cname.startsWith("sj01ude")
-    ?[...JRA_PROFILE_ALTERNATES.entries()].filter(([,mobileCnames])=>mobileCnames.includes(cname)).map(([pcCname])=>pcCname)
+  const reverseEntries=cname.startsWith("sj01ude")
+    ?[...JRA_PROFILE_ALTERNATES.entries()].filter(([,mobileCnames])=>mobileCnames.includes(cname))
     :[];
+  const relatedMobileAliases=reverseEntries.flatMap(([,mobileCnames])=>mobileCnames.filter(alias=>alias!==cname));
+  const reverseAliases=reverseEntries.map(([pcCname])=>pcCname);
   return [...new Set(cname.startsWith("sj01ude")
-    ?[cname,...aliases,...reverseAliases]
+    ?[cname,...aliases,...relatedMobileAliases,...reverseAliases]
     :[...aliases,cname])];
 }
 function jraProfileBases(candidate) {
