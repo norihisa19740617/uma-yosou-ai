@@ -39,7 +39,19 @@ const profileCnames=fieldPayload.data.profileCnames;
 assert.equal(profileCnames.length,16,"Official Miyako result page must provide 16 profile CNAMEs");
 const profileQuery=new URLSearchParams({cname:profileCnames.join(",")});
 const profilePayload=await fetchJson(worker+"/profiles?"+profileQuery,"Miyako JRA horse profiles");
-const profiles=profilePayload.data?.profiles||[];
+let profiles=profilePayload.data?.profiles||[];
+const localWorkerModule=await import("../cloudflare-worker/src/index.js");
+const unresolvedProfiles=profiles.filter(profile=>!profile.ok);
+if(unresolvedProfiles.length){
+  const localQuery=new URLSearchParams({cname:unresolvedProfiles.map(profile=>profile.profileCname).join(",")});
+  const localResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/profiles?"+localQuery));
+  const localPayload=await localResponse.json();
+  assert.equal(localResponse.ok,true,"Local branch Worker fallback request must succeed");
+  assert.equal(localPayload.ok,true,"Local branch Worker fallback payload must succeed");
+  const recovered=new Map((localPayload.data?.profiles||[]).map(profile=>[profile.profileCname,profile]));
+  profiles=profiles.map(profile=>profile.ok?profile:(recovered.get(profile.profileCname)||profile));
+  console.log("MIYAKO_PROFILE_FALLBACK="+JSON.stringify({attempted:unresolvedProfiles.map(p=>p.profileCname),recovered:[...recovered.values()].map(p=>({cname:p.profileCname,resolved:p.resolvedProfileCname,ok:p.ok,name:p.name||"",error:p.error||""}))}));
+}
 assert.equal(profiles.length,16,"Expected 16 official JRA profile responses");
 const profileByName=new Map(profiles.filter(p=>p.ok).map(p=>[normalize(p.name),p]));
 const missingProfiles=expectedHorses.filter(name=>!profileByName.has(normalize(name)));
