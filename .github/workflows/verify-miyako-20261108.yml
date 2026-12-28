@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: miyako-20261108-targeted-validation
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   miyako:
