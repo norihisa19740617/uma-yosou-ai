@@ -136,6 +136,4 @@ const assert=require("node:assert/strict");
   assert.ok(identifiedJockeyRuns.length>0,
     "JRA mobile horse history must expose official jockey identity links");
 
-  console.log("PASS actual Worker /entries: mobile selector -> race card -> detailed CNAME -> 16/16 horses");
-  console.log("PASS actual Worker profile parser: JRA CNAME -> クラスペディア + past-run history");
 })().catch(error=>{console.error(error);process.exitCode=1;});
