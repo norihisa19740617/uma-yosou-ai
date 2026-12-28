@@ -323,7 +323,7 @@ importWindow.fetch=async input=>{
   if(url.pathname.endsWith("/race-field-profiles"))return {ok:true,json:async()=>({ok:true,data:{entrantCount:0,profileCnames:[]}})};
   throw new Error("Unexpected app API request: "+url.href);
 };
-importWindow.eval(appSource+"\\nglobalThis.__runJraImport=fetchJraHorseProfiles;globalThis.__getImportedScores=()=>horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h)}));");
+importWindow.eval(appSource+"\nglobalThis.__runJraImport=fetchJraHorseProfiles;globalThis.__getImportedScores=()=>horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h)}));");
 await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
