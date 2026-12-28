@@ -6,6 +6,7 @@ on:
       - "fix/miyako-20261108-targeted-validation"
     paths:
       - "tests/miyako-20261108-targeted.integration.cjs"
+      - "app.js"
       - ".github/workflows/verify-miyako-20261108.yml"
   workflow_dispatch:
 
