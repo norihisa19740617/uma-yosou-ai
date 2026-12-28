@@ -432,11 +432,24 @@ jobs:
           // This avoids broad historical crawling while still exercising margin/pace parsing.
           const LIVE_ENRICH_HORSE_LIMIT = 16;
           const LIVE_ENRICH_RUN_LIMIT = 3;
-          async function enrichLiveProfiles(label, profiles) {
+          function liveJraDateKey(value){
+            const text=String(value||"");
+            const match=text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+            if(match)return match[1]+"-"+String(match[2]).padStart(2,"0")+"-"+String(match[3]).padStart(2,"0");
+            const iso=text.match(/\b\d{4}-\d{2}-\d{2}\b/);
+            return iso?iso[0]:"";
+          }
+          function priorRunsForProfile(profile,targetDate){
+            return (profile.runs||[]).filter(run=>{
+              const date=liveJraDateKey(run.date);
+              return Boolean(date&&date<targetDate);
+            }).slice(0,LIVE_ENRICH_RUN_LIMIT);
+          }
+          async function enrichLiveProfiles(label, profiles, targetDate) {
             const names = new Set();
             const selectedProfiles=profiles.filter(profile=>profile.ok);
             const enrichmentProfiles=selectedProfiles.slice(0,LIVE_ENRICH_HORSE_LIMIT);
-            enrichmentProfiles.forEach(profile=>(profile.runs||[]).slice(0,LIVE_ENRICH_RUN_LIMIT).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
+            enrichmentProfiles.forEach(profile=>priorRunsForProfile(profile,targetDate).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
             const raceCnames = [...names];
             const marginResults = {};
             const marginFailures = {};
@@ -454,7 +467,7 @@ jobs:
             const missingMarginRows=[];
             enrichmentProfiles.forEach(profile=>{
               const key=normalizeJraName(profile.name);
-              (profile.runs||[]).slice(0,LIVE_ENRICH_RUN_LIMIT).forEach((run,index)=>{
+              priorRunsForProfile(profile,targetDate).forEach((run,index)=>{
                 if(!run.raceCname)return;
                 const rows=marginResults[run.raceCname];
                 if(!rows){unmatchedRows.push({horse:profile.name,raceCname:run.raceCname,reason:"race-result-page-not-returned"});return;}
@@ -489,7 +502,7 @@ jobs:
               });
             });
             const resultHostCounts={};
-            enrichmentProfiles.forEach(profile=>(profile.runs||[]).slice(0,LIVE_ENRICH_RUN_LIMIT).forEach(run=>{
+            enrichmentProfiles.forEach(profile=>priorRunsForProfile(profile,targetDate).forEach(run=>{
               if(run.sourceHost)resultHostCounts[run.sourceHost]=(resultHostCounts[run.sourceHost]||0)+1;
             }));
             console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({profilesAvailable:selectedProfiles.length+"/16",enrichedHorses:enrichmentProfiles.length+"/16",enrichedRunsPerHorse:LIVE_ENRICH_RUN_LIMIT,racePages:raceCnames.length,
@@ -498,8 +511,8 @@ jobs:
               missingMarginRows:missingMarginRows.slice(0,20)}));
             return {marginMatched,marginTargets,paceMatched,paceTargets};
           }
-          const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213);
-          const coverage1206 = await enrichLiveProfiles("2026-12-06 Lapis Lazuli Stakes",profiles1206);
+          const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213,"2026-12-13");
+          const coverage1206 = await enrichLiveProfiles("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06");
           if(coverage1213.marginMatched===0||coverage1206.marginMatched===0||coverage1213.paceMatched===0||coverage1206.paceMatched===0){
             throw new Error("Live JRA result pages returned no usable margin/pace data for one of the target races.");
           }
