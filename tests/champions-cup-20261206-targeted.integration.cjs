@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
 const targetDate = 20261206;
-const targetRaceCname = "pw01sde1008202605021120261206/DE";
+const targetRaceCname = "pw01sde1007202604021120261206/64";
 const expectedHorses = [
   "ヴァルツァーシャル","ドンインザムード","テンカジョウ","パイロマンサー",
   "シルバーレシオ","カズタンジャー","ラムジェット","ペリエール",
