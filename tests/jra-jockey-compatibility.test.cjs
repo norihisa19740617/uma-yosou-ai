@@ -13,26 +13,41 @@ const context = vm.createContext({
 });
 vm.runInContext(source.slice(start, end), context);
 
-const run = (jockey, finish) => ({
-  jockey, finish, fieldSize:10, surface:"芝", distance:1800,
-  raceName:"3勝クラス", popularity:finish
+const run = (jockeyCname, finish) => ({
+  jockey:"表示名は照合に使わない", jockeyCname, finish, fieldSize:10,
+  surface:"芝", distance:1800, raceName:"3勝クラス", popularity:finish
 });
 const horse = {
-  jockey:"騎手A",
+  jockey:"短縮表示名",
+  jockeyCname:"JRA-JOCKEY-A",
   jraPastRuns:[
-    run("騎手A",1), run("騎手B",8), run("騎手A",2),
-    run("騎手C",9), run("騎手B",7), run("騎手A",1)
+    run("JRA-JOCKEY-A",1), run("JRA-JOCKEY-B",8), run("JRA-JOCKEY-A",2),
+    run("JRA-JOCKEY-C",9), run("JRA-JOCKEY-B",7), run("JRA-JOCKEY-A",1)
   ]
 };
 const result = context.jraJockeyCompatibility(horse);
+assert.equal(result.identityVerified,true);
 assert.equal(result.matchedCount,3);
 assert.equal(result.comparisonCount,3);
-assert.ok(result.delta > 0, "same-jockey historical performance should compare better in the controlled sample");
-assert.equal(context.jraJockeyCompatibility({...horse,jockey:""}),null,
-  "no current jockey must not produce a compatibility estimate");
+assert.ok(result.delta > 0, "same official jockey identity should compare better in the controlled sample");
+
+const noCurrentIdentity = context.jraJockeyCompatibility({...horse,jockeyCname:""});
+assert.equal(noCurrentIdentity.identityVerified,false,
+  "a display name alone must not be used as a substitute for the official jockey identity");
+assert.equal(noCurrentIdentity.matchedCount,0);
+assert.equal(noCurrentIdentity.delta,null);
+
+const sameDisplayDifferentIdentity = context.jraJockeyCompatibility({
+  jockey:"騎手A", jockeyCname:"JRA-JOCKEY-X",
+  jraPastRuns:[run("JRA-JOCKEY-A",1),run("JRA-JOCKEY-B",8),run("JRA-JOCKEY-A",2),run("JRA-JOCKEY-C",9)]
+});
+assert.equal(sameDisplayDifferentIdentity.matchedCount,0,
+  "similar or identical display names must not match when official CNAMEs differ");
+
 const insufficient = context.jraJockeyCompatibility({
-  jockey:"騎手A", jraPastRuns:[run("騎手A",1),run("騎手B",8),run("騎手A",2)]
+  jockey:"短縮表示名", jockeyCname:"JRA-JOCKEY-A",
+  jraPastRuns:[run("JRA-JOCKEY-A",1),run("JRA-JOCKEY-B",8),run("JRA-JOCKEY-A",2)]
 });
 assert.equal(insufficient.delta,null,
   "one comparison ride is insufficient; do not manufacture a compatibility result");
-console.log("PASS: jockey compatibility requires exact current-rider match and at least two runs for both comparison groups; it remains informational only.");
+console.log("PASS: jockey compatibility uses exact JRA jockey CNAMEs only; missing IDs and display-name-only matches remain unverified; compatibility remains informational only.");
