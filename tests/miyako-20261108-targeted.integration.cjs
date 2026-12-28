@@ -286,8 +286,8 @@ assert.ok(browserDom.window.document.getElementById("horseList").textContent.inc
 assert.ok(browserSaved,"Actual browser app persist() must write uma_horses");
 const reloaded=createAppDom({"uma_horses":browserSaved});
 const reloadedDom=reloaded.dom,reloadedRows=reloaded.rows;
-assert.deepEqual(reloadedRows.map(row=>row.name),browserRows.map(row=>row.name),"Browser reload must preserve all runner identities");
-assert.deepEqual(reloadedRows.map(row=>row.score),browserRows.map(row=>row.score),"Browser reload must preserve all calculated app scores");
+assert.equal(JSON.stringify(reloadedRows.map(row=>row.name)),JSON.stringify(browserRows.map(row=>row.name)),"Browser reload must preserve all runner identities");
+assert.equal(JSON.stringify(reloadedRows.map(row=>row.score)),JSON.stringify(browserRows.map(row=>row.score)),"Browser reload must preserve all calculated app scores");
 assert.equal(JSON.parse(browserSaved).reduce((n,h)=>n+h.jraPastRuns.length,0),80,"Browser app storage must retain all 80 validated history rows");
 console.log("MIYAKO_BROWSER_APP_RUNTIME="+JSON.stringify({
   renderedHorseCount:browserRows.length,
