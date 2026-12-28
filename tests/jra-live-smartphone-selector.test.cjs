@@ -136,4 +136,15 @@ const assert=require("node:assert/strict");
   assert.ok(identifiedJockeyRuns.length>0,
     "JRA mobile horse history must expose official jockey identity links");
 
+  const sameHorse=parsed.entries.find(item=>item.no==="8"&&item.name==="メイショウタバル");
+  assert.ok(sameHorse?.profileCname&&sameHorse?.jockeyCname,
+    "live JRA entry must expose horse profile and jockey identity CNAMEs for メイショウタバル");
+  const [sameHorseProfile]=await workerModule.getJraHorseProfiles([sameHorse.profileCname]);
+  assert.equal(sameHorseProfile.ok,true);
+  const sameJockeyRuns=(sameHorseProfile.runs||[]).filter(run=>run.jockeyCname===sameHorse.jockeyCname);
+  assert.ok(sameJockeyRuns.length>=1,
+    "current JRA jockey identity must match the same jockey's official ID in this horse's past runs");
+  console.log("PASS live exact jockey identity join: "+sameHorse.name+" / "+sameHorse.jockey+
+    " / current ID="+sameHorse.jockeyCname+" / matching past runs="+sameJockeyRuns.length);
+
 })().catch(error=>{console.error(error);process.exitCode=1;});
