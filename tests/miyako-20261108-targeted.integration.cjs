@@ -9,10 +9,6 @@ const expectedHorses = [
   "サイモンザナドゥ","マイノワール","ルシュヴァルドール","ラムジェット",
   "シゲルショウグン","レヴォントゥレット","シリウスコルト","バスタードサフラン"
 ];
-const fieldPayload=await fetchJson(worker+"/race-field-profiles?"+new URLSearchParams({cname:targetRaceCname}),"Miyako official JRA result-page profile links");
-assert.equal(fieldPayload.data?.entrantCount,16,"Official Miyako result page must resolve 16 profile links");
-const profileCnames=fieldPayload.data.profileCnames;
-assert.equal(profileCnames.length,16,"Official Miyako result page must provide 16 profile CNAMEs");
 const normalize = value => String(value||"").normalize("NFKC")
   .replace(/[（(【\[].*?[）)】\]]/g,"")
   .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
@@ -35,6 +31,10 @@ const fetchJson = async (url,label) => {
   }
   throw new Error(label+" failed after retries: "+last);
 };
+const fieldPayload=await fetchJson(worker+"/race-field-profiles?"+new URLSearchParams({cname:targetRaceCname}),"Miyako official JRA result-page profile links");
+assert.equal(fieldPayload.data?.entrantCount,16,"Official Miyako result page must resolve 16 profile links");
+const profileCnames=fieldPayload.data.profileCnames;
+assert.equal(profileCnames.length,16,"Official Miyako result page must provide 16 profile CNAMEs");
 const profileQuery=new URLSearchParams({cname:profileCnames.join(",")});
 const profilePayload=await fetchJson(worker+"/profiles?"+profileQuery,"Miyako JRA horse profiles");
 const profiles=profilePayload.data?.profiles||[];
