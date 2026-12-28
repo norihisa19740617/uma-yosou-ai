@@ -735,7 +735,8 @@ const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
   // is independently verified and contains the complete past-performance table.
   ["pw01dud102021104873/3E", ["sj01ude102021104873/B3"]],
-  ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]]
+  ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]],
+  ["pw01dud102021106640/31", ["sj01ude102021106640/A6"]]
 ]);
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
