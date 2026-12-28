@@ -432,6 +432,10 @@ jobs:
           // This avoids broad historical crawling while still exercising margin/pace parsing.
           const LIVE_ENRICH_HORSE_LIMIT = 16;
           const LIVE_ENRICH_RUN_LIMIT = 3;
+          const TARGET_RESULT_CNAME_BY_DATE = {
+            "2026-12-13":"sw01sde0106202605041120261213/02",
+            "2026-12-06":"sw01sde1006202605021120261206/D8"
+          };
           function liveJraDateKey(value){
             const text=String(value||"");
             const match=text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
@@ -450,6 +454,8 @@ jobs:
             const selectedProfiles=profiles.filter(profile=>profile.ok);
             const enrichmentProfiles=selectedProfiles.slice(0,LIVE_ENRICH_HORSE_LIMIT);
             enrichmentProfiles.forEach(profile=>priorRunsForProfile(profile,targetDate).forEach(run=>{if(run.raceCname)names.add(run.raceCname);}));
+            const targetResultCname=TARGET_RESULT_CNAME_BY_DATE[targetDate]||"";
+            if(targetResultCname)names.add(targetResultCname);
             const raceCnames = [...names];
             const marginResults = {};
             const marginFailures = {};
@@ -460,6 +466,11 @@ jobs:
               if(!response.ok||!payload?.ok||!payload.data?.results)throw new Error(label+" JRA margins batch failed HTTP "+response.status+": "+body.slice(0,500));
               Object.assign(marginResults,payload.data.results);
               if(payload.data.failures)Object.assign(marginFailures,payload.data.failures);
+            }
+            const currentJockeyCnames={};
+            const targetResultRows=targetResultCname?marginResults[targetResultCname]:null;
+            for(const [name,row] of Object.entries(targetResultRows||{})){
+              if(row?.jockeyCname)currentJockeyCnames[normalizeJraName(name)]=row.jockeyCname;
             }
             let marginMatched=0,paceMatched=0,marginTargets=0,paceTargets=0,cornerMatched=0,cornerTargets=0;
             const cornerSamples=[];
@@ -506,10 +517,11 @@ jobs:
               if(run.sourceHost)resultHostCounts[run.sourceHost]=(resultHostCounts[run.sourceHost]||0)+1;
             }));
             console.log("LIVE_MARGIN_PACE_COVERAGE "+label+" "+JSON.stringify({profilesAvailable:selectedProfiles.length+"/16",enrichedHorses:enrichmentProfiles.length+"/16",enrichedRunsPerHorse:LIVE_ENRICH_RUN_LIMIT,racePages:raceCnames.length,
+              targetResultCname,currentJockeyIdentityRows:Object.keys(currentJockeyCnames).length,currentJockeyCnames,
               fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,cornerMatched,cornerTargets,cornerSamples,resultHostCounts,
               failures:Object.entries(marginFailures).slice(0,12),unmatched:unmatchedRows.slice(0,20),
               missingMarginRows:missingMarginRows.slice(0,20)}));
-            return {marginMatched,marginTargets,paceMatched,paceTargets};
+            return {marginMatched,marginTargets,paceMatched,paceTargets,currentJockeyCnames};
           }
           const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213,"2026-12-13");
           const coverage1206 = await enrichLiveProfiles("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06");
@@ -532,7 +544,7 @@ jobs:
           if ([classStart,classEnd,helperStart,scoreStart,scoreEnd,paceImpactStart,paceImpactEnd,dateStart,dateEnd].some(value => value < 0)) {
             throw new Error("App JRA history scoring or historical date-cutoff helpers could not be located.");
           }
-          function verifyLiveScores(label, profiles, targetDate, surface, distance) {
+          function verifyLiveScores(label, profiles, targetDate, surface, distance, currentJockeyCnames={}) {
             const isCapella=label.includes("Capella");
             const dom = {raceSurface:{value:surface},raceDistance:{value:String(distance)+"m"},raceDate:{value:targetDate},venue:{value:""},raceType:{value:isCapella?"重賞":"平場"},raceClass:{value:isCapella?"G3":"オープン"}};
             const context = vm.createContext({Math,Number,Object,String,Array,currentTrackKey:()=>"",
@@ -548,7 +560,8 @@ jobs:
               const targetKey = Number(targetDate.replace(/-/g,""));
               const futureRuns = pastRuns.filter(run => {const m=String(run.date||"").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);return m&&Number(m[1]+m[2].padStart(2,"0")+m[3].padStart(2,"0"))>=targetKey;});
               if (futureRuns.length) throw new Error(label+" includes same-day/future results for "+profile.name);
-              return {profile,pastRuns,horse:{ability:8,course:5,form:5,manualScoreOverrides:{},jockey:profile.entryJockey||"",jraPastRuns:pastRuns}};
+              const jockeyCname=currentJockeyCnames[normalizeJraName(profile.name)]||profile.jockeyCname||"";
+              return {profile,pastRuns,horse:{ability:8,course:5,form:5,manualScoreOverrides:{},jockey:profile.entryJockey||"",jockeyCname,jraPastRuns:pastRuns}};
             });
             // App paceCoverage/currentScenario read the global field. Register all 16
             // runners before rawScore so the live validation uses the actual race field.
@@ -645,8 +658,8 @@ jobs:
             if(totals.lapHistoryHorses===0||totals.lapSignalChanges!==totals.lapHistoryHorses)throw new Error(label+" official lap/last-3F history did not produce a responsive diagnostic signal.");
             if(totals.lapScoreChanges!==0)throw new Error(label+" lap/last-3F diagnostic unexpectedly altered production UMA scores; keep it unscored until validated.");
           }
-          verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200);
-          verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200);
+          verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200,coverage1213.currentJockeyCnames);
+          verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200,coverage1206.currentJockeyCnames);
           // PDF is a last-resort fallback: validate it only after mobile/PC profile and result data
           // have been retrieved, matched and applied to the app scoring helpers.
           for (const date of ["2026-12-13", "2026-12-06"]) {
