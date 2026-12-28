@@ -344,3 +344,17 @@
 - Regression: The live validation must confirm that JRA lap/last-3F diagnostics respond to the controlled input change while the production UMA score remains unchanged. This explicitly records that lap/last-3F metrics are currently diagnostic/display-only pending an independent chronological backtest.
 - First failed run: Actions #822, run `52113529353`. The failure was in the new test expectation, not JRA retrieval; live coverage completed for both races before the assertion.
 - Status: Corrected workflow assertion committed as `bd87f61703b5d88567a9d93c09824c1cf27672f9`; rerun verification pending.
+
+
+## 2026-12-28 — JRA jockey compatibility now uses exact official jockey identity CNAMEs
+
+- Root cause of the previous 0-match result: current race entries and historical horse-profile runs exposed jockey names in different display forms. Comparing visible text could not safely establish identity. Name expansion or guessing (including short display strings) is prohibited.
+- Verified official source structure: JRA detailed entries link registered jockeys through accessK.html actions; JRA mobile/desktop horse-profile past-run rows also contain those official jockey links. Their CNAME values are stable identity keys and are extracted without rewriting the displayed jockey name.
+- Worker parsing now retains jockeyCname for current entries and each historical run. App import stores the current official identity only when the visible jockey text still matches the original source text; manual edits clear the source identity. Netkeiba/manual entries do not acquire guessed JRA IDs.
+- Compatibility comparison now uses exact jockeyCname equality only. Same visible name with a different ID does not match; missing current ID produces “JRA公式騎手ID未確認・推測照合なし”. Jockey compatibility remains reference-only and is not included in the UMA score.
+- Live JRA validation: 2026-12-27 Arima Kinen detailed entry parsed 16/16 horses; 14/16 had exact official jockey identity CNAMEs. Two unlinked entries remain unconfirmed rather than being expanded or guessed.
+- Live historical validation: クラスペディア profile returned 18 past runs and 18/18 jockey identity CNAMEs from sp.jra.jp.
+- Live exact cross-source identity join: メイショウタバル current jockey 武 豊 had official ID sw04kmk010666/20; the same ID was found in 9 of that horse's historical runs. This verifies the current-entry-to-past-run matching path using actual JRA data.
+- Live historical result/profile retrieval: 2026-12-13 Nakayama 11R and 2026-12-06 Nakayama 11R each returned 16/16 result rows, 16/16 horse-profile links, and 16/16 profiles with history from sp.jra.jp. Margin rows were 15/16 and 16/16 respectively; pace rows were 16/16 for both.
+- Regression tests cover current-entry parsing, mobile and desktop profile parsing, exact-ID match, same-name/different-ID rejection, and no-ID no-guess behavior. Existing VM parser tests were updated to include the new shared identity helper; this fixed the test harness dependency without changing unrelated parsers.
+- Verification: JRA smartphone source validation run #52243936780 succeeded. Overall source validation on the latest branch head is still pending at the time of this ledger entry. PR #5 remains open and unmerged; production Worker is unchanged.
