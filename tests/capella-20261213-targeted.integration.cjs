@@ -91,6 +91,9 @@ const missingProfiles=expectedHorses.filter(name=>!profileByName.has(normalize(n
 console.log("capella_PROFILE_DIAGNOSTICS="+JSON.stringify({requested:profiles.map(p=>({cname:p.profileCname,ok:p.ok,name:p.name||"",error:p.error||""})),missingProfiles},null,2));
 assert.deepEqual(missingProfiles,[],"Official JRA profile names did not cover the full capella field");
 const selectedProfiles=expectedHorses.map(name=>profileByName.get(normalize(name)));
+console.log("capella_PROFILE_STATUS_DIAGNOSTICS="+JSON.stringify(selectedProfiles.flatMap(profile=>(profile.runs||[])
+  .filter(run=>["2026年6月13日","2026年9月12日"].includes(run.date))
+  .map(run=>({horse:profile.name,date:run.date,finish:run.finish,resultStatus:run.resultStatus,excluded:run.excluded,marginNotApplicable:run.marginNotApplicable,raceCname:run.raceCname})))));
 const allPriorByHorse=selectedProfiles.map(profile=>({
   horse:profile.name,
   runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate)
