@@ -521,7 +521,7 @@ jobs:
               fetchedPages:Object.keys(marginResults).length,marginMatched,marginTargets,paceMatched,paceTargets,cornerMatched,cornerTargets,cornerSamples,resultHostCounts,
               failures:Object.entries(marginFailures).slice(0,12),unmatched:unmatchedRows.slice(0,20),
               missingMarginRows:missingMarginRows.slice(0,20)}));
-            return {marginMatched,marginTargets,paceMatched,paceTargets,currentJockeyCnames};
+            return {marginMatched,marginTargets,paceMatched,paceTargets,currentJockeyCnames,targetResultRows};
           }
           const coverage1213 = await enrichLiveProfiles("2026-12-13 Capella Stakes",profiles1213,"2026-12-13");
           const coverage1206 = await enrichLiveProfiles("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06");
@@ -544,7 +544,7 @@ jobs:
           if ([classStart,classEnd,helperStart,scoreStart,scoreEnd,paceImpactStart,paceImpactEnd,dateStart,dateEnd].some(value => value < 0)) {
             throw new Error("App JRA history scoring or historical date-cutoff helpers could not be located.");
           }
-          function verifyLiveScores(label, profiles, targetDate, surface, distance, currentJockeyCnames={}) {
+          function verifyLiveScores(label, profiles, targetDate, surface, distance, currentJockeyCnames={}, targetResultRows={}) {
             const isCapella=label.includes("Capella");
             const dom = {raceSurface:{value:surface},raceDistance:{value:String(distance)+"m"},raceDate:{value:targetDate},venue:{value:""},raceType:{value:isCapella?"重賞":"平場"},raceClass:{value:isCapella?"G3":"オープン"}};
             const context = vm.createContext({Math,Number,Object,String,Array,currentTrackKey:()=>"",
@@ -591,6 +591,10 @@ jobs:
               context.classAdjustment=originalClassAdjustment;
               const classScoreDelta=scoreWithClass-scoreWithoutClass;
               const style=context.historicalStyleProfile(horse);
+              const actualResultRow=Object.entries(targetResultRows).find(([name])=>normalizeJraName(name)===normalizeJraName(profile.name))?.[1]||null;
+              const actualFirstCornerRate=actualResultRow?context.firstRecordedCornerRate(actualResultRow):null;
+              const predictedStyle=style?Object.entries(style.rates).sort((a,b)=>b[1]-a[1])[0]?.[0]||null:null;
+              const actualStyle=actualFirstCornerRate===null?null:context.styleFromPositionRate(actualFirstCornerRate);
               const pace=context.jraPaceHistory(horse);
               const jockeyInfo=context.jraJockeyCompatibility(horse);
               let lapScoreDelta=0,lapSignalDelta=null;
@@ -611,7 +615,7 @@ jobs:
               return {name:profile.name,horse,runs:pastRuns.length,ability:scores.ability,form:scores.form,course:scores.course,
                 courseRuns:scores.courseCount,marginRuns:marginRuns.length,marginInfluence,marginScoreDelta,
                 classKey:classInfo?.key||"unclassified",classDelta,classScoreDelta,styleRuns:style?.count||0,paceRuns:pace?.count||0,
-                pace,jockeyInfo,lapSignalDelta,lapScoreDelta};
+                pace,jockeyInfo,lapSignalDelta,lapScoreDelta,predictedStyle,actualStyle,actualFirstCornerRate};
             });
             if (scored.length!==16) throw new Error(label+" scoring coverage is "+scored.length+"/16");
             const totals=scored.reduce((sum,item)=>({runs:sum.runs+item.runs,marginRuns:sum.marginRuns+item.marginRuns,
@@ -653,13 +657,16 @@ jobs:
             if(totals.classAdjustedHorses>0&&totals.classScoreChanges===0)throw new Error(label+" inferred class adjustments did not affect any final UMA score.");
             if(totals.courseMatchedRuns===0)console.warn("UNVERIFIED "+label+" no same-surface/near-distance course history matched; no course score conclusion is made.");
             console.log("STYLE_PROFILE_DIAGNOSTICS "+label+" "+JSON.stringify(scored.map(item=>({name:item.name,styleRuns:item.styleRuns,paceRuns:item.paceRuns}))));
+            const styleBacktest=scored.filter(item=>item.predictedStyle&&item.actualStyle);
+            const styleHits=styleBacktest.filter(item=>item.predictedStyle===item.actualStyle).length;
+            console.log("CHRONOLOGICAL_STYLE_CHECK "+label+" "+JSON.stringify({targetDate,method:"up to five JRA corner-history runs strictly before target date; compared with target race official first recorded corner",sample:styleBacktest.length,correct:styleHits,accuracy:styleBacktest.length?Number((styleHits/styleBacktest.length).toFixed(4)):null,unscored:16-styleBacktest.length,rows:styleBacktest.map(item=>({name:item.name,predicted:item.predictedStyle,actual:item.actualStyle,priorRuns:item.styleRuns}))}));
             if(totals.styleHorses===0)throw new Error(label+" official corner history did not form any historical style profiles.");
             if(totals.paceHorses===0)throw new Error(label+" official corner/lap history did not produce any pace-history profiles.");
             if(totals.lapHistoryHorses===0||totals.lapSignalChanges!==totals.lapHistoryHorses)throw new Error(label+" official lap/last-3F history did not produce a responsive diagnostic signal.");
             if(totals.lapScoreChanges!==0)throw new Error(label+" lap/last-3F diagnostic unexpectedly altered production UMA scores; keep it unscored until validated.");
           }
-          verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200,coverage1213.currentJockeyCnames);
-          verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200,coverage1206.currentJockeyCnames);
+          verifyLiveScores("2026-12-13 Capella Stakes",profiles1213,"2026-12-13","ダート",1200,coverage1213.currentJockeyCnames,coverage1213.targetResultRows);
+          verifyLiveScores("2026-12-06 Lapis Lazuli Stakes",profiles1206,"2026-12-06","芝",1200,coverage1206.currentJockeyCnames,coverage1206.targetResultRows);
           // PDF is a last-resort fallback: validate it only after mobile/PC profile and result data
           // have been retrieved, matched and applied to the app scoring helpers.
           for (const date of ["2026-12-13", "2026-12-06"]) {
