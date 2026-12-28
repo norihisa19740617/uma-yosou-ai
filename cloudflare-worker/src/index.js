@@ -1158,6 +1158,7 @@ function parseJraRaceMargins(html) {
     .map(match=>Number(match[1]));
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
+  const starterHorseNos=new Set();
   let cumulative=0;
   for(const row of rows){
     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
@@ -1178,6 +1179,7 @@ function parseJraRaceMargins(html) {
       const horseName=linkedHorseName||fallbackHorseName;
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+      if(horseNo&&horseName&&!/^(取消|除外)$/.test(finishCell))starterHorseNos.add(horseNo);
       if(statusMatch&&horseName){
         const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
         const value={marginFetched:false,marginNotApplicable:true,status:statusMatch[1],horseNo,
@@ -1231,6 +1233,7 @@ function parseJraRaceMargins(html) {
     const horseName=cells[3]||"";
     if(!horseName)continue;
     const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+    if(horseNo&&!/^(取消|除外)$/.test(finishCell))starterHorseNos.add(horseNo);
     const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
     const cornerPositions=(cornerText.match(/\d+/g)||[]).map(Number).filter(n=>n>0&&n<=40);
     const alignedCornerNumbers=cornerNumbers.length===cornerPositions.length?cornerNumbers:[];
@@ -1271,6 +1274,10 @@ function parseJraRaceMargins(html) {
     result.set(horseName,value);
     result.set(normalizeJraHorseName(horseName),value);
   }
+  // The official result table gives the actual starter field size. Preserve it
+  // with each horse row so corner-position rates can be normalized correctly.
+  const fieldSize=starterHorseNos.size;
+  if(fieldSize>0)for(const value of new Set(result.values()))value.fieldSize=fieldSize;
   return result;
 }
 async function fetchJraRaceMargins(cnames) {
