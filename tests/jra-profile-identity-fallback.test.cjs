@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { getJraHorseProfiles } = await import("../cloudflare-worker/src/index.js");
+  const { getJraHorseProfiles, jraProfileCandidates } = await import("../cloudflare-worker/src/index.js");
   const originalFetch = global.fetch;
   const OriginalTextDecoder = global.TextDecoder;
   const calls = [];
@@ -83,6 +83,20 @@ const assert = require("node:assert/strict");
       "the independently verified PC alias must be tried without changing CNAME prefixes");
     assert.equal(aliasProfile.runs.length, 1);
     console.log("PASS JRA profile identity fallback: verified PC CNAME is used only after smartphone hosts fail");
+
+    const capellaProfileAliases = [
+      ["sj01ude102022106610/02","pw01dud102022106610/8D"],
+      ["sj01ude102021110164/D1","pw01dud102021110164/5C"],
+      ["sj01ude102019102238/A3","pw01dud102019102238/2E"],
+      ["sj01ude102020103876/91","pw01dud102020103876/1C"],
+      ["sj01ude102023100496/C4","pw01dud102023100496/4F"],
+      ["sj01ude102022100490/86","pw01dud102022100490/11"]
+    ];
+    for(const [mobileCname,pcCname] of capellaProfileAliases){
+      assert.deepEqual(jraProfileCandidates(mobileCname),[mobileCname,pcCname],
+        "official mobile CNAME must be tried first, then only its independently verified PC alias");
+    }
+    console.log("PASS JRA Capella profile aliases: all six exact mobile-to-PC CNAME pairs verified from official PC/mobile result pages");
   } finally {
     global.fetch = originalFetch;
     global.TextDecoder = OriginalTextDecoder;
