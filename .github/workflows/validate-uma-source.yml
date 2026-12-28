@@ -428,9 +428,9 @@ jobs:
             .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
             .replace(/[\s　]+/g,"").replace(/[・･]/g,"").trim();
           // Full profiles for all 16 runners remain loaded and scored. Only a targeted
-          // sample of eight horses x three recent prior starts is enriched with result pages.
+          // all 16 horses x three recent prior starts is enriched with result pages.
           // This avoids broad historical crawling while still exercising margin/pace parsing.
-          const LIVE_ENRICH_HORSE_LIMIT = 8;
+          const LIVE_ENRICH_HORSE_LIMIT = 16;
           const LIVE_ENRICH_RUN_LIMIT = 3;
           async function enrichLiveProfiles(label, profiles) {
             const names = new Set();
