@@ -474,7 +474,7 @@ function parseJraHorseProfile(html) {
   const mobileNameBlock=classElementBlock(html,"div","bameiSection");
   const mobileNameText=jraCellText(mobileNameBlock);
   const mobileName=mobileNameText.match(/^([^A-Za-z（(]+)/)?.[1]?.trim()||"";
-  const name=(japaneseName?.[1]?.trim()||mobileName).replace(/^(?:マルガイ|カクチ)\\s*/,"").trim();
+  const name=(japaneseName?.[1]?.trim()||mobileName).replace(/^(?:マルガイ|カクチ)\s*/,"").trim();
   return {name,runs};
 }
 function jraMarginLengths(value) {
