@@ -23,10 +23,10 @@ const dateKey = value => {
 };
 const fetchJson = async (url,label) => {
   let last="";
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<2;attempt++){
     try{
-      if(attempt)await new Promise(resolve=>setTimeout(resolve,5000*attempt));
-      const response=await fetch(url,{signal:AbortSignal.timeout(180000)});
+      if(attempt)await new Promise(resolve=>setTimeout(resolve,10000));
+      const response=await fetch(url,{signal:AbortSignal.timeout(60000)});
       if(!response.ok){last="HTTP "+response.status;continue;}
       const payload=await response.json();
       if(!payload.ok){last=JSON.stringify(payload);continue;}
