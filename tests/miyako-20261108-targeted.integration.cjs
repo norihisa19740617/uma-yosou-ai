@@ -9,16 +9,10 @@ const expectedHorses = [
   "サイモンザナドゥ","マイノワール","ルシュヴァルドール","ラムジェット",
   "シゲルショウグン","レヴォントゥレット","シリウスコルト","バスタードサフラン"
 ];
-const profileCnames = [
-  "pw01dud102021100169/CD","pw01dud102022103686/E2",
-  "pw01dud102021104503/3B","pw01dud102019102437/1D",
-  "pw01dud102021103020/1E","pw01dud102023100547/A3",
-  "pw01dud102022104928/EA","pw01dud102023107036/B4",
-  "pw01dud102020104497/DA","pw01dud102021104411/34",
-  "pw01dud102021105630/32","pw01dud102021106640/31",
-  "pw01dud102020101694/16","pw01dud102021103717/8A",
-  "pw01dud102021104094/49","pw01dud102021106610/01"
-];
+const fieldPayload=await fetchJson(worker+"/race-field-profiles?"+new URLSearchParams({cname:targetRaceCname}),"Miyako official JRA result-page profile links");
+assert.equal(fieldPayload.data?.entrantCount,16,"Official Miyako result page must resolve 16 profile links");
+const profileCnames=fieldPayload.data.profileCnames;
+assert.equal(profileCnames.length,16,"Official Miyako result page must provide 16 profile CNAMEs");
 const normalize = value => String(value||"").normalize("NFKC")
   .replace(/[（(【\[].*?[）)】\]]/g,"")
   .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
