@@ -124,11 +124,15 @@ const assert=require("node:assert/strict");
   console.log("JRA_PROFILE_NAME_LIVE_CHECK "+JSON.stringify({
     ok:identityProfile.ok,name:identityProfile.name,profileCname:identityProfile.profileCname,
     resolvedProfileCname:identityProfile.resolvedProfileCname,sourceHost:identityProfile.sourceHost,
-    runCount:identityProfile.runs?.length,error:identityProfile.error||""
+    runCount:identityProfile.runs?.length,jockeyIdentityRuns:identifiedJockeyRuns.length,error:identityProfile.error||""
   }));
   assert.equal(identityProfile.ok,true);
   assert.equal(identityProfile.name,"クラスペディア");
   assert.ok(identityProfile.runs.length>0);
+  const identifiedJockeyRuns=identityProfile.runs.filter(run=>run.jockeyCname);
+  assert.ok(identifiedJockeyRuns.length>0,
+    "JRA mobile horse history must expose official jockey identity links");
+
   console.log("PASS actual Worker /entries: mobile selector -> race card -> detailed CNAME -> 16/16 horses");
   console.log("PASS actual Worker profile parser: JRA CNAME -> クラスペディア + past-run history");
 })().catch(error=>{console.error(error);process.exitCode=1;});
