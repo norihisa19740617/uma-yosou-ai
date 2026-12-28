@@ -84,8 +84,13 @@ entryContext.classCellText = (row, className) => {
   const block = entryContext.classElementBlock(row, "td", className);
   return entryContext.htmlText(block);
 };
+const identityHelperStart=source.indexOf("function extractJraJockeyCname(");
+const identityHelperEnd=source.indexOf("\nfunction parseJraRaceEntries(",identityHelperStart);
+assert.ok(identityHelperStart>=0&&identityHelperEnd>identityHelperStart,
+  "JRA jockey identity helper must exist before the entry parser");
 vm.createContext(entryContext);
-vm.runInContext(source.slice(entryParserStart, entryParserEnd) +
+vm.runInContext(source.slice(identityHelperStart,identityHelperEnd)+"\n"+
+  source.slice(entryParserStart, entryParserEnd) +
   "\nthis.parseJraRaceEntries = parseJraRaceEntries;", entryContext);
 const profileEntryFixture =
   '<table>' +
