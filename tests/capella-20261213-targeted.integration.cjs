@@ -322,7 +322,7 @@ assert.equal(browserRows.length,16,"Actual browser app must render all 16 capell
 assert.ok(browserRows.every(row=>Number.isFinite(row.score)),"Actual browser app must calculate finite scores for all runners");
 assert.ok(browserRows.every(row=>row.style.includes("過去の脚質傾向")),"Actual browser app must show historical tendency labels");
 assert.ok(browserRows.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual browser app score pipeline must include pace adjustments");
-assert.ok(browserDom.window.document.getElementById("horseList").textContent.includes("ロードクロンヌ"),"Actual browser app must render horse names");
+assert.ok(browserDom.window.document.getElementById("horseList").textContent.includes("エコロレーヴ"),"Actual browser app must render horse names");
 assert.ok(browserSaved,"Actual browser app persist() must write uma_horses");
 const reloaded=createAppDom({"uma_horses":browserSaved});
 const reloadedDom=reloaded.dom,reloadedRows=reloaded.rows;
