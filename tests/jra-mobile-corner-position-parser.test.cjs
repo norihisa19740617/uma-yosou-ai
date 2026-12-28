@@ -63,11 +63,14 @@ assert.deepEqual(JSON.parse(JSON.stringify(preservedHorse7.cornerPositions)), [1
 assert.equal(preservedHorse8.marginFetched, false);
 assert.equal(preservedHorse8.paceFetched, true);
 assert.equal(preservedHorse7.paceFetched, true);
+assert.equal(preservedHorse8.fieldSize,2,"field size must count only actual starters from the official result table");
+assert.equal(preservedHorse7.fieldSize,2);
 const excludedHorse=parsedMobile.get("モンドプリューム");
 assert.equal(excludedHorse.status,"除外");
 assert.equal(excludedHorse.marginFetched,false);
 assert.equal(excludedHorse.marginNotApplicable,true,
   "JRA official exclusion must be classified as non-applicable, not an unmatched/missing margin");
+assert.equal(excludedHorse.fieldSize,2,"excluded runners must not inflate the official starter field size");
 
 console.log("PASS JRA mobile result parser: pace positions survive unparseable margins and exclusions are classified separately");
 
