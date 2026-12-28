@@ -367,7 +367,7 @@ const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")|
 const importedScores=importWindow.__getImportedScores();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 champions-cup runners");
 const importedOrderMatches=importedHorses.every(h=>{
-  const expected=priorByHorse.find(item=>normalize(item.horse)===normalize(h.name));
+  const expected=allPriorByHorse.find(item=>normalize(item.horse)===normalize(h.name));
   return expected&&JSON.stringify(h.jraPastRuns.map(run=>run.date))===JSON.stringify(expected.runs.map(run=>run.date));
 });
 assert.equal(importedOrderMatches,true,"Actual JRA import flow must sort each horse's prior runs newest first");
