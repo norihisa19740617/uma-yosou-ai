@@ -1,5 +1,7 @@
 (async () => {
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
 const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
 const targetDate = 20261108;
 const targetRaceCname = "pw01sde1008202605021120261108/DE";
@@ -164,5 +166,65 @@ console.log("MIYAKO_TARGETED_VALIDATION_REPORT="+JSON.stringify(report,null,2));
 assert.equal(resultByRace.has(targetRaceCname),true,"Miyako result page was not fetched");
 assert.equal(predictions.length,16,"All 16 runners must receive a prior-history prediction");
 assert.equal(actualByHorseNo.size,16,"All 16 target corner positions must be verified");
+
+const appSource=fs.readFileSync("app.js","utf8");
+const appStyleStart=appSource.indexOf("function firstRecordedCornerRate");
+const appStyleEnd=appSource.indexOf("function currentTrackData",appStyleStart);
+const appPaceStart=appSource.indexOf("function paceImpact");
+const appPaceEnd=appSource.indexOf("function impactText",appPaceStart);
+const appScoreStart=appSource.indexOf("function rawScore");
+const appScoreEnd=appSource.indexOf("function styleLabel",appScoreStart);
+const appPersistStart=appSource.indexOf("function persist()");
+const appPersistEnd=appSource.indexOf("function esc",appPersistStart);
+assert.ok([appStyleStart,appStyleEnd,appPaceStart,appPaceEnd,appScoreStart,appScoreEnd,appPersistStart,appPersistEnd].every(x=>x>=0),
+  "Could not locate production app scoring and persistence functions");
+const appHorses=priorByHorse.map(item=>({
+  no:expectedHorses.indexOf(item.horse)+1,name:item.horse,pace:5,draw:5,
+  jraPastRuns:item.runs.map(run=>{
+    const row=findHorseRow(resultByRace.get(run.raceCname),item.horse);
+    return row?{...run,...row}:null;
+  }).filter(run=>run&&validPositionRun(run))
+}));
+assert.equal(appHorses.length,16);
+const appCode=[
+  "let horses = "+JSON.stringify(appHorses)+";",
+  "const localStorage={data:{},setItem(k,v){this.data[k]=String(v);},getItem(k){return this.data[k]??null;}};",
+  "const $=()=>({value:'ダート'}); const render=()=>{};",
+  "const rawAbility=()=>8; const effectiveHistoryField=()=>5; const classAdjustment=()=>0;",
+  "const trackFitAdjustment=()=>0; const goingFitAdjustment=()=>0; const effectiveDraw=h=>Number(h.draw)||5;",
+  appSource.slice(appStyleStart,appStyleEnd),
+  appSource.slice(appPaceStart,appPaceEnd),
+  appSource.slice(appScoreStart,appScoreEnd),
+  appSource.slice(appPersistStart,appPersistEnd),
+  "globalThis.__appCheck=(()=>{",
+  "const profiles=horses.map(h=>historicalStyleProfile(h));",
+  "const scores=horses.map(h=>score(h));",
+  "const paceChanges=horses.filter(h=>Math.abs(paceAdjustment(h))>0.000001).length;",
+  "const ratingNeutral=horses.every(h=>Math.abs(score(h)-score({...h,rating:150}))<1e-10);",
+  "persist(); const saved=JSON.parse(localStorage.getItem('uma_horses'));",
+  "return {horseCount:horses.length,profileCount:profiles.filter(Boolean).length,",
+  "profileRunCounts:profiles.map(p=>p?.count||0),scenario:currentScenario(),paceAdjustedHorseCount:paceChanges,",
+  "scoreMin:Math.min(...scores),scoreMax:Math.max(...scores),ratingNeutral,",
+  "savedHorseCount:saved.length,savedHistoryRunCount:saved.reduce((n,h)=>n+h.jraPastRuns.length,0),",
+  "savedMarginCount:saved.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.marginFetched===true).length,0),",
+  "savedPaceCount:saved.reduce((n,h)=>n+h.jraPastRuns.filter(r=>r.paceFetched===true).length,0),",
+  "reloadRoundTrip:JSON.stringify(saved)===JSON.stringify(horses)};",
+  "})();"
+].join("\\n");
+const appSandbox={};
+vm.runInNewContext(appCode,appSandbox,{timeout:5000});
+const appCheck=appSandbox.__appCheck;
+assert.equal(appCheck.horseCount,16,"Production app score test must include all 16 Miyako runners");
+assert.equal(appCheck.profileCount,16,"Production app must derive historical style profiles for all 16 runners");
+assert.ok(appCheck.profileRunCounts.every(count=>count>=3),"Production app profile requires at least three valid prior runs");
+assert.ok(Number.isFinite(appCheck.scoreMin)&&Number.isFinite(appCheck.scoreMax),"Production app scores must be finite");
+assert.equal(appCheck.ratingNeutral,true,"JRA rating must not alter total score");
+assert.equal(appCheck.savedHorseCount,16,"Production persist() must save all 16 runners");
+assert.equal(appCheck.savedHistoryRunCount,80,"Production persist() must save all 80 validated prior runs");
+assert.equal(appCheck.savedMarginCount,80,"Production persist() must retain all 80 margin rows");
+assert.equal(appCheck.savedPaceCount,80,"Production persist() must retain all 80 pace rows");
+assert.equal(appCheck.reloadRoundTrip,true,"Saved app data must survive JSON reload without changes");
+console.log("MIYAKO_APP_SCORING_PERSISTENCE="+JSON.stringify(appCheck));
+
 console.log("PASS: Miyako 16-runner targeted official JRA history, margin, pace and corner-position verification.");
 })().catch(error=>{console.error(error);process.exitCode=1;});
