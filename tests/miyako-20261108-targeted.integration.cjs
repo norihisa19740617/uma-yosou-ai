@@ -47,6 +47,7 @@ const profiles=profilePayload.data?.profiles||[];
 assert.equal(profiles.length,16,"Expected 16 official JRA profile responses");
 const profileByName=new Map(profiles.filter(p=>p.ok).map(p=>[normalize(p.name),p]));
 const missingProfiles=expectedHorses.filter(name=>!profileByName.has(normalize(name)));
+console.log("MIYAKO_PROFILE_DIAGNOSTICS="+JSON.stringify({requested:profiles.map(p=>({cname:p.profileCname,ok:p.ok,name:p.name||"",error:p.error||""})),missingProfiles},null,2));
 assert.deepEqual(missingProfiles,[],"Official JRA profile names did not cover the full Miyako field");
 const selectedProfiles=expectedHorses.map(name=>profileByName.get(normalize(name)));
 const priorByHorse=selectedProfiles.map(profile=>({
