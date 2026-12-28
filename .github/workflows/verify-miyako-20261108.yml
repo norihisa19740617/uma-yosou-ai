@@ -6,6 +6,7 @@ on:
       - "fix/miyako-20261108-targeted-validation"
     paths:
       - "tests/miyako-20261108-targeted.integration.cjs"
+      - "tests/champions-cup-20261206-targeted.integration.cjs"
       - "app.js"
       - "cloudflare-worker/src/index.js"
       - ".github/workflows/verify-miyako-20261108.yml"
@@ -33,7 +34,11 @@ jobs:
         run: npm init -y && npm install --no-save jsdom@26
       - name: Check targeted test syntax
         run: node --check tests/miyako-20261108-targeted.integration.cjs
+      - name: Check Champions Cup test syntax
+        run: node --check tests/champions-cup-20261206-targeted.integration.cjs
       - name: Check Worker syntax
         run: node --check cloudflare-worker/src/index.js
       - name: Verify Miyako 16-runner official JRA history, margin, pace and corner data
         run: node tests/miyako-20261108-targeted.integration.cjs
+      - name: Verify Champions Cup 16-runner official JRA history, margin, pace and corner data
+        run: node tests/champions-cup-20261206-targeted.integration.cjs
