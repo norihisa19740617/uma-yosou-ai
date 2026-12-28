@@ -38,8 +38,8 @@ const assert = require("node:assert/strict");
       assert.equal(new Set(parsed.entries.map(entry => entry.no)).size, 16);
       assert.ok(parsed.entries.every(entry => entry.name && entry.jockey));
       const jockeyIdentityCount=parsed.entries.filter(entry=>entry.jockeyCname).length;
-      assert.ok(jockeyIdentityCount>=12,
-        "at least 12 of 16 Arima runners must expose official accessK identity; unlinked foreign/guest jockeys remain unguessed");
+      assert.ok(jockeyIdentityCount>=14,
+        "at least 14 of 16 Arima runners must expose official accessK identity; unlinked foreign/guest jockeys remain unguessed");
 
       console.log("PASS live JRA smartphone detailed entry page: 2026-12-27 Nakayama 11R Arima Kinen; " +
         parsed.entries.length + "/16 horses, " + jockeyIdentityCount + "/16 exact jockey identities from " + host);
