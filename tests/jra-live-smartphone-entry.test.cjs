@@ -37,12 +37,15 @@ const assert = require("node:assert/strict");
       }
       assert.equal(new Set(parsed.entries.map(entry => entry.no)).size, 16);
       assert.ok(parsed.entries.every(entry => entry.name && entry.jockey));
+      assert.ok(parsed.entries.every(entry => entry.jockeyCname),
+        "all current JRA entries must expose the official accessK jockey identity");
+
       console.log("PASS live JRA smartphone detailed entry page: 2026-12-27 Nakayama 11R Arima Kinen; " +
         parsed.entries.length + "/16 horses, unique numbers, horse names and jockeys parsed from " + host);
       console.log("JRA_SMARTPHONE_ENTRY_SOURCE " + JSON.stringify({
         host, cname,
-        entries: parsed.entries.map(({no,name,jockey,frameNo,sexAge,weightCarried,rating}) =>
-          ({no,name,jockey,frameNo,sexAge,weightCarried,rating}))
+        entries: parsed.entries.map(({no,name,jockey,jockeyCname,frameNo,sexAge,weightCarried,rating}) =>
+          ({no,name,jockey,jockeyCname,frameNo,sexAge,weightCarried,rating}))
       }));
       return;
     } catch (error) {
