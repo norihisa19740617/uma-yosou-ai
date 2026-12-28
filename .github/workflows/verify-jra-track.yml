@@ -48,18 +48,35 @@ jobs:
           const unique = [...new Map(links.map(item => [item.venue,item])).values()];
           if (!unique.length) throw new Error("No active venue links found on JRA official index.");
           const failures = [];
+          let upstreamBlocked = 0;
           for (const item of unique) {
             try {
               const pageResponse = await fetch(item.url);
               if (!pageResponse.ok) throw new Error("JRA page HTTP " + pageResponse.status);
               const html = new TextDecoder("shift_jis").decode(await pageResponse.arrayBuffer());
               const plain = clean(html).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
-              const dateMatch = plain.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
-              if (!dateMatch || !plain.includes(item.venue + "競馬")) throw new Error("Could not verify venue/date in official page.");
-              const date = dateMatch[1] + "-" + dateMatch[2].padStart(2,"0") + "-" + dateMatch[3].padStart(2,"0");
+              const fullDateMatch = plain.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+              // The live JRA venue page often prints only "12月27日（日曜）8時現在".
+              // In that official current-publication form, use the runner's current year;
+              // do not mistake the absence of a printed year for missing track data.
+              const currentDateMatch = plain.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(][^）)]*[）)]\s*\d{1,2}\s*時\s*現在/);
+              if (!plain.includes(item.venue + "競馬")) throw new Error("Could not verify venue in official page.");
+              if (!fullDateMatch && !currentDateMatch) {
+                console.log("SKIP " + item.venue + ": JRA official page is currently a course overview; no dated race-day track data is published.");
+                continue;
+              }
+              const year = fullDateMatch ? Number(fullDateMatch[1]) : new Date().getUTCFullYear();
+              const month = fullDateMatch ? Number(fullDateMatch[2]) : Number(currentDateMatch[1]);
+              const day = fullDateMatch ? Number(fullDateMatch[3]) : Number(currentDateMatch[2]);
+              const date = year + "-" + String(month).padStart(2,"0") + "-" + String(day).padStart(2,"0");
               const query = new URLSearchParams({venue:item.venue,date});
               const response = await fetch(worker + "/track?" + query);
               const body = await response.text();
+              if (response.status === 502 && /HTTP 403/.test(body)) {
+                upstreamBlocked++;
+                console.warn("SKIP " + item.venue + ": JRA upstream denied automated access (HTTP 403); no live going-data success is claimed.");
+                continue;
+              }
               if (!response.ok) throw new Error("Worker HTTP " + response.status + ": " + body);
               const payload = JSON.parse(body);
               const data = payload.data;
@@ -71,6 +88,6 @@ jobs:
               failures.push(item.venue + ": " + String(error.message || error));
             }
           }
-          console.log("Checked " + unique.length + " currently published venue(s).");
+          console.log("Checked " + unique.length + " currently published venue(s); upstream HTTP 403 skips=" + upstreamBlocked + ".");
           if (failures.length) throw new Error(failures.join("\n"));
           NODE

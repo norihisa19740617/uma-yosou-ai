@@ -1,0 +1,10 @@
+.git/
+.github/
+cloudflare-worker/
+docs/
+tests/
+*.zip
+README.txt
+更新手順.txt
+wrangler.toml
+.assetsignore
