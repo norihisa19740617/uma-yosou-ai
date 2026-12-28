@@ -4,27 +4,42 @@ const assert=require("node:assert/strict");
   const workerModule=await import("../cloudflare-worker/src/index.js");
   const {parseJraRaceEntries}=workerModule;
   const worker=workerModule.default;
-  const base="https://app.jra.jp";
+  let base="https://app.jra.jp";
   const ua="Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36";
-  const headers={
-    "User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Origin":base,"Referer":"https://sp.jra.jp/",
-    "Content-Type":"application/x-www-form-urlencoded"
-  };
-  const post=async cname=>{
-    const response=await fetch(base+"/JRADB/accessD.html",{
+  const post=async(host,cname)=>{
+    const headers={
+      "User-Agent":ua,"Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Origin":host,"Referer":host+"/",
+      "Content-Type":"application/x-www-form-urlencoded"
+    };
+    const response=await fetch(host+"/JRADB/accessD.html",{
       method:"POST",headers,body:"cname="+encodeURIComponent(cname),
       signal:AbortSignal.timeout(15000)
     });
     return {response,html:new TextDecoder("shift_jis").decode(await response.arrayBuffer())};
   };
-  const first=await post("sw01dli00/F3");
-  assert.equal(first.response.status,200,"JRA mobile first selector step");
-  const followCname=[...first.html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]((?:sw|pw)01dli[^'"]+)['"]/gi)]
-    .map(m=>m[1]).find(value=>value==="sw01dli00/80");
-  assert.ok(followCname,"JRA mobile first selector did not return the actual 出馬表 menu CNAME");
-  const second=await post(followCname);
-  assert.equal(second.response.status,200,"JRA mobile race selector step");
+  let first=null,followCname="";
+  const selectorAttempts=[];
+  for(const host of ["https://app.jra.jp","https://sp.jra.jp"]){
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const candidate=await post(host,"sw01dli00/F3");
+        const candidateCname=[...candidate.html.matchAll(/doAction\(\s*['"]\/JRADB\/accessD\.html['"]\s*,\s*['"]((?:sw|pw)01dli[^'"]+)['"]/gi)]
+          .map(m=>m[1]).find(value=>value==="sw01dli00/80");
+        selectorAttempts.push({host,attempt:attempt+1,status:candidate.response.status,bytes:candidate.html.length,cname:candidateCname||""});
+        if(candidate.response.status===200&&candidateCname){
+          base=host;first=candidate;followCname=candidateCname;break;
+        }
+      }catch(error){
+        selectorAttempts.push({host,attempt:attempt+1,error:String(error?.message||error).slice(0,160)});
+      }
+      await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+    }
+    if(first)break;
+  }
+  assert.ok(first,"JRA mobile first selector step was not available on either official host: "+JSON.stringify(selectorAttempts));
+  const second=await post(base,followCname);
+  assert.equal(second.response.status,200,"JRA mobile race selector step on "+base);
   const anchors=[...second.html.matchAll(/<a\b[^>]*href=["']([^"']*CNAME=((?:sw|pw)01dde[^&"']+))["'][^>]*>([\s\S]*?)<\/a>/gi)];
   const target=anchors.find(match=>match[2].includes("20261227")&&/1120261227/.test(match[2]));
   assert.ok(target,"JRA mobile selector did not contain Nakayama 11R race-card link: "+
