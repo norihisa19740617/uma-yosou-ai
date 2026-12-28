@@ -1,0 +1,33 @@
+name: Verify 2026 Miyako Stakes JRA history
+
+on:
+  push:
+    branches:
+      - "fix/miyako-20261108-targeted-validation"
+    paths:
+      - "tests/miyako-20261108-targeted.integration.cjs"
+      - ".github/workflows/verify-miyako-20261108.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: miyako-20261108-targeted-validation
+  cancel-in-progress: false
+
+jobs:
+  miyako:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check targeted test syntax
+        run: node --check tests/miyako-20261108-targeted.integration.cjs
+      - name: Verify Miyako 16-runner official JRA history, margin, pace and corner data
+        run: node tests/miyako-20261108-targeted.integration.cjs
