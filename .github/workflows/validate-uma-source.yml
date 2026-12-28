@@ -431,7 +431,7 @@ jobs:
           // sample of eight horses x two recent prior starts is enriched with result pages.
           // This avoids broad historical crawling while still exercising margin/pace parsing.
           const LIVE_ENRICH_HORSE_LIMIT = 8;
-          const LIVE_ENRICH_RUN_LIMIT = 2;
+          const LIVE_ENRICH_RUN_LIMIT = 3;
           async function enrichLiveProfiles(label, profiles) {
             const names = new Set();
             const selectedProfiles=profiles.filter(profile=>profile.ok);
