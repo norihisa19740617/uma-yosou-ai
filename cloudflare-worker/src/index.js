@@ -634,23 +634,33 @@ function parseJraRaceMargins(html) {
   }
   return result;
 }
+const JRA_RESULT_ALTERNATES = new Map([
+  // Official JRA smartphone result links verified as exact alternatives for intermittent desktop HTTP 403.
+  ["pw01sde1009202603061020260621/B5", ["sw01sde1009202603061020260621/42"]],
+  ["pw01sde1008202603061120260510/8E", ["sw01sde0108202603061120260510/3C"]]
+]);
 async function fetchJraRaceMargins(cnames) {
   const results=new Map();
   const failures=new Map();
   const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
   const fetchOne=async cname=>{
     let lastError="結果ページを解析できませんでした";
-    try{
-      const raceBase=cname.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
-      const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
-        cf:{cacheTtl:0,cacheEverything:false}
-      });
-      if(!response.ok)return {map:null,error:"HTTP "+response.status};
-      const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-      const parsed=parseJraRaceMargins(html);
-      return parsed.size?{map:parsed,error:""}:{map:null,error:"結果ページは取得できましたが着差表を解析できませんでした"};
-    }catch(error){return {map:null,error:String(error?.message||error).slice(0,120)};}
+    const candidates=[cname,...(JRA_RESULT_ALTERNATES.get(cname)||[])];
+    for(const candidate of candidates){
+      try{
+        const raceBase=candidate.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
+        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(candidate),{
+          headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
+          cf:{cacheTtl:0,cacheEverything:false}
+        });
+        if(!response.ok){lastError="HTTP "+response.status;continue;}
+        const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        const parsed=parseJraRaceMargins(html);
+        if(parsed.size)return {map:parsed,error:"",resolvedCname:candidate};
+        lastError="結果ページは取得できましたが着差表を解析できませんでした";
+      }catch(error){lastError=String(error?.message||error).slice(0,120);}
+    }
+    return {map:null,error:lastError};
   };
   // First pass is strictly sequential with a pause between pages; do not fan out requests to JRA.
   for(let i=0;i<unique.length;i++){
