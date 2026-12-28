@@ -298,7 +298,10 @@ console.log("MIYAKO_BROWSER_APP_RUNTIME="+JSON.stringify({
 }));
 browserDom.window.close();reloadedDom.window.close();
 
-const predictionProfiles=profiles.map(profile=>({...profile,runs:(profile.runs||[]).filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate)}));
+const predictionProfiles=profiles.map(profile=>{
+  const selected=priorByHorse.find(item=>normalize(item.horse)===normalize(profile.name));
+  return {...profile,runs:selected?selected.runs.slice().reverse():[]};
+});
 const importSeed=predictionProfiles.map(profile=>({
   no:expectedHorses.indexOf(profile.name)+1,name:profile.name,jraProfileCname:profile.profileCname,
   ability:8,course:5,form:5,pace:5,condition:5,jockeyScore:2,draw:5,bias:7
@@ -328,7 +331,7 @@ await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 Miyako runners");
-assert.ok(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0)>=80,"Actual JRA import flow must retain the complete official profile history");
+assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),80,"Actual JRA import flow must retain the five selected prior runs for all 16 horses");
 const importedFirstFive=importedHorses.flatMap(h=>(h.jraPastRuns||[]).slice(0,5));
 assert.equal(importedFirstFive.length,80,"Actual JRA import flow must use five prior runs for each of 16 horses");
 assert.equal(importedFirstFive.filter(r=>r.marginFetched===true).length,80,"Actual JRA import flow must attach margins to all 80 scoring-window runs");
