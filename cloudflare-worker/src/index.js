@@ -1483,11 +1483,13 @@ async function getJraHorseProfiles(cnames) {
                 infoSection:infoIndex>=0
                   ? visibleText.slice(infoIndex,profileIndex>infoIndex?profileIndex:infoIndex+240).slice(0,300) : ""
               };
-              break;
+              // A 200 response can still be a transient/incomplete JRA page.
+              // Retry this same official host before moving to another host.
+              continue;
             }
             if(!parsed.runs.length){
               lastError="過去成績テーブルを確認できませんでした（"+new URL(profileBase).hostname+"）";
-              break;
+              continue;
             }
             return {
               ok:true,profileCname:cname,resolvedProfileCname:candidate,sourceHost:new URL(profileBase).hostname,
