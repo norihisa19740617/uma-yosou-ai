@@ -140,6 +140,8 @@ jobs:
             console.log("CACHE_DATA_" + date + "=" + JSON.stringify({race:result.race,entries:parsed.entries}));
           }
           NODE
+      - name: Probe live JRA profile parser for verified Margot Gain CNAME
+        run: node tests/jra-profile-live-parser-probe.cjs
       - name: Smoke test latest Cloudflare PR preview app and archive PDFs
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/jra-current-cname-format'
         env:
