@@ -358,6 +358,11 @@ await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 Miyako runners");
+const importedOrderMatches=importedHorses.every(h=>{
+  const expected=priorByHorse.find(item=>normalize(item.horse)===normalize(h.name));
+  return expected&&JSON.stringify(h.jraPastRuns.map(run=>run.date))===JSON.stringify(expected.runs.map(run=>run.date));
+});
+assert.equal(importedOrderMatches,true,"Actual JRA import flow must sort each horse's prior runs newest first");
 assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),80,"Actual JRA import flow must retain the five selected prior runs for all 16 horses");
 const importedFirstFive=importedHorses.flatMap(h=>(h.jraPastRuns||[]).slice(0,5));
 assert.equal(importedFirstFive.length,80,"Actual JRA import flow must use five prior runs for each of 16 horses");
@@ -369,6 +374,7 @@ assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actua
 assert.ok(importWindow.localStorage.getItem("uma_margin_backtest_archive_v1"),"Actual JRA import flow must save its margin archive");
 console.log("MIYAKO_APP_IMPORT_FLOW="+JSON.stringify({
   importedHorseCount:importedHorses.length,
+  newestFirst:importedOrderMatches,
   importedPriorRuns:importedHorses.reduce((n,h)=>n+h.jraPastRuns.length,0),
   scoringWindowRuns:importedFirstFive.length,
   scoringWindowMarginRows:importedFirstFive.filter(r=>r.marginFetched===true).length,
