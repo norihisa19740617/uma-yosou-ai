@@ -451,7 +451,7 @@ function parseJraHorseProfile(html) {
     if(cells.length<12||!/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0]||""))continue;
     const distance=(cells[3]||"").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
     const finishText=String(cells[7]||"");
-    const finishMatch=finishText.match(/(\\d+)/);
+    const finishMatch=finishText.match(/(\d+)/);
     const resultStatus=/除外/.test(finishText)?"excluded":/取消/.test(finishText)?"cancelled":/中止/.test(finishText)?"dnf":finishMatch?"finished":"unknown";
     const raceHref=row.replace(/&amp;/g,"&").match(/accessS\.html[^\"'<>]*[?&]CNAME=([^\"'&<>]+)/i);
     let raceCname="";
