@@ -1976,7 +1976,7 @@ async function fetchJraHorseProfiles() {
   const profiles=result.data.profiles;
   // JRAプロフィールの出走履歴は取得元の並び順に依存させず、日付の新しい順に統一する。
   const jraRunDateKey=value=>{
-   const match=String(value||'').match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日$/);
+   const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
    return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
   };
   profiles.forEach(profile=>{
