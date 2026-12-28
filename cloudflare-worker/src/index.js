@@ -474,7 +474,7 @@ function parseJraHorseProfile(html) {
   const mobileNameBlock=classElementBlock(html,"div","bameiSection");
   const mobileNameText=jraCellText(mobileNameBlock);
   const mobileName=mobileNameText.match(/^([^A-Za-z（(]+)/)?.[1]?.trim()||"";
-  const name=japaneseName?.[1]?.trim()||mobileName;
+  const name=(japaneseName?.[1]?.trim()||mobileName).replace(/^(?:マルガイ|カクチ)\\s*/,"").trim();
   return {name,runs};
 }
 function jraMarginLengths(value) {
@@ -690,6 +690,7 @@ function normalizeJraHorseName(value) {
     .replace(/[（(【\[].*?[）)】\]]/g,"")
     .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
     .replace(/[\s　]+/g,"")
+    .replace(/^(?:マルガイ|カクチ)/g,"")
     .replace(/[・･]/g,"")
     .trim();
 }
