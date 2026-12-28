@@ -1414,6 +1414,7 @@ const JRA_PROFILE_ALTERNATES = new Map([
   ["pw01dud102020103876/1C", ["sj01ude002020103876/AA", "sj01ude102020103876/91"]],
   ["pw01dud102023100496/4F", ["sj01ude102023100496/C4"]],
   ["pw01dud102022100490/11", ["sj01ude002022100490/9F", "sj01ude102022100490/86"]],
+  // Independently verified desktop/mobile profile pair for ロジケープ.
   ["pw01dud102023104015/54", ["sj01ude002023104015/E2"]],
   // クラスペディア: both CNAMEs were independently read from the official
   // 2026-12-13 Capella Stakes mobile and PC result pages for the same horse.
