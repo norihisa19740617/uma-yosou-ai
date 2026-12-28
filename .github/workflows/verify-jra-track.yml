@@ -55,9 +55,17 @@ jobs:
               if (!pageResponse.ok) throw new Error("JRA page HTTP " + pageResponse.status);
               const html = new TextDecoder("shift_jis").decode(await pageResponse.arrayBuffer());
               const plain = clean(html).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
-              const dateMatch = plain.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
-              if (!dateMatch || !plain.includes(item.venue + "競馬")) throw new Error("Could not verify venue/date in official page.");
-              const date = dateMatch[1] + "-" + dateMatch[2].padStart(2,"0") + "-" + dateMatch[3].padStart(2,"0");
+              const fullDateMatch = plain.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+              // The live JRA venue page often prints only "12月27日（日曜）8時現在".
+              // In that official current-publication form, use the runner's current year;
+              // do not mistake the absence of a printed year for missing track data.
+              const currentDateMatch = plain.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(][^）)]*[）)]\s*\d{1,2}\s*時\s*現在/);
+              if (!plain.includes(item.venue + "競馬")) throw new Error("Could not verify venue in official page.");
+              const year = fullDateMatch ? Number(fullDateMatch[1]) : new Date().getUTCFullYear();
+              const month = fullDateMatch ? Number(fullDateMatch[2]) : currentDateMatch ? Number(currentDateMatch[1]) : 0;
+              const day = fullDateMatch ? Number(fullDateMatch[3]) : currentDateMatch ? Number(currentDateMatch[2]) : 0;
+              if (!month || !day) throw new Error("Could not verify official publication date in venue page.");
+              const date = year + "-" + String(month).padStart(2,"0") + "-" + String(day).padStart(2,"0");
               const query = new URLSearchParams({venue:item.venue,date});
               const response = await fetch(worker + "/track?" + query);
               const body = await response.text();
