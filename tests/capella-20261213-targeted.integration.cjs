@@ -14,7 +14,7 @@ const expectedHorses = [
 const normalize = value => String(value||"").normalize("NFKC")
   .replace(/[（(【\[].*?[）)】\]]/g,"")
   .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
-  .replace(/[\s　]+/g,"").replace(/[・･]/g,"").trim();
+  .replace(/[\s　]+/g,"").replace(/[・･]/g,"").replace(/^マルガイ/,"").trim();
 const dateKey = value => {
   const m=String(value||"").match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
   return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;
