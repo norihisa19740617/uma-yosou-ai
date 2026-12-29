@@ -2013,6 +2013,9 @@ async function fetchJraHorseProfiles() {
      const priorRuns=profile.runs.filter(run=>runDateKey(run.date)>0&&(!targetDateKey||runDateKey(run.date)<targetDateKey));
      const merged=new Map();
      (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
+      const existingDateKey=runDateKey(run.date);
+      // 既存保存データにも対象レース当日以降の履歴が残っている場合があるため、統合前に除外する。
+      if(targetDateKey&&existingDateKey>0&&existingDateKey>=targetDateKey)return;
       const key=[run.date,run.venue,run.raceName,run.distance].join('|');
       merged.set(key,run);
      });
