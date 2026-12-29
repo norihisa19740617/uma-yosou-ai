@@ -384,7 +384,7 @@ assert.equal(invinciblePapaRegional?.runs?.length,0,"No invented NAR runs may be
 importWindow.document.getElementById("raceDate").value="2026-12-13";
 importWindow.fetch=async input=>{
   const url=new URL(String(input));
-  if(url.pathname.endsWith("/profiles"))return {ok:true,json:async()=>({ok:true,data:{profiles:predictionProfiles}})};
+  if(url.pathname.endsWith("/profiles"))return {ok:true,json:async()=>({ok:true,data:{profiles}})};
   if(url.pathname.endsWith("/margins")){
     const cnames=(url.searchParams.get("cname")||"").split(",").filter(Boolean),results={};
     cnames.forEach(cname=>{if(resultByRace.has(cname))results[cname]=resultByRace.get(cname);});
@@ -402,6 +402,7 @@ const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")|
 const importedScores=importWindow.__getImportedScores();
 const regionalScoreImpact=importWindow.__getRegionalScoreImpact();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 capella runners");
+assert.ok(importedHorses.every(h=>(h.jraPastRuns||[]).every(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate)),"Actual app import must exclude target-day and later JRA results from scoring history");
 const bestGreenScoreImpact=regionalScoreImpact.find(row=>normalize(row.name)===normalize("ベストグリーン"));
 assert.ok(bestGreenScoreImpact&&bestGreenScoreImpact.regionalRuns>=5,"Best Green regional runs must reach the production scoring input");
 assert.ok(Math.abs(bestGreenScoreImpact.scoreWith-bestGreenScoreImpact.scoreWithout)>0.000001,"Best Green NAR history must materially affect the production score, not just be stored");
