@@ -6,6 +6,7 @@ on:
       - "fix/capella-20261213-targeted-validation"
     paths:
       - "tests/capella-20261213-targeted.integration.cjs"
+      - "tests/nar-horse-search-probe.cjs"
       - "app.js"
       - "cloudflare-worker/src/index.js"
       - ".github/workflows/verify-capella-20261213.yml"
