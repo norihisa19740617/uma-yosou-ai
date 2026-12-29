@@ -438,6 +438,7 @@ const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run
 const excludedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&
   (run.excluded===true||run.resultStatus==="excluded"||run.resultStatus==="cancelled")&&
   dateKey(run.date)>0&&dateKey(run.date)<targetDate).slice(0,5).map(run=>({...run,importedHorseName:h.name})));
+console.log("capella_JRA_WINDOW_ROW_DIAGNOSTIC="+JSON.stringify({expected:priorJraRows,actual:importedJraWindow.length+excludedJraWindow.length,perHorse:importedHorses.map(h=>({horse:h.name,firstFive:(h.jraPastRuns||[]).filter(run=>run.source!=="NAR公式競走馬成績").slice(0,5).map(run=>({date:run.date,raceName:run.raceName,raceCname:run.raceCname,resultStatus:run.resultStatus,excluded:run.excluded,marginNotApplicable:run.marginNotApplicable,marginFetched:run.marginFetched,paceFetched:run.paceFetched,source:run.source||""}))}))}));
 assert.equal(importedJraWindow.length+excludedJraWindow.length,priorJraRows,"Actual JRA import flow must retain every available JRA scoring-window row, including non-runners");
 assert.equal(excludedJraWindow.length,1,"Capella validation must identify the one official non-runner in the JRA scoring window");
 assert.equal(normalize(excludedJraWindow[0]?.importedHorseName),normalize("モンドプリューム"),"The official non-runner must be Mondoplum, not another horse");
