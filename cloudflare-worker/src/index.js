@@ -475,13 +475,28 @@ function parseJraHorseProfile(html) {
   };
   runs.sort((a,b)=>dateKey(b.date)-dateKey(a.date));
   const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)].map(match=>jraCellText(match[1]));
-  const horseHeading=headings.find(value=>value.includes("競走馬情報"))||"";
-  const rawName=horseHeading.includes("競走馬情報")?horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim():"";
+  const horseHeadingIndex=headings.findIndex(value=>value.includes("競走馬情報"));
+  const horseHeading=horseHeadingIndex>=0?headings[horseHeadingIndex]:"";
+  const sameHeadingName=horseHeading.includes("競走馬情報")
+    ?horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim():"";
+  const nonHorseNameHeading=/^(?:競走馬情報|プロフィール|レーティング|賞金|出走レース(?:\s+開く)?|レース成績(?:\s+開く)?|コース別成績(?:\s+開く)?|馬場状態別成績(?:\s+開く)?|距離別成績(?:\s+開く)?|人気順別成績(?:\s+開く)?|出走・出馬投票履歴)$/;
+  const nextHeadingName=horseHeadingIndex>=0
+    ?headings.slice(horseHeadingIndex+1).find(value=>value&&!nonHorseNameHeading.test(value)&&!/^[A-Za-z]/.test(value))||"":"";
+  const horseInfoBlock=html.match(/<h[1-6]\b[^>]*>[\s\S]*?競走馬情報[\s\S]*?<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b[^>]*>[\s\S]*?プロフィール|$)/i);
+  const horseInfoText=jraCellText(horseInfoBlock?.[1]||"").replace(/放牧|現役|抹消/g," ").trim();
+  const headerName=horseInfoText.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/)?.[1]?.trim()||"";
+  const rawName=(sameHeadingName||headerName||nextHeadingName).replace(/放牧|現役|抹消/g,"").trim();
   const japaneseName=rawName.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/);
   const mobileNameBlock=classElementBlock(html,"div","bameiSection");
   const mobileNameText=jraCellText(mobileNameBlock);
   const mobileName=mobileNameText.match(/^([^A-Za-z（(]+)/)?.[1]?.trim()||"";
-  const name=(japaneseName?.[1]?.trim()||mobileName).replace(/^(?:マルガイ|カクチ)\s*/,"").trim();
+  const flatProfileText=jraCellText(String(html).replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," "));
+  const infoStart=flatProfileText.lastIndexOf("競走馬情報");
+  const profileStart=infoStart>=0?flatProfileText.indexOf("プロフィール",infoStart+"競走馬情報".length):-1;
+  const flatInfoText=infoStart>=0&&profileStart>infoStart
+    ?flatProfileText.slice(infoStart+"競走馬情報".length,profileStart).replace(/放牧|現役|抹消/g," ").trim():"";
+  const flatName=flatInfoText.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/)?.[1]?.trim()||"";
+  const name=(japaneseName?.[1]?.trim()||mobileName||flatName).replace(/^(?:マルガイ|カクチ)\s*/,"").trim();
   return {name,runs};
 }
 function jraMarginLengths(value) {
