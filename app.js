@@ -1961,19 +1961,17 @@ async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
  if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
  const targets=horses.filter(h=>h.jraProfileCname);
- if(!targets.length){status.textContent='JRA公式プロフィール連携情報がありません。出馬表を再取得して登録してください。';return;}
- if(targets.length!==horses.length){
-  status.textContent='プロフィール連携情報がある馬は '+targets.length+'/'+horses.length+'頭です。不足があるため今回は取得しません。出馬表を再取得してください。';
-  return;
- }
- button.disabled=true; status.textContent='JRA公式から '+targets.length+'頭の過去成績を取得しています…';
+ button.disabled=true; status.textContent='JRA・地方競馬の公式過去成績を取得しています…';
  try{
-  const query=new URLSearchParams({cname:targets.map(h=>h.jraProfileCname).join(',')});
-  const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
-  const response=await fetch(url,{cache:'no-store'});
-  const result=await response.json();
-  if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
-  const profiles=result.data.profiles;
+  let profiles=[];
+  if(targets.length){
+   const query=new URLSearchParams({cname:targets.map(h=>h.jraProfileCname).join(',')});
+   const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
+   const response=await fetch(url,{cache:'no-store'});
+   const result=await response.json();
+   if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
+   profiles=result.data.profiles;
+  }
   // JRAプロフィールの出走履歴は取得元の並び順に依存させず、日付の新しい順に統一する。
   const jraRunDateKey=value=>{
    const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
@@ -1993,6 +1991,44 @@ async function fetchJraHorseProfiles() {
    horse.jraProfileFetchedAt=new Date().toISOString();
    success++;
   });
+  // NAR公式履歴を馬名から取得し、JRA履歴と重複を除いて採点用の共通履歴へ統合する。
+  let regionalSuccess=0,regionalRunAdded=0,regionalErrors=[];
+  try{
+   const names=horses.map(h=>String(h.name||'').trim()).filter(Boolean);
+   if(names.length){
+    const regionalQuery=new URLSearchParams({names:names.join(',')});
+    const regionalUrl='https://uma-baba-api.norihisa-19740617.workers.dev/regional-profiles?'+regionalQuery.toString()+'&_='+Date.now();
+    const regionalResponse=await fetch(regionalUrl,{cache:'no-store'});
+    const regionalData=await regionalResponse.json();
+    if(!regionalResponse.ok||!regionalData.ok||!Array.isArray(regionalData.data?.profiles))throw new Error(regionalData.error||'NAR公式プロフィールを取得できませんでした。');
+    const normalizeRegionalName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+    const raceDateValue=String($('raceDate')?.value||'');
+    const raceDateMatch=raceDateValue.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
+    const runDateKey=value=>{const m=String(value||'').match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日$/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+    regionalData.data.profiles.forEach(profile=>{
+     if(!profile.ok||!Array.isArray(profile.runs)) {if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
+     const horse=horses.find(h=>normalizeRegionalName(h.name)===normalizeRegionalName(profile.name));
+     if(!horse)return;
+     const priorRuns=profile.runs.filter(run=>runDateKey(run.date)>0&&(!targetDateKey||runDateKey(run.date)<targetDateKey));
+     const merged=new Map();
+     (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
+      const key=[run.date,run.venue,run.raceName,run.distance].join('|');
+      merged.set(key,run);
+     });
+     priorRuns.forEach(run=>{
+      const key=[run.date,run.venue,run.raceName,run.distance].join('|');
+      if(merged.has(key)){
+       const existing=merged.get(key);
+       merged.set(key,{...run,...existing,source:existing.source||run.source});
+      }else{merged.set(key,run);regionalRunAdded++;}
+     });
+     horse.jraPastRuns=[...merged.values()].sort((a,b)=>runDateKey(b.date)-runDateKey(a.date));
+     horse.regionalProfileFetchedAt=new Date().toISOString();
+     regionalSuccess++;
+    });
+   }
+  }catch(error){regionalErrors.push(String(error?.message||error));}
   const cnameSet=new Set();
   profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach(run=>cnameSet.add(run.raceCname)));
   const raceCnames=[...cnameSet], marginResults={}, marginFailures={};
@@ -2236,7 +2272,7 @@ async function fetchJraHorseProfiles() {
   const resultNames=(profiles.find(p=>Array.isArray(p.marginResultNameSample)&&p.marginResultNameSample.length)?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
   const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
   const unmatchedText=unmatched.length?' 未照合例：'+unmatched.slice(0,3).join('／')+'。':'';
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。'+fieldExpansionMessage;
+  status.textContent='公式過去成績：JRA '+success+'/'+targets.length+'頭・地方 '+regionalSuccess+'/'+horses.length+'頭（地方から新規統合 '+regionalRunAdded+'走）。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。地方公式履歴の取得エラー：'+(regionalErrors.length?regionalErrors.slice(0,3).join('／'):'なし')+'。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。'+fieldExpansionMessage;
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は保持しています。';
  }finally{button.disabled=false;}
