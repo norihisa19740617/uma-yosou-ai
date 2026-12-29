@@ -384,6 +384,8 @@ importWindow.fetch=async input=>{
   throw new Error("Unexpected app API request: "+url.href);
 };
 importWindow.eval(appSource+"\nglobalThis.__runJraImport=fetchJraHorseProfiles;globalThis.__getImportedScores=()=>horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h)}));");
+// app startup restores the saved race form; set the target date after that restoration, as a real user selection would.
+importWindow.document.getElementById("raceDate").value="2026-12-13";
 await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
