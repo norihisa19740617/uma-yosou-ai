@@ -51,3 +51,5 @@ jobs:
 # Re-run after NAR parser syntax correction.
 
 # Re-run after correcting official NAR field positions.
+
+# Re-run after aligning parser with observed official NAR table cells.
