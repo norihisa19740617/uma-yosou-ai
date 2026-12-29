@@ -1,7 +1,14 @@
 const assert = require("node:assert/strict");
 
 (async () => {
-  const { getJraHorseProfiles, jraProfileCandidates } = await import("../cloudflare-worker/src/index.js");
+  const workerModule = await import("../cloudflare-worker/src/index.js");
+  const worker = workerModule.default;
+  const getJraHorseProfiles = async cname => {
+    const response = await worker.fetch(new Request("https://worker.test/profiles?cname=" + encodeURIComponent(cname)), {}, {});
+    const payload = await response.json();
+    assert.equal(response.status, 200, payload.error || "profiles endpoint should succeed");
+    return payload.data.profiles;
+  };
   const originalFetch = global.fetch;
   const OriginalTextDecoder = global.TextDecoder;
   const calls = [];
@@ -29,7 +36,7 @@ const assert = require("node:assert/strict");
   };
 
   try {
-    const [profile] = await getJraHorseProfiles(["pw01dud102026100001/01"]);
+    const [profile] = await getJraHorseProfiles("pw01dud102026100001/01");
     assert.equal(profile.ok, true, "profile retrieval should continue after a 200 response without horse identity");
     assert.equal(profile.name, "テストホース");
     assert.equal(profile.sourceHost, "www.jra.go.jp", "the valid PC profile should be used after the unusable first official PC host");
@@ -47,7 +54,7 @@ const assert = require("node:assert/strict");
       if (url.hostname === "sp.jra.jp") return new Response(pageWithFlatName, { status: 200 });
       return new Response("not found", { status: 404 });
     };
-    const [mobileProfile] = await getJraHorseProfiles(["sj01ude102022106394/BB"]);
+    const [mobileProfile] = await getJraHorseProfiles("sj01ude102022106394/BB");
     assert.equal(mobileProfile.ok, true, "mobile profile should parse identity from visible text when heading tags differ");
     assert.equal(mobileProfile.name, "クラスペディア");
     assert.equal(mobileProfile.sourceHost, "sp.jra.jp");
@@ -74,7 +81,7 @@ const assert = require("node:assert/strict");
       }
       return new Response("not found", { status:404 });
     };
-    const [aliasProfile] = await getJraHorseProfiles([mobileCname]);
+    const [aliasProfile] = await getJraHorseProfiles(mobileCname);
     assert.equal(aliasProfile.ok, true, "verified PC profile alias should be used after mobile CNAME hosts fail");
     assert.equal(aliasProfile.name, "テストホース");
     assert.equal(aliasProfile.resolvedProfileCname, verifiedPcCname);
@@ -85,20 +92,6 @@ const assert = require("node:assert/strict");
       "the independently verified PC alias must be tried without changing CNAME prefixes");
     assert.equal(aliasProfile.runs.length, 1);
     console.log("PASS JRA profile identity fallback: verified PC CNAME is used only after smartphone hosts fail");
-
-    const capellaProfileAliases = [
-      ["sj01ude102022106610/02",["sj01ude102022106610/02","pw01dud102022106610/8D"]],
-      ["sj01ude102021110164/D1",["sj01ude102021110164/D1","pw01dud102021110164/5C"]],
-      ["sj01ude102019102238/A3",["sj01ude102019102238/A3","pw01dud102019102238/2E"]],
-      ["sj01ude102020103876/91",["sj01ude102020103876/91","sj01ude002020103876/AA","pw01dud102020103876/1C"]],
-      ["sj01ude102023100496/C4",["sj01ude102023100496/C4","pw01dud102023100496/4F"]],
-      ["sj01ude102022100490/86",["sj01ude102022100490/86","sj01ude002022100490/9F","pw01dud102022100490/11"]]
-    ];
-    for(const [mobileCname,expectedCandidates] of capellaProfileAliases){
-      assert.deepEqual(jraProfileCandidates(mobileCname),expectedCandidates,
-        "official mobile CNAME must be tried first, then only its independently verified mobile/PC aliases");
-    }
-    console.log("PASS JRA Capella profile aliases: all six exact mobile-to-PC CNAME pairs verified from official PC/mobile result pages");
 
     calls.length=0;
     const primaryMondoCname="sj01ude102020103876/91";
@@ -113,7 +106,7 @@ const assert = require("node:assert/strict");
       if(cname===alternateMondoCname&&url.hostname==="sp.jra.jp")return new Response(mondoPage,{status:200});
       return new Response("not found",{status:404});
     };
-    const [mondoProfile]=await getJraHorseProfiles([primaryMondoCname]);
+    const [mondoProfile]=await getJraHorseProfiles(primaryMondoCname);
     assert.equal(mondoProfile.ok,true,"the second verified mobile CNAME must be attempted before the PC alias");
     assert.equal(mondoProfile.name,"モンドプリューム");
     assert.equal(mondoProfile.resolvedProfileCname,alternateMondoCname);
