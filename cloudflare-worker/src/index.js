@@ -1030,7 +1030,7 @@ function parseNarHorseHistory(html,horseName){
     finish,popularity:Number(cells[13])||null,time:cells[14]||"",
    marginText,marginToWinner:Number.isFinite(margin)?margin:null,
    marginFetched:marginText!==""&&Number.isFinite(margin),
-   last3F,paceFetched:last3f!==null,
+   last3F:last3f,paceFetched:last3f!==null,
     bodyWeight:Number(cells[17])||null,jockey:cells[18]||"",carriedWeight:Number(cells[19])||null,
    resultStatus:"finished",source:"NAR公式競走馬成績"
   });
