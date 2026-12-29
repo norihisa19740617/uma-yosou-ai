@@ -387,13 +387,17 @@ importWindow.fetch=async input=>{
   if(url.pathname.endsWith("/race-field-profiles"))return {ok:true,json:async()=>({ok:true,data:{entrantCount:0,profileCnames:[]}})};
   throw new Error("Unexpected app API request: "+url.href);
 };
-importWindow.eval(appSource+"\nglobalThis.__runJraImport=fetchJraHorseProfiles;globalThis.__getImportedScores=()=>horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h)}));");
+importWindow.eval(appSource+"\nglobalThis.__runJraImport=fetchJraHorseProfiles;globalThis.__getImportedScores=()=>horses.map(h=>({name:h.name,score:score(h),paceAdjustment:paceAdjustment(h)}));globalThis.__getRegionalScoreImpact=()=>horses.filter(h=>(h.jraPastRuns||[]).some(run=>run.source==='NAR公式競走馬成績')).map(h=>({name:h.name,regionalRuns:h.jraPastRuns.filter(run=>run.source==='NAR公式競走馬成績').length,scoreWith:score(h),scoreWithout:score({...h,jraPastRuns:h.jraPastRuns.filter(run=>run.source!=='NAR公式競走馬成績')})}));");
 // app startup restores the saved race form; set the target date after that restoration, as a real user selection would.
 importWindow.document.getElementById("raceDate").value="2026-12-13";
 await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
+const regionalScoreImpact=importWindow.__getRegionalScoreImpact();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 capella runners");
+const bestGreenScoreImpact=regionalScoreImpact.find(row=>normalize(row.name)===normalize("ベストグリーン"));
+assert.ok(bestGreenScoreImpact&&bestGreenScoreImpact.regionalRuns>=5,"Best Green regional runs must reach the production scoring input");
+assert.ok(Math.abs(bestGreenScoreImpact.scoreWith-bestGreenScoreImpact.scoreWithout)>0.000001,"Best Green NAR history must materially affect the production score, not just be stored");
 const importedBestGreen=importedHorses.find(h=>normalize(h.name)===normalize("ベストグリーン"));
 const importedBestGreenRegional=(importedBestGreen?.jraPastRuns||[]).filter(run=>run.source==="NAR公式競走馬成績");
 assert.ok(importedBestGreenRegional.length>=5,"Actual app import must merge Best Green NAR history into scoring history");
@@ -428,11 +432,14 @@ assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all
 assert.ok(importedScores.every(row=>Number.isFinite(row.score)),"Actual JRA import flow scores must be finite");
 assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual JRA import flow must link pace adjustments to scoring");
 assert.ok(importWindow.localStorage.getItem("uma_margin_backtest_archive_v1"),"Actual JRA import flow must save its margin archive");
+assert.ok(importWindow.document.getElementById("jraProfileStatus").textContent.includes("地方 16/16頭"),"All 16 runners must have either verified NAR history or verified no-local-start status");
+assert.ok(!importWindow.document.getElementById("jraProfileStatus").textContent.includes("地方公式履歴の取得エラー："),"NAR import must finish without unresolved official-history errors");
 console.log("capella_APP_IMPORT_FLOW="+JSON.stringify({
   importedHorseCount:importedHorses.length,
   newestFirst:importedOrderMatches,
   importedPriorRuns:importedHorses.reduce((n,h)=>n+h.jraPastRuns.length,0),
   expectedImportedRuns,
+  regionalScoreImpact,
   jraScoringWindowRuns:importedJraWindow.length,
   jraScoringWindowMarginRows:importedJraWindow.filter(r=>r.marginFetched===true).length,
   jraScoringWindowPaceRows:importedJraWindow.filter(r=>r.paceFetched===true).length,
