@@ -441,6 +441,7 @@ const excludedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run
 assert.equal(importedJraWindow.length+excludedJraWindow.length,priorJraRows,"Actual JRA import flow must retain every available JRA scoring-window row, including non-runners");
 assert.equal(excludedJraWindow.length,1,"Capella validation must identify the one official non-runner in the JRA scoring window");
 assert.equal(normalize(excludedJraWindow[0]?.importedHorseName),normalize("モンドプリューム"),"The official non-runner must be Mondoplum, not another horse");
+assert.equal(excludedJraWindow[0]?.marginNotApplicable,true,"An official non-runner must explicitly mark margin as not applicable");
 assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach margins to every scoring-window starter");
 assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach pace data to every scoring-window starter");
 assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
