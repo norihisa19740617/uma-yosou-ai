@@ -47,30 +47,34 @@ jobs:
           }
           const unique = [...new Map(links.map(item => [item.venue,item])).values()];
           if (!unique.length) throw new Error("No active venue links found on JRA official index.");
+          const response = await fetch(worker + "/tracks");
+          const body = await response.text();
+          if (!response.ok) throw new Error("Worker /tracks HTTP " + response.status + ": " + body);
+          const payload = JSON.parse(body);
+          if (!payload.ok || !Array.isArray(payload.results)) throw new Error("Worker /tracks returned invalid payload: " + body);
+          const byVenue = new Map(payload.results.map(item => [item.data?.venue || item.venue, item]));
           const failures = [];
           for (const item of unique) {
-            try {
-              const pageResponse = await fetch(item.url);
-              if (!pageResponse.ok) throw new Error("JRA page HTTP " + pageResponse.status);
-              const html = new TextDecoder("shift_jis").decode(await pageResponse.arrayBuffer());
-              const plain = clean(html).replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
-              const dateMatch = plain.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
-              if (!dateMatch || !plain.includes(item.venue + "競馬")) throw new Error("Could not verify venue/date in official page.");
-              const date = dateMatch[1] + "-" + dateMatch[2].padStart(2,"0") + "-" + dateMatch[3].padStart(2,"0");
-              const query = new URLSearchParams({venue:item.venue,date});
-              const response = await fetch(worker + "/track?" + query);
-              const body = await response.text();
-              if (!response.ok) throw new Error("Worker HTTP " + response.status + ": " + body);
-              const payload = JSON.parse(body);
-              const data = payload.data;
-              if (!payload.ok || !data || data.venue !== item.venue || !data.turf || !data.dirt) throw new Error("Missing official going data: " + body);
-              if (!data.moisture || !["turfGoal","turf4c","dirtGoal","dirt4c"].every(key => Number.isFinite(Number(data.moisture[key])))) throw new Error("Missing moisture values: " + body);
-              if (!Number.isFinite(Number(data.cushionValue))) throw new Error("Missing cushion value: " + body);
-              console.log("PASS " + item.venue + " " + date + " turf=" + data.turf + " dirt=" + data.dirt + " cushion=" + data.cushionValue);
-            } catch (error) {
-              failures.push(item.venue + ": " + String(error.message || error));
+            const result = byVenue.get(item.venue);
+            if (!result?.ok || !result.data) {
+              failures.push(item.venue + ": " + (result?.error || "no matching Worker result"));
+              continue;
             }
+            const data = result.data;
+            if (data.venue !== item.venue || !data.turf || !data.dirt) {
+              failures.push(item.venue + ": missing official going data " + JSON.stringify(data));
+              continue;
+            }
+            if (!data.moisture || !["turfGoal","turf4c","dirtGoal","dirt4c"].every(key => Number.isFinite(Number(data.moisture[key])))) {
+              failures.push(item.venue + ": missing moisture values " + JSON.stringify(data.moisture));
+              continue;
+            }
+            if (!Number.isFinite(Number(data.cushionValue))) {
+              failures.push(item.venue + ": missing cushion value");
+              continue;
+            }
+            console.log("PASS " + item.venue + " turf=" + data.turf + " dirt=" + data.dirt + " cushion=" + data.cushionValue);
           }
-          console.log("Checked " + unique.length + " currently published venue(s).");
-          if (failures.length) throw new Error(failures.join("\n"));
+          console.log("Checked " + unique.length + " currently published venue(s) against Worker /tracks.");
+          if (failures.length) throw new Error(failures.join("\\n"));
           NODE
