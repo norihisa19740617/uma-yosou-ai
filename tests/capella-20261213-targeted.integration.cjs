@@ -191,6 +191,7 @@ const targetRows=resultByRace.get(targetRaceCname);
 assert.ok(targetRows,"Official JRA capella Stakes result page was not returned");
 const actualByHorseNo=new Map();
 for(const [horseName,row] of Object.entries(targetRows)){
+  if(horseName.startsWith("@profile:"))continue;
   const horseNo=Number(row.horseNo);
   const first=firstRecordedPosition(row);
   if(horseNo>=1&&horseNo<=16&&first>=1&&first<=16){
@@ -211,6 +212,7 @@ const comparisons=predictions.flatMap(row=>{
     actualFirstCornerPosition:actual.firstCornerPosition,correct:row.predictedStyle===styleFromRate(actual.firstCornerPosition/16)}];
 });
 assert.equal(comparisons.length,predictions.filter(row=>row.predictedStyle&&actualByName.has(normalize(row.horse))).length,"Style comparison must include only finishers with sufficient prior JRA corner data");
+assert.ok(comparisons.length>=14,"Official profile-ID aliases must not replace named Capella result rows in the style comparison");
 const summarize=rows=>{
   const counts=Object.fromEntries(["escape","front","stalker","closer"].map(style=>[style,rows.filter(x=>x===style).length]));
   const escapes=counts.escape,fronts=counts.front;
