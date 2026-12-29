@@ -2095,7 +2095,7 @@ async function fetchJraHorseProfiles() {
      if(runIndex<10){
       profile.marginFetchFailureCount++;
       if(profile.marginFetchFailureSamples.length<3)profile.marginFetchFailureSamples.push(reason);
-      profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,reason:'結果ページ未取得（'+reason+'）'});
+      profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,raceCname:run.raceCname||'',reason:'結果ページ未取得（'+reason+'）'});
      }else profile.paceFetchFailureCount++;
      return;
     }
@@ -2122,7 +2122,7 @@ async function fetchJraHorseProfiles() {
     if(runIndex<10){
      if(margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin.status||'着差対象外';}
      else if(margin?.marginFetched){Object.assign(run,margin);profile.marginMatchedCount++;}
-     else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
+     else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,raceCname:run.raceCname||'',resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
     }else if(!margin?.paceFetched)profile.paceFetchFailureCount++;
    });
    profile.marginTargetCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).filter(run=>!run.marginNotApplicable).length;
