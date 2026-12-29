@@ -49,3 +49,5 @@ jobs:
 # Run official NAR endpoint and app integration assertions.
 
 # Re-run after NAR parser syntax correction.
+
+# Re-run after correcting official NAR field positions.
