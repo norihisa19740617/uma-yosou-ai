@@ -41,3 +41,5 @@ jobs:
         run: node tests/nar-horse-search-probe.cjs
       - name: Verify Capella 16-runner official JRA history, margin, pace and corner data
         run: node tests/capella-20261213-targeted.integration.cjs
+
+# NAR history field inspection probe updated.
