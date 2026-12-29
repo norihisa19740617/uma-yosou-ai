@@ -1999,13 +1999,13 @@ async function fetchJraHorseProfiles() {
     profile.runs.sort((a,b)=>jraRunDateKey(b.date)-jraRunDateKey(a.date));
    }
   });
-  const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/^(?:マルガイ|カクチ|マルチ)\\s*/,'').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+  const normalizeJraProfileHorseName=value=>String(value||'').normalize('NFKC').replace(/^(?:マルガイ|カクチ|マルチ)\\s*/,'').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
   let success=0;
   profiles.forEach(profile=>{
    if(!profile.ok||!Array.isArray(profile.runs))return;
    const horse=horses.find(h=>h.jraProfileCname===profile.profileCname);
    if(!horse)return;
-   if(normalizeHorseName(horse.name)!==normalizeHorseName(profile.name)){
+   if(normalizeJraProfileHorseName(horse.name)!==normalizeJraProfileHorseName(profile.name)){
     profile.ok=false;
     profile.error='出馬表とJRA公式プロフィールの馬名が一致しません（'+horse.name+' / '+(profile.name||'未確認')+'）';
     return;
