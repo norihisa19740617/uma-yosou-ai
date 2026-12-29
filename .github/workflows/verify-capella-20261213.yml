@@ -45,3 +45,5 @@ jobs:
 # NAR history field inspection probe updated.
 
 # Trigger NAR field probe after prior run cancellation.
+
+# Run official NAR endpoint and app integration assertions.
