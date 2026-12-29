@@ -66,6 +66,7 @@ try{
   forcedResultPayload=await resultResponse.json();
 }finally{globalThis.fetch=nativeFetch;}
 const forcedProfile=forcedProfilePayload.data?.profiles?.[0];
+console.log("capella_FORCED_403_PROFILE_DIAGNOSTIC="+JSON.stringify(forcedProfile));
 assert.equal(forcedProfile?.ok,true,"Verified official mobile profile must recover after forced desktop HTTP 403");
 assert.equal(forcedProfile?.resolvedProfileCname,"sj01ude102021106640/A6","Ramjet profile fallback must use the exact verified JRA mobile CNAME");
 const forcedResult=forcedResultPayload.data?.results?.["pw01sde1008202603061120260510/8E"];
