@@ -2071,14 +2071,14 @@ async function fetchJraHorseProfiles() {
   }catch{ /* キャッシュ保存に失敗しても今回の取得結果は利用する */ }
   const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/^(?:マルガイ|カクチ)/g,'').replace(/[・･]/g,'').trim();
   const pageCount=Object.keys(marginResults).length;
-  const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name))).slice(0,5);
+  const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)&&!name.startsWith('@profile:'))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
    const key=normalizeHorseName(profile.name);
    profile.marginCnameCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).length;
    profile.paceTargetCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).length;
    profile.paceMatchedCount=0;
    profile.marginPageCount=pageCount;
-   profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)).map(normalizeHorseName)).size,0);
+   profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)&&!name.startsWith('@profile:')).map(normalizeHorseName)).size,0);
    profile.marginProfileName=profile.name||'';
    profile.marginResultNameSample=resultNameSample;
    profile.marginNormalizedProfileName=key;
@@ -2101,9 +2101,18 @@ async function fetchJraHorseProfiles() {
     }
     run.marginResultNamesSample=Object.keys(rows).filter(name=>name&&!/^\\d/.test(name)).slice(0,12);
     run.marginNormalizedProfileName=key;
-    let margin=rows[key];
+    let margin=null;
+    // JRA公式結果表の競走馬プロフィールIDを優先し、同名馬・表記差による誤照合を防ぐ。
+    const profileIdentityKeys=[profile.profileCname,profile.resolvedProfileCname].filter(Boolean);
+    for(const profileCname of profileIdentityKeys){
+     margin=rows['@profile:'+profileCname];
+     if(margin)break;
+    }
+    if(!margin)margin=rows[key];
     if(!margin){
-     for(const [name,value] of Object.entries(rows)){if(normalizeHorseName(name)===key){margin=value;break;}}
+     for(const [name,value] of Object.entries(rows)){
+      if(!name.startsWith('@profile:')&&normalizeHorseName(name)===key){margin=value;break;}
+     }
     }
     if(margin?.paceFetched===true){
      Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,cornerNumbers:margin.cornerNumbers,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
