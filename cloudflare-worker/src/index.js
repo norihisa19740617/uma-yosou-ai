@@ -763,34 +763,76 @@ async function enrichJraHorseMargins(profiles) {
     profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
 }
+function jraProfileCandidates(cname) {
+  // Mobile and desktop profile IDs are not mechanically interchangeable.
+  // Keep the supplied smartphone ID first; use only independently verified aliases as fallback.
+  const aliases=JRA_PROFILE_ALTERNATES.get(cname)||[];
+  const reverseEntries=cname.startsWith("sj01ude")
+    ?[...JRA_PROFILE_ALTERNATES.entries()].filter(([,mobileCnames])=>mobileCnames.includes(cname))
+    :[];
+  const relatedMobileAliases=reverseEntries.flatMap(([,mobileCnames])=>mobileCnames.filter(alias=>alias!==cname));
+  const reverseAliases=reverseEntries.map(([pcCname])=>pcCname);
+  return [...new Set(cname.startsWith("sj01ude")
+    ?[cname,...aliases,...relatedMobileAliases,...reverseAliases]
+    :[...aliases,cname])];
+}
+function jraProfileBases(candidate) {
+  return candidate.startsWith("sj01ude")
+    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_BASE]
+    : [JRA_RESULT_BASE,JRA_BASE];
+}
 const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
   // is independently verified and contains the complete past-performance table.
   ["pw01dud102021104873/3E", ["sj01ude102021104873/B3"]],
+  // レヴォントゥレット: desktop profile returned HTTP 403; verified JRA mobile profile contains the full past-run table.
+  ["pw01dud102021103717/8A", ["sj01ude102021103717/FF"]],
   ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]],
-  ["pw01dud102021106640/31", ["sj01ude102021106640/A6"]]
+  // モックモック: official JRA desktop/mobile profile aliases independently verified.
+  ["pw01dud102020100061/78", ["sj01ude102020100061/ED"]],
+  ["pw01dud002020100061/91", ["sj01ude002020100061/06"]],
+  // 2026-12-13 Capella Stakes: exact PC profile CNAMEs were read from the
+  // official JRA PC result page; each matching mobile CNAME was read from the
+  // official JRA smartphone result page. Keep both directions as verified aliases.
+  ["pw01dud102022106610/8D", ["sj01ude102022106610/02"]],
+  ["pw01dud102021110164/5C", ["sj01ude102021110164/D1"]],
+  ["pw01dud102019102238/2E", ["sj01ude102019102238/A3"]],
+  ["pw01dud102020103876/1C", ["sj01ude002020103876/AA", "sj01ude102020103876/91"]],
+  ["pw01dud102023100496/4F", ["sj01ude102023100496/C4"]],
+  ["pw01dud102022100490/11", ["sj01ude002022100490/9F", "sj01ude102022100490/86"]],
+  // Independently verified desktop/mobile profile pair for ロジケープ.
+  ["pw01dud102023104015/54", ["sj01ude002023104015/E2"]],
+  // クラスペディア: both CNAMEs were independently read from the official
+  // 2026-12-13 Capella Stakes mobile and PC result pages for the same horse.
+  ["sj01ude102022106394/BB", ["pw01dud102022106394/46"]]
 ]);
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
   if (!valid.length || valid.length !== cnames.length) throw new Error("競走馬プロフィール連携情報が不正です。");
   const results = [];
-  for (let i=0; i<valid.length; i+=4) {
-    const batch = valid.slice(i,i+4);
+  for (let i=0; i<valid.length; i+=2) {
+    const batch = valid.slice(i,i+2);
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
-      const candidates=[cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[])];
+      const candidates=jraProfileCandidates(cname);
+      const attemptedHosts=[];
+      let profileParseDiagnostics=null;
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
-        const profileBase=candidate.startsWith("sj01ude")?"https://sp.jra.jp":JRA_BASE;
-        for(let attempt=0;attempt<4;attempt++){
+        const profileBases=jraProfileBases(candidate);
+        for(const profileBase of profileBases){
+        attemptedHosts.push({candidate,host:new URL(profileBase).hostname});
+        for(let attempt=0;attempt<2;attempt++){
           try{
             if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
             const response=await fetch(profileBase+"/JRADB/accessU.html?CNAME="+encodeURIComponent(candidate),{
               headers:{
-                "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "User-Agent":candidate.startsWith("sj01ude")
+                  ? "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+                  : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                 "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                 "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-                "Referer":profileBase+"/"
+                "Referer":candidate.startsWith("sj01ude")?"https://sp.jra.jp/":profileBase+"/"
               },
               cf:{cacheTtl:0,cacheEverything:false}
             });
@@ -801,21 +843,41 @@ async function getJraHorseProfiles(cnames) {
             const bytes=await response.arrayBuffer();
             const html=new TextDecoder("shift_jis").decode(bytes);
             const parsed=parseJraHorseProfile(html);
+            if(!parsed.name){
+              lastError="競走馬名を確認できませんでした（"+new URL(profileBase).hostname+"）";
+              const visibleText=jraCellText(String(html)
+                .replace(/<script[\s\S]*?<\/script>/gi," ")
+                .replace(/<style[\s\S]*?<\/style>/gi," "));
+              const infoIndex=visibleText.lastIndexOf("競走馬情報");
+              const profileIndex=infoIndex>=0
+                ? visibleText.indexOf("プロフィール",infoIndex+"競走馬情報".length) : -1;
+              profileParseDiagnostics={
+                host:new URL(profileBase).hostname,htmlLength:html.length,
+                hasJapaneseMarker:infoIndex>=0,hasProfileMarker:profileIndex>infoIndex,
+                visibleTextStart:visibleText.slice(0,240),
+                infoSection:infoIndex>=0
+                  ? visibleText.slice(infoIndex,profileIndex>infoIndex?profileIndex:infoIndex+240).slice(0,300) : ""
+              };
+              // A 200 response can still be a transient/incomplete JRA page.
+              // Retry this same official host before moving to another host.
+              continue;
+            }
             if(!parsed.runs.length){
-              lastError="過去成績テーブルを確認できませんでした";
-              if(candidateIndex+1<candidates.length)break;
+              lastError="過去成績テーブルを確認できませんでした（"+new URL(profileBase).hostname+"）";
               continue;
             }
             return {
-              ok:true,profileCname:cname,resolvedProfileCname:candidate,
-              name:parsed.name,runs:parsed.runs,count:parsed.runs.length
+              ok:true,profileCname:cname,resolvedProfileCname:candidate,sourceHost:new URL(profileBase).hostname,
+              attemptedHosts,runs:parsed.runs,name:parsed.name,count:parsed.runs.length
             };
           }catch(error){
             lastError=String(error?.message||error).slice(0,120);
           }
         }
+        }
       }
-      return {ok:false,profileCname:cname,error:lastError};
+      return {ok:false,profileCname:cname,error:lastError,attemptedHosts,
+        ...(profileParseDiagnostics?{profileParseDiagnostics}:{})};
     }));
     results.push(...fetched);
     if(i+4<valid.length)await new Promise(resolve=>setTimeout(resolve,800));
