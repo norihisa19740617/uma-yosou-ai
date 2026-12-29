@@ -401,10 +401,21 @@ assert.equal(kusunoki.marginToWinner,1.8,"NAR margin must map from official resu
 assert.equal(kusunoki.last3F,37.1,"NAR last 3F must map from official result column");
 const importedOrderMatches=importedHorses.every(h=>{
   const expected=allPriorByHorse.find(item=>normalize(item.horse)===normalize(h.name));
-  return expected&&JSON.stringify(h.jraPastRuns.map(run=>run.date))===JSON.stringify(expected.runs.map(run=>run.date));
+  const allRuns=h.jraPastRuns||[];
+  const jraRuns=allRuns.filter(run=>run.source!=="NAR公式競走馬成績");
+  const jraDates=jraRuns.map(run=>run.date);
+  const newestFirst=allRuns.every((run,index)=>index===0||dateKey(allRuns[index-1].date)>=dateKey(run.date));
+  return expected&&newestFirst&&JSON.stringify(jraDates)===JSON.stringify(expected.runs.map(run=>run.date));
 });
-assert.equal(importedOrderMatches,true,"Actual JRA import flow must sort each horse's prior runs newest first");
-assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),expectedImportedRuns,"Actual JRA import flow must retain all JRA, regional and overseas profile history rows");
+assert.equal(importedOrderMatches,true,"Actual app import must keep JRA history intact and sort merged JRA/NAR history newest first");
+const regionalExpectedAdded=regionalPayload.data.profiles.reduce((sum,profile)=>{
+  if(!profile.ok||!Array.isArray(profile.runs))return sum;
+  const jra=predictionProfiles.find(item=>normalize(item.name)===normalize(profile.name));
+  const existingKeys=new Set((jra?.runs||[]).map(run=>[run.date,run.venue,run.raceName,run.distance].join("|")));
+  return sum+profile.runs.filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate&&
+    !existingKeys.has([run.date,run.venue,run.raceName,run.distance].join("|"))).length;
+},0);
+assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),expectedImportedRuns+regionalExpectedAdded,"Actual JRA import flow must retain all JRA, NAR regional and overseas profile history rows");
 const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,5));
 assert.equal(importedJraWindow.length,priorJraRows,"Actual JRA import flow must retain all available JRA rows in the five-start window");
 assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,priorJraRows,"Actual JRA import flow must attach margins to every available JRA scoring-window run");
