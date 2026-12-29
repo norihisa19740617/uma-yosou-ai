@@ -566,9 +566,18 @@ function parseJraRaceMargins(html) {
     .map(match=>Number(match[1]));
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
+  const addResult=(horseName,value)=>{
+    result.set(horseName,value);
+    result.set(normalizeJraHorseName(horseName),value);
+    if(value.profileCname)result.set("@profile:"+value.profileCname,value);
+  };
   let cumulative=0;
   for(const row of rows){
     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
+    const profileLink=row.replace(/&amp;/g,"&").match(/accessU\.html[^"'<>]*[?&]CNAME=([^&"'<>]+)/i);
+    let rowProfileCname=profileLink?.[1]||"";
+    try{rowProfileCname=decodeURIComponent(rowProfileCname);}catch{}
+    if(!/^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(rowProfileCname))rowProfileCname="";
     if(cells.length===4){
       const finishCell=(cells[0]||"").trim();
       const mobileHorseText=cells[3]||"";
@@ -592,14 +601,13 @@ function parseJraRaceMargins(html) {
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
       resultStatus:"finished",excluded:false,
-        horseNo,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
+        horseNo,profileCname:rowProfileCname,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
         rating:Number(ratingMatch?.[1])||null,
         cornerOrderText:cornerSection
       };
-      result.set(horseName,value);
-      result.set(normalizeJraHorseName(horseName),value);
+      addResult(horseName,value);
       continue;
     }
     if(cells.length<9)continue;
@@ -620,11 +628,10 @@ function parseJraRaceMargins(html) {
         const value={
           marginFetched:false,marginNotApplicable:true,status:finishCell,resultStatus,
           excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,
-          cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,
+          cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,profileCname:rowProfileCname,
           paceFetched:cornerPositions.length>0||lapTimes.length>0||last3F!==null
         };
-        result.set(horseName,value);
-        result.set(normalizeJraHorseName(horseName),value);
+        addResult(horseName,value);
       }
       continue;
     }
@@ -636,10 +643,9 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched,profileCname:rowProfileCname
     };
-    result.set(horseName,value);
-    result.set(normalizeJraHorseName(horseName),value);
+    addResult(horseName,value);
   }
   return result;
 }
@@ -737,10 +743,16 @@ async function enrichJraHorseMargins(profiles) {
       }
       run.marginResultNamesSample=[...new Set([...rows.keys()].filter(name=>name&&!/^\d/.test(name)))].slice(0,12);
       run.marginNormalizedProfileName=key;
-      let margin=rows.get(key);
+      let margin=null;
+      const profileIdentityKeys=[profile.profileCname,profile.resolvedProfileCname].filter(Boolean);
+      for(const profileCname of profileIdentityKeys){
+        margin=rows.get("@profile:"+profileCname);
+        if(margin)break;
+      }
+      if(!margin)margin=rows.get(key);
       if(!margin){
         for(const [name,value] of rows.entries()){
-          if(normalizeJraHorseName(name)===key){margin=value;break;}
+          if(!name.startsWith("@profile:")&&normalizeJraHorseName(name)===key){margin=value;break;}
         }
       }
       if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
