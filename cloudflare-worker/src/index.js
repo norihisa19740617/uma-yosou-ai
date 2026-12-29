@@ -1019,7 +1019,7 @@ function parseNarHorseHistory(html,horseName){
   if(cells.length<20||!/^\\d{4}\\/\\d{1,2}\\/\\d{1,2}$/.test(cells[0]||""))continue;
   const dateMatch=cells[0].match(/^(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2})$/);
   const venue=cells[1]||"",raceName=cells[3]||"",distance=Number(String(cells[5]||"").replace(/,/g,""));
-  const fieldSize=Number(cells[9])||null,finish=Number(cells[12])||null;
+  const fieldSize=Number(cells[9])||null,finish=Number(cells[13])||null;
   const marginText=cells[15]||"",margin=Number(marginText);
   const last3f=Number(cells[16])||null;
   if(!dateMatch||!venue||!raceName||!distance||!fieldSize||!finish)continue;
@@ -1027,7 +1027,7 @@ function parseNarHorseHistory(html,horseName){
   runs.push({
    date:dateMatch[1]+"年"+Number(dateMatch[2])+"月"+Number(dateMatch[3])+"日",
    venue,raceName,raceClass:cells[4]||"",distance,surface,going,fieldSize,
-   finish,popularity:Number(cells[11])||null,time:cells[14]||"",
+   finish,popularity:Number(cells[12])||null,time:cells[14]||"",
    marginText,marginToWinner:Number.isFinite(margin)?margin:null,
    marginFetched:marginText!==""&&Number.isFinite(margin),
    last3F,paceFetched:last3f!==null,
