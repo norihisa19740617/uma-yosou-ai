@@ -423,7 +423,8 @@ function parseJraHorseProfile(html) {
       const raceCname=raceAnchor?raceAnchor[1].replace(/&amp;/g,"&"):"";
       const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\s+(?:芝|ダ|障害)/)[0].trim();
       const finishMatch=second.match(/(\d+)着/);
-      const resultStatus=/除外/.test(second)?"excluded":/取消/.test(second)?"cancelled":/中止/.test(second)?"dnf":finishMatch?"finished":"unknown";
+      const profileResultText=first+" "+second;
+      const resultStatus=/除外/.test(profileResultText)?"excluded":/取消/.test(profileResultText)?"cancelled":/中止/.test(profileResultText)?"dnf":finishMatch?"finished":"unknown";
       const popularityMatch=second.match(/(\d+)人気/);
       const timeMatch=second.match(/\b(\d+:\d+(?:\.\d+)?)\b/);
       const bodyWeightMatch=second.match(/(\d+)kg/);
@@ -618,10 +619,13 @@ function parseJraRaceMargins(html) {
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
       const nonRunnerName=mobileHorseText.match(/^(.+?)\s+(?:(?:競走|発走)?除外|取消|中止|失格)/);
-      const horseName=nameMatch?.[1]?.trim()||nonRunnerName?.[1]?.trim()||"";
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
       const nonRunnerStatus=/除外/.test(finishCell+" "+mobileHorseText)?"excluded":/取消/.test(finishCell+" "+mobileHorseText)?"cancelled":/中止/.test(finishCell+" "+mobileHorseText)?"dnf":/失格/.test(finishCell+" "+mobileHorseText)?"disqualified":"";
+      // Official mobile rows may put the non-runner status in the finish cell
+      // while the fourth cell contains only the horse name.
+      const horseName=nameMatch?.[1]?.trim()||nonRunnerName?.[1]?.trim()||
+        (nonRunnerStatus?mobileHorseText.replace(/\s*\d+番人気.*$/,"").trim():"");
       if(nonRunnerStatus&&horseName){
         const mobileCorner=parseJraMobileCornerOrder(cornerSection,horseNo);
         addResult(horseName,{
