@@ -8,6 +8,7 @@ on:
     paths:
       - "tests/capella-20261213-targeted.integration.cjs"
       - "tests/nar-horse-search-probe.cjs"
+      - "tests/jra-profile-identity-fallback.test.cjs"
       - "app.js"
       - "cloudflare-worker/src/index.js"
       - ".github/workflows/verify-capella-20261213.yml"
@@ -39,6 +40,8 @@ jobs:
         run: node tests/history-date-cutoff.test.cjs
       - name: Check Worker syntax
         run: node --check cloudflare-worker/src/index.js
+      - name: Test JRA mobile and desktop profile fallback
+        run: node tests/jra-profile-identity-fallback.test.cjs
       - name: Inspect official NAR horse search form
         run: node tests/nar-horse-search-probe.cjs
       - name: Verify Capella 16-runner official JRA history, margin, pace and corner data
