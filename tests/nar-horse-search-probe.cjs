@@ -67,7 +67,7 @@ const {JSDOM}=require("jsdom");
  const app=await require("node:fs").promises.readFile("app.js","utf8");
  assert.match(app,/regional-profiles/,"App must call the NAR official profile endpoint");
  assert.match(app,/horse\.jraPastRuns=\[\.\.\.merged\.values\(\)\]/,"NAR history must merge into the common scoring history");
- assert.match(app,/runDateKey\(run\.date\)<targetDateKey/,"NAR history must exclude the target race and later results");
+ assert.match(app,/isPriorRaceDate\(run\.date,targetDateKey\)/,"NAR history must use the shared fail-closed target-date guard");
  console.log("NAR_APP_INTEGRATION="+JSON.stringify({
   resolved:profile.name,officialRuns:profile.runs.length,priorRuns:prior.length,
   sample:{date:november.date,venue:november.venue,finish:november.finish,popularity:november.popularity,distance:november.distance,margin:november.marginToWinner,last3F:november.last3F},
