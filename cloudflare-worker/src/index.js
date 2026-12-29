@@ -617,9 +617,21 @@ function parseJraRaceMargins(html) {
       const finishCell=(cells[0]||"").trim();
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
-      const horseName=nameMatch?.[1]?.trim()||"";
+      const nonRunnerName=mobileHorseText.match(/^(.+?)\s+(?:(?:発走)?除外|取消|中止|失格)/);
+      const horseName=nameMatch?.[1]?.trim()||nonRunnerName?.[1]?.trim()||"";
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+      const nonRunnerStatus=/除外/.test(finishCell+" "+mobileHorseText)?"excluded":/取消/.test(finishCell+" "+mobileHorseText)?"cancelled":/中止/.test(finishCell+" "+mobileHorseText)?"dnf":/失格/.test(finishCell+" "+mobileHorseText)?"disqualified":"";
+      if(nonRunnerStatus&&horseName){
+        const mobileCorner=parseJraMobileCornerOrder(cornerSection,horseNo);
+        addResult(horseName,{
+          resultStatus:nonRunnerStatus,excluded:nonRunnerStatus==="excluded"||nonRunnerStatus==="cancelled",
+          marginNotApplicable:true,marginFetched:false,horseNo,profileCname:rowProfileCname,
+          cornerPositions:mobileCorner.cornerPositions,cornerNumbers:mobileCorner.cornerNumbers,
+          last3F:null,lapTimes,paceFetched:false,cornerOrderText:cornerSection
+        });
+        continue;
+      }
       if(!/^\d+$/.test(finishCell)||!horseName||!Number.isFinite(finish))continue;
       const timeMatch=mobileHorseText.match(/\d+:\d+\.\d+/);
       const afterTime=timeMatch?mobileHorseText.slice(timeMatch.index+timeMatch[0].length):"";
