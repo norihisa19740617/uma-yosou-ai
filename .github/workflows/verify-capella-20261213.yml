@@ -43,3 +43,5 @@ jobs:
         run: node tests/capella-20261213-targeted.integration.cjs
 
 # NAR history field inspection probe updated.
+
+# Trigger NAR field probe after prior run cancellation.
