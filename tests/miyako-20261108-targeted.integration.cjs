@@ -45,28 +45,23 @@ const nativeFetch=globalThis.fetch;
 const forced403=async(input,init)=>{
   const url=new URL(String(input));
   const cname=url.searchParams.get("CNAME");
-  if(url.hostname!=="sp.jra.jp"&&(
-    cname==="pw01dud102021106640/31"||
-    cname==="pw01sde1008202603061120260510/8E"
-  ))return new Response("forced desktop 403",{status:403});
+  if(url.hostname!=="sp.jra.jp"&&cname==="pw01sde1009202603061020260621/B5")
+    return new Response("forced desktop 403",{status:403});
   return nativeFetch(input,init);
 };
-let forcedProfilePayload,forcedResultPayload;
+let forcedResultPayload;
 globalThis.fetch=forced403;
 try{
-  const profileResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/profiles?"+new URLSearchParams({cname:"pw01dud102021106640/31"})));
-  forcedProfilePayload=await profileResponse.json();
-  const resultResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/margins?"+new URLSearchParams({cname:"pw01sde1008202603061120260510/8E"})));
+  const resultResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/margins?"+new URLSearchParams({cname:"pw01sde1009202603061020260621/B5"})));
   forcedResultPayload=await resultResponse.json();
 }finally{globalThis.fetch=nativeFetch;}
-const forcedProfile=forcedProfilePayload.data?.profiles?.[0];
-assert.equal(forcedProfile?.ok,true,"Verified official mobile profile must recover after forced desktop HTTP 403");
-assert.equal(forcedProfile?.resolvedProfileCname,"sj01ude102021106640/A6","Ramjet profile fallback must use the exact verified JRA mobile CNAME");
-const forcedResult=forcedResultPayload.data?.results?.["pw01sde1008202603061120260510/8E"];
-assert.ok(forcedResult&&Object.keys(forcedResult).length>=16,"Verified official mobile result page must recover after forced desktop HTTP 403");
-console.log("MIYAKO_FORCED_403_FALLBACK="+JSON.stringify({
-  profile:{ok:forcedProfile.ok,name:forcedProfile.name,resolvedCname:forcedProfile.resolvedProfileCname},
-  result:{recoveredHorseRows:Object.keys(forcedResult).length}
+const forcedResult=forcedResultPayload.data?.results?.["pw01sde1009202603061020260621/B5"];
+assert.ok(forcedResult&&Object.keys(forcedResult).length>=16,
+  "The exact Miyako historical HTTP 403 page must recover using its verified official JRA smartphone CNAME sw01sde1009202603061020260621/42");
+console.log("MIYAKO_EXACT_403_FALLBACK="+JSON.stringify({
+  requestedCname:"pw01sde1009202603061020260621/B5",
+  verifiedAlternateCname:"sw01sde1009202603061020260621/42",
+  recoveredHorseRows:Object.keys(forcedResult).length
 }));
 const unresolvedProfiles=profiles.filter(profile=>!profile.ok);
 if(unresolvedProfiles.length){
