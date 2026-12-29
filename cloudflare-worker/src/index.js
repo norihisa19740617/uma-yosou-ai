@@ -617,7 +617,7 @@ function parseJraRaceMargins(html) {
       const finishCell=(cells[0]||"").trim();
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
-      const nonRunnerName=mobileHorseText.match(/^(.+?)\s+(?:(?:発走)?除外|取消|中止|失格)/);
+      const nonRunnerName=mobileHorseText.match(/^(.+?)\\s+(?:(?:競走|発走)?除外|取消|中止|失格)/);
       const horseName=nameMatch?.[1]?.trim()||nonRunnerName?.[1]?.trim()||"";
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
