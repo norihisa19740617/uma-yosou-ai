@@ -2001,11 +2001,11 @@ async function fetchJraHorseProfiles() {
     const regionalResponse=await fetch(regionalUrl,{cache:'no-store'});
     const regionalData=await regionalResponse.json();
     if(!regionalResponse.ok||!regionalData.ok||!Array.isArray(regionalData.data?.profiles))throw new Error(regionalData.error||'NAR公式プロフィールを取得できませんでした。');
-    const normalizeRegionalName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+    const normalizeRegionalName=value=>String(value||'').normalize('NFKC').replace(/[（(【\[].*?[）)】\]]/g,'').replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
     const raceDateValue=String($('raceDate')?.value||'');
-    const raceDateMatch=raceDateValue.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+    const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
-    const runDateKey=value=>{const m=String(value||'').match(/^(\\d{4})年(\\d{1,2})月(\\d{1,2})日$/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+    const runDateKey=value=>{const m=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
     regionalData.data.profiles.forEach(profile=>{
      if(!profile.ok||!Array.isArray(profile.runs)) {if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
      const horse=horses.find(h=>normalizeRegionalName(h.name)===normalizeRegionalName(profile.name));
