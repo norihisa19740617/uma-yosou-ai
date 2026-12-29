@@ -433,7 +433,7 @@ assert.ok(importedScores.every(row=>Number.isFinite(row.score)),"Actual JRA impo
 assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual JRA import flow must link pace adjustments to scoring");
 assert.ok(importWindow.localStorage.getItem("uma_margin_backtest_archive_v1"),"Actual JRA import flow must save its margin archive");
 assert.ok(importWindow.document.getElementById("jraProfileStatus").textContent.includes("地方 16/16頭"),"All 16 runners must have either verified NAR history or verified no-local-start status");
-assert.ok(!importWindow.document.getElementById("jraProfileStatus").textContent.includes("地方公式履歴の取得エラー："),"NAR import must finish without unresolved official-history errors");
+assert.ok(importWindow.document.getElementById("jraProfileStatus").textContent.includes("地方公式履歴の取得エラー：なし"),"NAR import must finish without unresolved official-history errors");
 console.log("capella_APP_IMPORT_FLOW="+JSON.stringify({
   importedHorseCount:importedHorses.length,
   newestFirst:importedOrderMatches,
