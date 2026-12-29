@@ -53,3 +53,5 @@ jobs:
 # Re-run after correcting official NAR field positions.
 
 # Re-run after aligning parser with observed official NAR table cells.
+
+# Re-run full app import with official NAR history integration assertions.
