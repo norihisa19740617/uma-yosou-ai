@@ -35,6 +35,8 @@ jobs:
         run: npm init -y && npm install --no-save jsdom@26
       - name: Check Capella test syntax
         run: node --check tests/capella-20261213-targeted.integration.cjs
+      - name: Test strict pre-race history date cutoff
+        run: node tests/history-date-cutoff.test.cjs
       - name: Check Worker syntax
         run: node --check cloudflare-worker/src/index.js
       - name: Inspect official NAR horse search form
