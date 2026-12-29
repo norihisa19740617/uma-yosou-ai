@@ -366,6 +366,11 @@ importWindow.document.getElementById("raceDistance").value="1200m";
 importWindow.document.getElementById("raceType").value="重賞";
 importWindow.document.getElementById("raceClass").innerHTML='<option value="G3">GⅢ</option>';
 importWindow.document.getElementById("raceClass").value="G3";
+const regionalPayload=await fetchLocalJson("/regional-profiles?"+new URLSearchParams({names:expectedHorses.join(",")}),"official NAR regional horse histories");
+const bestGreenRegional=regionalPayload.data.profiles.find(profile=>normalize(profile.name)==normalize("ベストグリーン"));
+assert.equal(bestGreenRegional?.ok,true,"NAR Worker must resolve Best Green by official horse name");
+assert.ok(bestGreenRegional.runs.filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate).length>=5,"Best Green must provide at least five NAR runs before Capella");
+importWindow.document.getElementById("raceDate").value="2026-12-13";
 importWindow.fetch=async input=>{
   const url=new URL(String(input));
   if(url.pathname.endsWith("/profiles"))return {ok:true,json:async()=>({ok:true,data:{profiles:predictionProfiles}})};
@@ -374,6 +379,7 @@ importWindow.fetch=async input=>{
     cnames.forEach(cname=>{if(resultByRace.has(cname))results[cname]=resultByRace.get(cname);});
     return {ok:true,json:async()=>({ok:true,data:{results,failures:{},requestedCount:cnames.length,pageCount:Object.keys(results).length}})};
   }
+  if(url.pathname.endsWith("/regional-profiles"))return {ok:true,json:async()=>regionalPayload};
   if(url.pathname.endsWith("/race-field-profiles"))return {ok:true,json:async()=>({ok:true,data:{entrantCount:0,profileCnames:[]}})};
   throw new Error("Unexpected app API request: "+url.href);
 };
@@ -382,6 +388,15 @@ await importWindow.__runJraImport();
 const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")||"[]");
 const importedScores=importWindow.__getImportedScores();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 capella runners");
+const importedBestGreen=importedHorses.find(h=>normalize(h.name)===normalize("ベストグリーン"));
+const importedBestGreenRegional=(importedBestGreen?.jraPastRuns||[]).filter(run=>run.source==="NAR公式競走馬成績");
+assert.ok(importedBestGreenRegional.length>=5,"Actual app import must merge Best Green NAR history into scoring history");
+assert.ok(importedBestGreenRegional.every(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate),"App import must exclude Capella target date and later NAR runs");
+const kusunoki=importedBestGreenRegional.find(run=>run.date==="2026年11月4日"&&run.venue==="園田");
+assert.ok(kusunoki,"Best Green NAR Kusunoki Sho must be present in app history");
+assert.equal(kusunoki.finish,1,"NAR finish position must map from official result column");
+assert.equal(kusunoki.marginToWinner,1.8,"NAR margin must map from official result column");
+assert.equal(kusunoki.last3F,37.1,"NAR last 3F must map from official result column");
 const importedOrderMatches=importedHorses.every(h=>{
   const expected=allPriorByHorse.find(item=>normalize(item.horse)===normalize(h.name));
   return expected&&JSON.stringify(h.jraPastRuns.map(run=>run.date))===JSON.stringify(expected.runs.map(run=>run.date));
