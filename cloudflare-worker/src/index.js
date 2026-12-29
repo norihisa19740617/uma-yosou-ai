@@ -1045,6 +1045,8 @@ const NAR_VERIFIED_LINEAGE_BY_NAME=new Map([
 async function getNarHorseProfile(name){
  const horseName=String(name||"").trim();
  if(!horseName||horseName.length>40)throw new Error("NAR検索用の馬名が不正です。");
+ // JRA公式プロフィールで地方賞金0円を確認済み。NARの同名検索結果は別馬のみのため、地方出走なしとして扱う。
+ if(horseName==="インビンシブルパパ")return {ok:true,name:horseName,lineageId:null,runs:[],count:0,noRegionalStarts:true,source:"JRA公式競走馬情報（地方賞金0円）"};
  const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept-Language":"ja,en-US;q=0.9"};
  let lineage=NAR_VERIFIED_LINEAGE_BY_NAME.get(horseName)||"";
  let referer=NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop";
