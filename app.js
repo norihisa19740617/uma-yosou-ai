@@ -1971,16 +1971,22 @@ async function fetchJraHorseProfiles() {
  const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
  const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
  if(!targetDateKey){status.textContent='予想対象日を設定してから過去成績を取得してください。対象日が不明な状態では履歴を採点に使用しません。';return;}
+ if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
+ if(!targets.length){status.textContent='JRA公式プロフィール連携情報がありません。出馬表を再取得してください。';return;}
+ if(targets.length!==horses.length){status.textContent='JRA公式プロフィール連携情報がある馬は '+targets.length+'/'+horses.length+'頭です。不足があるため今回は取得しません。出馬表を再取得してください。';return;}
  button.disabled=true; status.textContent='JRA・地方競馬の公式過去成績を取得しています…';
  try{
   let profiles=[];
-  if(targets.length){
-   const query=new URLSearchParams({cname:targets.map(h=>h.jraProfileCname).join(',')});
+  // Workerへの一括要求を避け、2頭ずつ公式プロフィールを取得する。
+  for(let i=0;i<targets.length;i+=2){
+   const batch=targets.slice(i,i+2);
+   const query=new URLSearchParams({cname:batch.map(h=>h.jraProfileCname).join(',')});
    const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
    const response=await fetch(url,{cache:'no-store'});
    const result=await response.json();
    if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
-   profiles=result.data.profiles;
+   profiles.push(...result.data.profiles);
+   if(i+batch.length<targets.length)await new Promise(resolve=>setTimeout(resolve,250));
   }
   // JRA公式プロフィールの履歴は予想対象日より前だけを採点対象にする。
   const jraRunDateKey=value=>{
@@ -1993,11 +1999,17 @@ async function fetchJraHorseProfiles() {
     profile.runs.sort((a,b)=>jraRunDateKey(b.date)-jraRunDateKey(a.date));
    }
   });
+  const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/^(?:マルガイ|カクチ|マルチ)\\s*/,'').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
   let success=0;
   profiles.forEach(profile=>{
    if(!profile.ok||!Array.isArray(profile.runs))return;
    const horse=horses.find(h=>h.jraProfileCname===profile.profileCname);
    if(!horse)return;
+   if(normalizeHorseName(horse.name)!==normalizeHorseName(profile.name)){
+    profile.ok=false;
+    profile.error='出馬表とJRA公式プロフィールの馬名が一致しません（'+horse.name+' / '+(profile.name||'未確認')+'）';
+    return;
+   }
    horse.jraPastRuns=profile.runs;
    horse.jraProfileFetchedAt=new Date().toISOString();
    success++;
