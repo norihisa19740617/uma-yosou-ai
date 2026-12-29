@@ -57,6 +57,9 @@ jobs:
           for (const item of unique) {
             const result = byVenue.get(item.venue);
             if (!result?.ok || !result.data) {
+              const debugResponse = await fetch(worker + "/debug?venue=" + encodeURIComponent(item.venue));
+              const debugBody = await debugResponse.text();
+              console.log("TRACK_DEBUG " + item.venue + " " + debugBody);
               failures.push(item.venue + ": " + (result?.error || "no matching Worker result"));
               continue;
             }
