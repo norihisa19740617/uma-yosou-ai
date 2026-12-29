@@ -1972,13 +1972,20 @@ async function fetchJraHorseProfiles() {
    if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
    profiles=result.data.profiles;
   }
-  // JRAプロフィールの出走履歴は取得元の並び順に依存させず、日付の新しい順に統一する。
+  // 予想対象日当日・それ以降の成績は、JRA公式プロフィールに掲載済みでも採点履歴へ混入させない。
+  const raceDateValue=String($('raceDate')?.value||'');
+  const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
   const jraRunDateKey=value=>{
    const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
    return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
   };
   profiles.forEach(profile=>{
    if(profile.ok&&Array.isArray(profile.runs)){
+    profile.runs=profile.runs.filter(run=>{
+     const runDate=jraRunDateKey(run.date);
+     return runDate>0&&(!targetDateKey||runDate<targetDateKey);
+    });
     profile.runs.sort((a,b)=>jraRunDateKey(b.date)-jraRunDateKey(a.date));
    }
   });
