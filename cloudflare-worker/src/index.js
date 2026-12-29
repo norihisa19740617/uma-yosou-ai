@@ -566,6 +566,25 @@ async function getJraRaceFieldProfiles(raceCname) {
   if(!profileCnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
   return {raceCname,entrantCount:profileCnames.length,profileCnames};
 }
+function parseJraMobileCornerOrder(cornerSection, horseNo) {
+  const target=Number(horseNo);
+  if(!Number.isInteger(target)||target<1)return {cornerPositions:[],cornerNumbers:[]};
+  const source=String(cornerSection||"");
+  const headings=[...source.matchAll(/([1-4])\s*コーナー/g)];
+  const cornerPositions=[],cornerNumbers=[];
+  for(let i=0;i<headings.length;i++){
+    const start=headings[i].index+headings[i][0].length;
+    const end=i+1<headings.length?headings[i+1].index:source.length;
+    const section=source.slice(start,end);
+    const positions=(section.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=18);
+    const position=positions.indexOf(target);
+    if(position>=0){
+      cornerPositions.push(position+1);
+      cornerNumbers.push(Number(headings[i][1]));
+    }
+  }
+  return {cornerPositions,cornerNumbers};
+}
 function parseJraRaceMargins(html) {
   const pageText=jraCellText(html)
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
@@ -614,10 +633,13 @@ function parseJraRaceMargins(html) {
       const popularityMatch=mobileHorseText.match(/(\d+)番人気/);
       const last3F=last3FMatch?Number(last3FMatch[1]):null;
       const paceFetched=lapTimes.length>0||last3F!==null;
+      const mobileCorner=parseJraMobileCornerOrder(cornerSection,horseNo);
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      resultStatus:"finished",excluded:false,
-        horseNo,profileCname:rowProfileCname,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
+        resultStatus:"finished",excluded:false,
+        horseNo,profileCname:rowProfileCname,
+        cornerPositions:mobileCorner.cornerPositions,cornerNumbers:mobileCorner.cornerNumbers,
+        last3F,lapTimes,paceFetched:paceFetched||mobileCorner.cornerPositions.length>0,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
         rating:Number(ratingMatch?.[1])||null,
