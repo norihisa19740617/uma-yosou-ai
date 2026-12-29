@@ -1957,10 +1957,20 @@ function runGoingBacktest(){
 
 
 
+function isPriorRaceDate(value,targetDateKey){
+ const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+ const runDateKey=match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
+ return Number.isFinite(targetDateKey)&&targetDateKey>0&&runDateKey>0&&runDateKey<targetDateKey;
+}
+
 async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
  if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
  const targets=horses.filter(h=>h.jraProfileCname);
+ const raceDateValue=String($('raceDate')?.value||'');
+ const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
+ if(!targetDateKey){status.textContent='予想対象日を設定してから過去成績を取得してください。対象日が不明な状態では履歴を採点に使用しません。';return;}
  button.disabled=true; status.textContent='JRA・地方競馬の公式過去成績を取得しています…';
  try{
   let profiles=[];
@@ -1972,20 +1982,14 @@ async function fetchJraHorseProfiles() {
    if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
    profiles=result.data.profiles;
   }
-  // 予想対象日当日・それ以降の成績は、JRA公式プロフィールに掲載済みでも採点履歴へ混入させない。
-  const raceDateValue=String($('raceDate')?.value||'');
-  const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
+  // JRA公式プロフィールの履歴は予想対象日より前だけを採点対象にする。
   const jraRunDateKey=value=>{
    const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
    return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
   };
   profiles.forEach(profile=>{
    if(profile.ok&&Array.isArray(profile.runs)){
-    profile.runs=profile.runs.filter(run=>{
-     const runDate=jraRunDateKey(run.date);
-     return targetDateKey>0&&runDate>0&&runDate<targetDateKey;
-    });
+    profile.runs=profile.runs.filter(run=>isPriorRaceDate(run.date,targetDateKey));
     profile.runs.sort((a,b)=>jraRunDateKey(b.date)-jraRunDateKey(a.date));
    }
   });
@@ -2009,20 +2013,17 @@ async function fetchJraHorseProfiles() {
     const regionalData=await regionalResponse.json();
     if(!regionalResponse.ok||!regionalData.ok||!Array.isArray(regionalData.data?.profiles))throw new Error(regionalData.error||'NAR公式プロフィールを取得できませんでした。');
     const normalizeRegionalName=value=>String(value||'').normalize('NFKC').replace(/[（(【\[].*?[）)】\]]/g,'').replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
-    const raceDateValue=String($('raceDate')?.value||'');
-    const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
     const runDateKey=value=>{const m=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
     regionalData.data.profiles.forEach(profile=>{
      if(!profile.ok||!Array.isArray(profile.runs)) {if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
      const horse=horses.find(h=>normalizeRegionalName(h.name)===normalizeRegionalName(profile.name));
      if(!horse)return;
-     const priorRuns=profile.runs.filter(run=>runDateKey(run.date)>0&&(!targetDateKey||runDateKey(run.date)<targetDateKey));
+     const priorRuns=profile.runs.filter(run=>isPriorRaceDate(run.date,targetDateKey));
      const merged=new Map();
      (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
       const existingDateKey=runDateKey(run.date);
       // 既存保存データにも対象レース当日以降の履歴が残っている場合があるため、統合前に除外する。
-      if(targetDateKey&&existingDateKey>0&&existingDateKey>=targetDateKey)return;
+      if(!isPriorRaceDate(run.date,targetDateKey))return;
       const key=[run.date,run.venue,run.raceName,run.distance].join('|');
       merged.set(key,run);
      });
