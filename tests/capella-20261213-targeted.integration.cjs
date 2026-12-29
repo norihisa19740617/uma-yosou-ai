@@ -435,9 +435,13 @@ const regionalExpectedAdded=regionalPayload.data.profiles.reduce((sum,profile)=>
 },0);
 assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),expectedImportedRuns+regionalExpectedAdded,"Actual JRA import flow must retain all JRA, NAR regional and overseas profile history rows");
 const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,5));
-assert.equal(importedJraWindow.length,priorJraRows,"Actual JRA import flow must retain all available JRA rows in the five-start window");
-assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,priorJraRows,"Actual JRA import flow must attach margins to every available JRA scoring-window run");
-assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,priorJraRows,"Actual JRA import flow must attach pace data to every available JRA scoring-window run");
+const excludedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&
+  (run.excluded===true||run.resultStatus==="excluded"||run.resultStatus==="cancelled")&&
+  dateKey(run.date)>0&&dateKey(run.date)<targetDate).slice(0,5));
+assert.equal(importedJraWindow.length+excludedJraWindow.length,priorJraRows,"Actual JRA import flow must retain every available JRA scoring-window row, including non-runners");
+assert.equal(excludedJraWindow.length,1,"Capella validation must identify the one official non-runner in the JRA scoring window");
+assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach margins to every scoring-window starter");
+assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach pace data to every scoring-window starter");
 assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
 assert.ok(importedScores.every(row=>Number.isFinite(row.score)),"Actual JRA import flow scores must be finite");
 assert.ok(importedScores.some(row=>Math.abs(row.paceAdjustment)>0.000001),"Actual JRA import flow must link pace adjustments to scoring");
