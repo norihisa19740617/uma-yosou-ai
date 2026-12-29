@@ -984,6 +984,78 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
+
+const NAR_BASE="https://www.keiba.go.jp";
+function narDecode(value){
+ return String(value||"").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<").replace(/\\s+/g," ").trim();
+}
+function narFormParams(html,horseName){
+ const form=[...String(html).matchAll(/<form\\b([^>]*)>([\\s\\S]*?)<\\/form>/gi)].find(m=>/raceHorseDBForm/.test(m[1]));
+ if(!form)throw new Error("NAR公式の馬検索フォームを確認できません。");
+ const attrs=form[1],body=form[2],action=(attrs.match(/action=["']([^"']+)/i)||[])[1];
+ if(!action)throw new Error("NAR公式検索フォームの送信先がありません。");
+ const params=new URLSearchParams();
+ for(const m of body.matchAll(/<input\\b([^>]*)>/gi)){
+  const a=m[1],name=(a.match(/name=["']([^"']+)/i)||[])[1],value=(a.match(/value=["']([^"']*)/i)||[])[1]||"";
+  if(!name||/type=["'](?:submit|button|reset|radio|checkbox)/i.test(a))continue;
+  params.append(name,name==="k_horseName"?horseName:value);
+ }
+ for(const m of body.matchAll(/<select\\b([^>]*)>([\\s\\S]*?)<\\/select>/gi)){
+  const name=(m[1].match(/name=["']([^"']+)/i)||[])[1];if(!name)continue;
+  const options=[...m[2].matchAll(/<option\\b([^>]*)>([\\s\\S]*?)<\\/option>/gi)];
+  const selected=options.find(o=>/\\bselected(?:\\s|=|$)/i.test(o[1]))||options[0];
+  const value=selected?((selected[1].match(/value=["']([^"']*)/i)||[])[1]??narDecode(selected[2])):"";
+  if(name==="k_birthYear"&&options.some(o=>(o[1].match(/value=["']([^"']*)/i)||[])[1]==="2023"))params.append(name,"2023");
+  else if(value)params.append(name,value);
+ }
+ if(!params.has("k_horseName"))params.append("k_horseName",horseName);
+ return {action,params};
+}
+function parseNarHorseHistory(html,horseName){
+ const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(m=>m[1]);
+ const runs=[];
+ for(const row of rows){
+  const cells=[...row.matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(m=>narDecode(m[1]));
+  if(cells.length<20||!/^\\d{4}\\/\\d{1,2}\\/\\d{1,2}$/.test(cells[0]||""))continue;
+  const dateMatch=cells[0].match(/^(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2})$/);
+  const venue=cells[1]||"",raceName=cells[3]||"",distance=Number(String(cells[5]||"").replace(/,/g,""));
+  const fieldSize=Number(cells[9])||null,finish=Number(cells[12])||null;
+  const marginText=cells[15]||"",margin=Number(marginText);
+  const last3f=Number(cells[16])||null;
+  if(!dateMatch||!venue||!raceName||!distance||!fieldSize||!finish)continue;
+  const going=cells[7]||"",surface=/芝/.test(row)?"芝":"ダート";
+  runs.push({
+   date:dateMatch[1]+"年"+Number(dateMatch[2])+"月"+Number(dateMatch[3])+"日",
+   venue,raceName,raceClass:cells[4]||"",distance,surface,going,fieldSize,
+   finish,popularity:Number(cells[11])||null,time:cells[14]||"",
+   marginText,marginToWinner:Number.isFinite(margin)?margin:null,
+   marginFetched:marginText!==""&&Number.isFinite(margin),
+   last3F,paceFetched:last3f!==null,
+   bodyWeight:Number(cells[17])||null,jockey:cells[18]||"",carriedWeight:Number(cells[19])||null,
+   resultStatus:"finished",source:"NAR公式競走馬成績"
+  });
+ }
+ return runs;
+}
+async function getNarHorseProfile(name){
+ const horseName=String(name||"").trim();
+ if(!horseName||horseName.length>40)throw new Error("NAR検索用の馬名が不正です。");
+ const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept-Language":"ja,en-US;q=0.9"};
+ const top=await fetch(NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop",{headers});
+ if(!top.ok)throw new Error("NAR公式馬検索ページ HTTP "+top.status);
+ const form=narFormParams(await top.text(),horseName);
+ const searchUrl=new URL(form.action,NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop");searchUrl.search=form.params.toString();
+ const found=await fetch(searchUrl,{headers:{...headers,"Referer":NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop"},redirect:"follow"});
+ if(!found.ok)throw new Error("NAR公式馬名検索 HTTP "+found.status);
+ const resolved=new URL(found.url),lineage=resolved.searchParams.get("k_lineageLoginCode");
+ if(!lineage||!narDecode(await found.clone().text()).includes(horseName))throw new Error("NAR公式馬名検索で対象馬を一意に確認できません。");
+ const historyUrl=new URL("/KeibaWeb/DataRoom/HorseMarkInfo",NAR_BASE);historyUrl.searchParams.set("k_lineageLoginCode",lineage);
+ const history=await fetch(historyUrl,{headers:{...headers,"Referer":found.url}});
+ if(!history.ok)throw new Error("NAR公式過去成績 HTTP "+history.status);
+ const runs=parseNarHorseHistory(await history.text(),horseName);
+ return {ok:true,name:horseName,lineageId:lineage,runs,count:runs.length,source:"NAR公式競走馬成績"};
+}
+
 export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -1011,6 +1083,18 @@ export default {
       } catch (error) {
         return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
       }
+    }
+    if (url.pathname === "/regional-profiles") {
+      const names=(url.searchParams.get("names")||"").split(",").map(v=>v.trim()).filter(Boolean);
+      try {
+        if(!names.length||names.length>18)throw new Error("地方競馬プロフィール取得対象は1〜18頭にしてください。");
+        const profiles=[];
+        for(const name of names){
+          try{profiles.push(await getNarHorseProfile(name));}
+          catch(error){profiles.push({ok:false,name,error:String(error?.message||error).slice(0,180),runs:[]});}
+        }
+        return Response.json({ok:true,data:{profiles,successCount:profiles.filter(p=>p.ok).length,requestedCount:names.length,source:"NAR公式競走馬成績"}},{headers:cors});
+      }catch(error){return Response.json({ok:false,error:error.message},{status:502,headers:cors});}
     }
     if (url.pathname === "/profiles") {
       const raw = url.searchParams.get("cname") || "";
