@@ -1,4 +1,5 @@
 name: Verify 2026 Capella Stakes JRA history
+# Official NAR horse-name search probe is part of the targeted validation.
 
 on:
   push:
