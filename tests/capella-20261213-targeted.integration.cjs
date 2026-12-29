@@ -212,6 +212,7 @@ const comparisons=predictions.flatMap(row=>{
   return [{...row,actualStyle:styleFromRate(actual.firstCornerPosition/16),
     actualFirstCornerPosition:actual.firstCornerPosition,correct:row.predictedStyle===styleFromRate(actual.firstCornerPosition/16)}];
 });
+console.log("capella_STYLE_COVERAGE_DIAGNOSTIC="+JSON.stringify({predictions,actualFinisherNames:[...actualByName.keys()],comparisons:comparisons.map(row=>({horse:row.horse,validPriorRuns:row.validPriorRuns,predictedStyle:row.predictedStyle,actualStyle:row.actualStyle})),historyDiagnostics}));
 assert.equal(comparisons.length,predictions.filter(row=>row.predictedStyle&&actualByName.has(normalize(row.horse))).length,"Style comparison must include only finishers with sufficient prior JRA corner data");
 assert.ok(comparisons.length>=14,"Official profile-ID aliases must not replace named Capella result rows in the style comparison");
 const summarize=rows=>{
