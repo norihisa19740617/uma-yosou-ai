@@ -1005,7 +1005,7 @@ function narFormParams(html,horseName){
   const options=[...m[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)];
   const selected=options.find(o=>/\bselected(?:\s|=|$)/i.test(o[1]))||options[0];
   const value=selected?((selected[1].match(/value=["']([^"']*)/i)||[])[1]??narDecode(selected[2])):"";
-  if(name==="k_birthYear"&&options.some(o=>(o[1].match(/value=["']([^"']*)/i)||[])[1]==="2023"))params.append(name,"2023");
+   if(value)params.append(name,value);
   else if(value)params.append(name,value);
  }
  if(!params.has("k_horseName"))params.append("k_horseName",horseName);
@@ -1019,19 +1019,19 @@ function parseNarHorseHistory(html,horseName){
   if(cells.length<20||!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(cells[0]||""))continue;
   const dateMatch=cells[0].match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
   const venue=cells[1]||"",raceName=cells[3]||"",distance=Number(String(cells[5]||"").replace(/,/g,""));
-  const fieldSize=Number(cells[9])||null,finish=Number(cells[13])||null;
-  const marginText=cells[15]||"",margin=Number(marginText);
-  const last3f=Number(cells[16])||null;
+   const fieldSize=Number(cells[8])||null,finish=Number(cells[11])||null;
+   const marginText=cells[14]||"",margin=Number(marginText);
+   const last3f=Number(cells[15])||null;
   if(!dateMatch||!venue||!raceName||!distance||!fieldSize||!finish)continue;
   const going=cells[7]||"",surface=/芝/.test(row)?"芝":"ダート";
   runs.push({
    date:dateMatch[1]+"年"+Number(dateMatch[2])+"月"+Number(dateMatch[3])+"日",
    venue,raceName,raceClass:cells[4]||"",distance,surface,going,fieldSize,
-   finish,popularity:Number(cells[12])||null,time:cells[14]||"",
+    finish,popularity:Number(cells[12])||null,time:cells[13]||"",
    marginText,marginToWinner:Number.isFinite(margin)?margin:null,
    marginFetched:marginText!==""&&Number.isFinite(margin),
    last3F,paceFetched:last3f!==null,
-   bodyWeight:Number(cells[17])||null,jockey:cells[18]||"",carriedWeight:Number(cells[19])||null,
+    bodyWeight:Number(cells[16])||null,jockey:cells[17]||"",carriedWeight:Number(cells[18])||null,
    resultStatus:"finished",source:"NAR公式競走馬成績"
   });
  }
