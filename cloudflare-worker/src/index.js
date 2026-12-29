@@ -1,4 +1,5 @@
 const JRA_BASE = "https://www.jra.go.jp";
+const JRA_RESULT_BASE = "https://jra.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
 // 開催日照合は getTrack 側で必ず行い、別日の情報は保存しない。
