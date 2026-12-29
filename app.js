@@ -1984,7 +1984,7 @@ async function fetchJraHorseProfiles() {
    if(profile.ok&&Array.isArray(profile.runs)){
     profile.runs=profile.runs.filter(run=>{
      const runDate=jraRunDateKey(run.date);
-     return runDate>0&&(!targetDateKey||runDate<targetDateKey);
+     return targetDateKey>0&&runDate>0&&runDate<targetDateKey;
     });
     profile.runs.sort((a,b)=>jraRunDateKey(b.date)-jraRunDateKey(a.date));
    }
