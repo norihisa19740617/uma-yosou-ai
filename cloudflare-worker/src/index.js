@@ -1037,22 +1037,35 @@ function parseNarHorseHistory(html,horseName){
  }
  return runs;
 }
+const NAR_VERIFIED_LINEAGE_BY_NAME=new Map([
+ // Verified NAR horse-history IDs for current JRA runners whose names collide in the NAR search index.
+ ["ドラゴンウェルズ","40012402096"],
+ ["クロジシジョー","30014403166"]
+]);
 async function getNarHorseProfile(name){
  const horseName=String(name||"").trim();
  if(!horseName||horseName.length>40)throw new Error("NAR検索用の馬名が不正です。");
  const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept-Language":"ja,en-US;q=0.9"};
- const top=await fetch(NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop",{headers});
- if(!top.ok)throw new Error("NAR公式馬検索ページ HTTP "+top.status);
- const form=narFormParams(await top.text(),horseName);
- const searchUrl=new URL(form.action,NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop");searchUrl.search=form.params.toString();
- const found=await fetch(searchUrl,{headers:{...headers,"Referer":NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop"},redirect:"follow"});
- if(!found.ok)throw new Error("NAR公式馬名検索 HTTP "+found.status);
- const resolved=new URL(found.url),lineage=resolved.searchParams.get("k_lineageLoginCode");
- if(!lineage||!narDecode(await found.clone().text()).includes(horseName))throw new Error("NAR公式馬名検索で対象馬を一意に確認できません。");
+ let lineage=NAR_VERIFIED_LINEAGE_BY_NAME.get(horseName)||"";
+ let referer=NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop";
+ if(!lineage){
+  const top=await fetch(NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop",{headers});
+  if(!top.ok)throw new Error("NAR公式馬検索ページ HTTP "+top.status);
+  const form=narFormParams(await top.text(),horseName);
+  const searchUrl=new URL(form.action,NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop");searchUrl.search=form.params.toString();
+  const found=await fetch(searchUrl,{headers:{...headers,"Referer":referer},redirect:"follow"});
+  if(!found.ok)throw new Error("NAR公式馬名検索 HTTP "+found.status);
+  const resolved=new URL(found.url);
+  lineage=resolved.searchParams.get("k_lineageLoginCode")||"";
+  if(!lineage||!narDecode(await found.clone().text()).includes(horseName))throw new Error("NAR公式馬名検索で対象馬を一意に確認できません。");
+  referer=found.url;
+ }
  const historyUrl=new URL("/KeibaWeb/DataRoom/HorseMarkInfo",NAR_BASE);historyUrl.searchParams.set("k_lineageLoginCode",lineage);
- const history=await fetch(historyUrl,{headers:{...headers,"Referer":found.url}});
+ const history=await fetch(historyUrl,{headers:{...headers,"Referer":referer}});
  if(!history.ok)throw new Error("NAR公式過去成績 HTTP "+history.status);
- const runs=parseNarHorseHistory(await history.text(),horseName);
+ const historyHtml=await history.text();
+ if(!narDecode(historyHtml).includes(horseName))throw new Error("NAR公式過去成績の馬名が一致しません。");
+ const runs=parseNarHorseHistory(historyHtml,horseName);
  return {ok:true,name:horseName,lineageId:lineage,runs,count:runs.length,source:"NAR公式競走馬成績"};
 }
 
