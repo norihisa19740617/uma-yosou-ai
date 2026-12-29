@@ -987,23 +987,23 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
 
 const NAR_BASE="https://www.keiba.go.jp";
 function narDecode(value){
- return String(value||"").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<").replace(/\\s+/g," ").trim();
+ return String(value||"").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<").replace(/\s+/g," ").trim();
 }
 function narFormParams(html,horseName){
- const form=[...String(html).matchAll(/<form\\b([^>]*)>([\\s\\S]*?)<\\/form>/gi)].find(m=>/raceHorseDBForm/.test(m[1]));
+ const form=[...String(html).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].find(m=>/raceHorseDBForm/.test(m[1]));
  if(!form)throw new Error("NAR公式の馬検索フォームを確認できません。");
  const attrs=form[1],body=form[2],action=(attrs.match(/action=["']([^"']+)/i)||[])[1];
  if(!action)throw new Error("NAR公式検索フォームの送信先がありません。");
  const params=new URLSearchParams();
- for(const m of body.matchAll(/<input\\b([^>]*)>/gi)){
+ for(const m of body.matchAll(/<input\b([^>]*)>/gi)){
   const a=m[1],name=(a.match(/name=["']([^"']+)/i)||[])[1],value=(a.match(/value=["']([^"']*)/i)||[])[1]||"";
   if(!name||/type=["'](?:submit|button|reset|radio|checkbox)/i.test(a))continue;
   params.append(name,name==="k_horseName"?horseName:value);
  }
- for(const m of body.matchAll(/<select\\b([^>]*)>([\\s\\S]*?)<\\/select>/gi)){
+ for(const m of body.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)){
   const name=(m[1].match(/name=["']([^"']+)/i)||[])[1];if(!name)continue;
-  const options=[...m[2].matchAll(/<option\\b([^>]*)>([\\s\\S]*?)<\\/option>/gi)];
-  const selected=options.find(o=>/\\bselected(?:\\s|=|$)/i.test(o[1]))||options[0];
+  const options=[...m[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)];
+  const selected=options.find(o=>/\bselected(?:\s|=|$)/i.test(o[1]))||options[0];
   const value=selected?((selected[1].match(/value=["']([^"']*)/i)||[])[1]??narDecode(selected[2])):"";
   if(name==="k_birthYear"&&options.some(o=>(o[1].match(/value=["']([^"']*)/i)||[])[1]==="2023"))params.append(name,"2023");
   else if(value)params.append(name,value);
@@ -1012,12 +1012,12 @@ function narFormParams(html,horseName){
  return {action,params};
 }
 function parseNarHorseHistory(html,horseName){
- const rows=[...String(html||"").matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)].map(m=>m[1]);
+ const rows=[...String(html||"").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(m=>m[1]);
  const runs=[];
  for(const row of rows){
-  const cells=[...row.matchAll(/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/gi)].map(m=>narDecode(m[1]));
-  if(cells.length<20||!/^\\d{4}\\/\\d{1,2}\\/\\d{1,2}$/.test(cells[0]||""))continue;
-  const dateMatch=cells[0].match(/^(\\d{4})\\/(\\d{1,2})\\/(\\d{1,2})$/);
+  const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>narDecode(m[1]));
+  if(cells.length<20||!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(cells[0]||""))continue;
+  const dateMatch=cells[0].match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
   const venue=cells[1]||"",raceName=cells[3]||"",distance=Number(String(cells[5]||"").replace(/,/g,""));
   const fieldSize=Number(cells[9])||null,finish=Number(cells[13])||null;
   const marginText=cells[15]||"",margin=Number(marginText);
