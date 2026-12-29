@@ -370,6 +370,10 @@ const regionalPayload=await fetchLocalJson("/regional-profiles?"+new URLSearchPa
 const bestGreenRegional=regionalPayload.data.profiles.find(profile=>normalize(profile.name)==normalize("ベストグリーン"));
 assert.equal(bestGreenRegional?.ok,true,"NAR Worker must resolve Best Green by official horse name");
 assert.ok(bestGreenRegional.runs.filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate).length>=5,"Best Green must provide at least five NAR runs before Capella");
+const invinciblePapaRegional=regionalPayload.data.profiles.find(profile=>normalize(profile.name)==normalize("インビンシブルパパ"));
+assert.equal(invinciblePapaRegional?.ok,true,"Invincible Papa must be resolved without a false NAR search error");
+assert.equal(invinciblePapaRegional?.noRegionalStarts,true,"Invincible Papa must be marked as having no regional starts only after official JRA local-prize verification");
+assert.equal(invinciblePapaRegional?.runs?.length,0,"No invented NAR runs may be attached to Invincible Papa");
 importWindow.document.getElementById("raceDate").value="2026-12-13";
 importWindow.fetch=async input=>{
   const url=new URL(String(input));
