@@ -433,6 +433,7 @@ assert.ok(mondoplumExcluded,"Mondoplum official Radio Nippon Sho non-runner reco
 assert.equal(mondoplumExcluded.resultStatus,"excluded","Mondoplum official non-runner status must be retained");
 assert.equal(mondoplumExcluded.marginNotApplicable,true,"Mondoplum official non-runner margin must be marked not applicable");
 assert.ok(!importedJraWindow.some(run=>normalize(run.name||"")===normalize("モンドプリューム")&&run.date==="2026年9月12日"),"Excluded Mondoplum run must not enter the valid scoring window");
+console.log("capella_JRA_WINDOW_MISSING_MARGIN="+JSON.stringify(importedJraWindow.filter(r=>r.marginFetched!==true).map(r=>({date:r.date,venue:r.venue,raceName:r.raceName,raceCname:r.raceCname,horseNo:r.horseNo,resultStatus:r.resultStatus,excluded:r.excluded,marginNotApplicable:r.marginNotApplicable,marginText:r.marginText,finish:r.finish}))));
 assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach margins to every scoring-window starter");
 assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach pace data to every scoring-window starter");
 assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
