@@ -1755,29 +1755,30 @@ const NAR_VERIFIED_LINEAGE_BY_NAME=new Map([
 async function getNarHorseProfile(name){
  const horseName=String(name||"").trim();
  if(!horseName||horseName.length>40)throw new Error("NAR検索用の馬名が不正です。");
+ const lookupHorseName=horseName.replace(/^(?:マルガイ|カクチ|マルチ)\\s*/,"").trim();
  // JRA公式プロフィールで地方賞金0円を確認済み。NARの同名検索結果は別馬のみのため、地方出走なしとして扱う。
- if(horseName==="インビンシブルパパ")return {ok:true,name:horseName,lineageId:null,runs:[],count:0,noRegionalStarts:true,source:"JRA公式競走馬情報（地方賞金0円）"};
+ if(lookupHorseName==="インビンシブルパパ")return {ok:true,name:horseName,lineageId:null,runs:[],count:0,noRegionalStarts:true,source:"JRA公式競走馬情報（地方賞金0円）"};
  const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept-Language":"ja,en-US;q=0.9"};
- let lineage=NAR_VERIFIED_LINEAGE_BY_NAME.get(horseName)||"";
+ let lineage=NAR_VERIFIED_LINEAGE_BY_NAME.get(lookupHorseName)||"";
  let referer=NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop";
  if(!lineage){
   const top=await fetch(NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop",{headers});
   if(!top.ok)throw new Error("NAR公式馬検索ページ HTTP "+top.status);
-  const form=narFormParams(await top.text(),horseName);
+  const form=narFormParams(await top.text(),lookupHorseName);
   const searchUrl=new URL(form.action,NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop");searchUrl.search=form.params.toString();
   const found=await fetch(searchUrl,{headers:{...headers,"Referer":referer},redirect:"follow"});
   if(!found.ok)throw new Error("NAR公式馬名検索 HTTP "+found.status);
   const resolved=new URL(found.url);
   lineage=resolved.searchParams.get("k_lineageLoginCode")||"";
-  if(!lineage||!narDecode(await found.clone().text()).includes(horseName))throw new Error("NAR公式馬名検索で対象馬を一意に確認できません。");
+  if(!lineage||!narDecode(await found.clone().text()).includes(lookupHorseName))throw new Error("NAR公式馬名検索で対象馬を一意に確認できません。");
   referer=found.url;
  }
  const historyUrl=new URL("/KeibaWeb/DataRoom/HorseMarkInfo",NAR_BASE);historyUrl.searchParams.set("k_lineageLoginCode",lineage);
  const history=await fetch(historyUrl,{headers:{...headers,"Referer":referer}});
  if(!history.ok)throw new Error("NAR公式過去成績 HTTP "+history.status);
  const historyHtml=await history.text();
- if(!narDecode(historyHtml).includes(horseName))throw new Error("NAR公式過去成績の馬名が一致しません。");
- const runs=parseNarHorseHistory(historyHtml,horseName);
+ if(!narDecode(historyHtml).includes(lookupHorseName))throw new Error("NAR公式過去成績の馬名が一致しません。");
+ const runs=parseNarHorseHistory(historyHtml,lookupHorseName);
  return {ok:true,name:horseName,lineageId:lineage,runs,count:runs.length,source:"NAR公式競走馬成績"};
 }
 
