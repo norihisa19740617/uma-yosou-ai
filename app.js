@@ -2014,6 +2014,18 @@ function jraRunsBeforeRaceDate(runs,raceDate){
  if(!cutoff||!Array.isArray(runs))return [];
  return runs.filter(run=>{const date=jraDateKey(run?.date);return date>0&&date<cutoff;});
 }
+function applyJraOfficialResultStatus(run, margin){
+ const source=String(margin?.resultStatus||margin?.status||run?.resultStatus||run?.finishText||'');
+ const resultStatus=/除外/.test(source)?'excluded':/取消/.test(source)?'cancelled':/競走中止|中止/.test(source)?'dnf':/失格/.test(source)?'disqualified':'';
+ if(!resultStatus)return run;
+ run.resultStatus=resultStatus;
+ run.excluded=resultStatus==='excluded'||resultStatus==='cancelled';
+ run.marginNotApplicable=true;
+ run.marginFetched=false;
+ run.finish=null;
+ return run;
+}
+
 async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
  if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
@@ -2129,6 +2141,7 @@ async function fetchJraHorseProfiles() {
     if(!margin){
      for(const [name,value] of Object.entries(rows)){if(normalizeHorseName(name)===key){margin=value;break;}}
     }
+    applyJraOfficialResultStatus(run,margin);
     if(margin?.paceFetched===true){
      Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,cornerNumbers:margin.cornerNumbers,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
      profile.paceMatchedCount++;
