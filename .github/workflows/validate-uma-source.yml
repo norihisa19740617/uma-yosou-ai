@@ -742,6 +742,8 @@ jobs:
         run: node tests/jra-horse-name-normalization.test.cjs
       - name: Test compact history archive preserves excluded status
         run: node tests/compact-margin-archive-status.test.cjs
+      - name: Test JRA official non-runner status propagation
+        run: node tests/jra-official-nonrunner-status.test.cjs
       - name: Test JRA history score surface isolation
         run: node tests/jra-history-scores.test.cjs
       - name: Test JRA jockey compatibility sample safeguards
