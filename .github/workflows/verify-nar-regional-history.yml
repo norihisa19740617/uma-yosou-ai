@@ -22,9 +22,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install browser DOM test dependency
+        run: npm init -y && npm install --no-save jsdom@26
       - name: Check app syntax
         run: node --check app.js
       - name: Check Worker syntax
         run: node --check cloudflare-worker/src/index.js
       - name: Verify NAR official profile parsing and scoring merge
         run: node tests/nar-regional-profile.test.cjs
+      - name: Verify live NAR official horse search and history
+        run: node tests/nar-horse-search-live.integration.cjs
