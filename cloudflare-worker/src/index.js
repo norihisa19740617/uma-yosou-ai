@@ -701,6 +701,19 @@ function parseJraRaceMargins(html) {
     };
     addResult(horseName,value);
   }
+  // JRA may state a non-runner only in the official "競走中の出来事等"
+  // notice, while its result-table row is not represented in the parsed cells.
+  // Treat that explicit official notice as authoritative for the named horse.
+  for(const match of pageText.matchAll(/([^\\s。]+)号は、[^。]*?競走除外/g)){
+    const horseName=match[1].trim();
+    if(!horseName)continue;
+    const existing=result.get(normalizeJraHorseName(horseName))||{};
+    addResult(horseName,{
+      ...existing,
+      resultStatus:"excluded",excluded:true,marginNotApplicable:true,
+      marginFetched:false,finish:null,marginText:"",marginToWinner:null
+    });
+  }
   return result;
 }
 const JRA_RESULT_ALTERNATES = new Map([
