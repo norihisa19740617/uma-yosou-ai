@@ -8,6 +8,8 @@ on:
       - "app.js"
       - "cloudflare-worker/src/index.js"
       - "tests/nar-regional-profile.test.cjs"
+      - "tests/nar-horse-search-live.integration.cjs"
+      - "tests/capella-20261213-targeted.integration.cjs"
       - ".github/workflows/verify-nar-regional-history.yml"
   workflow_dispatch:
 
