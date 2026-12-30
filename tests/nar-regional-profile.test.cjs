@@ -84,7 +84,7 @@ const vm=require("node:vm");
   const added=context.mergeRegionalHorseRuns(horse,regional,20261213);
   assert.equal(added,1,"only one new pre-race NAR run is added");
   assert.equal(horse.jraPastRuns.length,2,"duplicate JRA/NAR run is merged once");
-  assert.deepEqual(horse.jraPastRuns.map(x=>x.raceName).sort(),["テスト特別","地方追加"].sort());
+  assert.deepEqual(Array.from(horse.jraPastRuns,x=>x.raceName).sort(),["テスト特別","地方追加"].sort());
   const duplicate=horse.jraPastRuns.find(x=>x.raceName==="テスト特別");
   assert.equal(duplicate.finish,2,"existing verified JRA result is retained on duplicate");
   assert.equal(duplicate.source,"JRA保存履歴");
