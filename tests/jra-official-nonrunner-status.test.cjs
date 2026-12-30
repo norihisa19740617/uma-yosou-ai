@@ -64,7 +64,7 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
     }
     assert.equal(result["テスト勝馬"].resultStatus,"finished","normal finisher status");
     assert.equal(result["テスト勝馬"].excluded,false,"normal finisher must not be excluded");
-    const multiCellHtml="<html><table><tr><td>4</td><td></td><td>4</td><td>除外</td><td><a href=\"/JRADB/accessU.html?CNAME=pw01dud102026100001/04\">セル位置違い除外馬</a></td><td></td></tr></table></html>";
+    const multiCellHtml="<html><table><tr><td></td><td></td><td>4</td><td><a href=\\"/JRADB/accessU.html?CNAME=pw01dud102026100001/04\\">セル位置違い除外馬</a> 除外</td></tr></table></html>";
     global.fetch=async()=>new Response(Buffer.from(multiCellHtml,"utf8"),{status:200,headers:{"content-type":"text/html"}});
     const multiResponse=await workerModule.default.fetch(new Request("https://worker.test/margins?cname=pw01sde0106202605041120261213/76"),{},{});
     const multiPayload=await multiResponse.json();
