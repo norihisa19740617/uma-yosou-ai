@@ -1,0 +1,64 @@
+name: Verify 2026 Capella Stakes JRA history
+# Official NAR horse-name search now verifies lineage resolution and the pre-race history page.
+
+on:
+  push:
+    branches:
+      - "fix/capella-20261213-targeted-validation"
+    paths:
+      - "tests/capella-20261213-targeted.integration.cjs"
+      - "tests/nar-horse-search-probe.cjs"
+      - "tests/jra-profile-identity-fallback.test.cjs"
+      - "app.js"
+      - "cloudflare-worker/src/index.js"
+      - ".github/workflows/verify-capella-20261213.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capella-20261213-targeted-validation
+  cancel-in-progress: true
+
+jobs:
+  capella:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser DOM test dependency
+        run: npm init -y && npm install --no-save jsdom@26
+      - name: Check Capella test syntax
+        run: node --check tests/capella-20261213-targeted.integration.cjs
+      - name: Test strict pre-race history date cutoff
+        run: node tests/history-date-cutoff.test.cjs
+      - name: Check Worker syntax
+        run: node --check cloudflare-worker/src/index.js
+      - name: Test JRA mobile and desktop profile fallback
+        run: node tests/jra-profile-identity-fallback.test.cjs
+      - name: Verify Capella 16-runner official JRA history, margin, pace and corner data
+        run: node tests/capella-20261213-targeted.integration.cjs
+      - name: Inspect official NAR horse search form
+        run: node tests/nar-horse-search-probe.cjs
+
+# NAR history field inspection probe updated.
+
+# Trigger NAR field probe after prior run cancellation.
+
+# Run official NAR endpoint and app integration assertions.
+
+# Re-run after NAR parser syntax correction.
+
+# Re-run after correcting official NAR field positions.
+
+# Re-run after aligning parser with observed official NAR table cells.
+
+# Re-run full app import with official NAR history integration assertions.
+
+# Re-run after matching result rows by official horse profile ID.

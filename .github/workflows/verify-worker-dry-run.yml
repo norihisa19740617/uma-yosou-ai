@@ -1,0 +1,37 @@
+name: Verify Cloudflare Worker bundle without deployment
+
+on:
+  push:
+    branches:
+      - "fix/capella-20261213-targeted-validation"
+    paths:
+      - "wrangler.toml"
+      - "cloudflare-worker/**"
+      - "cloudflare-worker/wrangler.toml"
+      - ".github/workflows/verify-worker-dry-run.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uma-baba-api-worker-dry-run
+  cancel-in-progress: true
+
+jobs:
+  worker-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check cloudflare-worker/src/index.js
+      - name: Bundle using repository-root Wrangler config (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/uma-baba-api-root-dry-run --config wrangler.toml
+      - name: Bundle using cloudflare-worker Wrangler config (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/uma-baba-api-worker-dry-run --config cloudflare-worker/wrangler.toml

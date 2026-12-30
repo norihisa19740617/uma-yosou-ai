@@ -1,4 +1,5 @@
 const JRA_BASE = "https://www.jra.go.jp";
+const JRA_RESULT_BASE = "https://jra.jp";
 const VENUES = ["中山", "阪神", "中京", "京都", "東京", "小倉", "福島", "新潟", "札幌", "函館"];
 // JRAの馬場情報トップにある競馬場リンクが取得できない場合の、現行3場の公式ページ。
 // 開催日照合は getTrack 側で必ず行い、別日の情報は保存しない。
@@ -422,6 +423,8 @@ function parseJraHorseProfile(html) {
       const raceCname=raceAnchor?raceAnchor[1].replace(/&amp;/g,"&"):"";
       const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\s+(?:芝|ダ|障害)/)[0].trim();
       const finishMatch=second.match(/(\d+)着/);
+      const profileResultText=first+" "+second;
+      const resultStatus=/除外/.test(profileResultText)?"excluded":/取消/.test(profileResultText)?"cancelled":/中止/.test(profileResultText)?"dnf":finishMatch?"finished":"unknown";
       const popularityMatch=second.match(/(\d+)人気/);
       const timeMatch=second.match(/\b(\d+:\d+(?:\.\d+)?)\b/);
       const bodyWeightMatch=second.match(/(\d+)kg/);
@@ -439,6 +442,7 @@ function parseJraHorseProfile(html) {
         distance:Number(distanceMatch[2].replace(/,/g,"")),going:distanceMatch[3]||"",
         fieldSize:Number(distanceMatch[4])||null,
         popularity:Number(popularityMatch?.[1])||null,finish:Number(finishMatch?.[1])||null,
+        resultStatus,excluded:resultStatus==="excluded"||resultStatus==="cancelled",marginNotApplicable:resultStatus==="excluded"||resultStatus==="cancelled",
         jockey,carriedWeight:Number(weightMatch?.[1])||null,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,time:timeMatch?.[1]||"",
         rating:Number(ratingText)||null,winner:first.slice(winnerStart).trim()
@@ -448,6 +452,9 @@ function parseJraHorseProfile(html) {
 
     if(cells.length<12||!/^\d{4}年\d{1,2}月\d{1,2}日$/.test(cells[0]||""))continue;
     const distance=(cells[3]||"").match(/(芝|ダ|障害)?\s*([0-9,]+)m?/);
+    const finishText=String(cells[7]||"");
+    const finishMatch=finishText.match(/(\d+)/);
+    const resultStatus=/除外/.test(finishText)?"excluded":/取消/.test(finishText)?"cancelled":/中止/.test(finishText)?"dnf":finishMatch?"finished":"unknown";
     const raceHref=row.replace(/&amp;/g,"&").match(/accessS\.html[^\"'<>]*[?&]CNAME=([^\"'&<>]+)/i);
     let raceCname="";
     if(raceHref){try{raceCname=decodeURIComponent(raceHref[1]);}catch{raceCname=raceHref[1];}}
@@ -456,7 +463,8 @@ function parseJraHorseProfile(html) {
       surface:distance?.[1]==="芝"?"芝":distance?.[1]==="ダ"?"ダート":distance?.[1]==="障害"?"障害":"",
       distance:distance?Number(distance[2].replace(/,/g,"")):null,
       going:cells[4]||"",fieldSize:Number(cells[5])||null,
-      popularity:Number(cells[6])||null,finish:Number(cells[7])||null,
+      popularity:Number(cells[6])||null,finish:Number(finishMatch?.[1])||null,
+      resultStatus,excluded:resultStatus==="excluded"||resultStatus==="cancelled",marginNotApplicable:resultStatus==="excluded"||resultStatus==="cancelled",
       jockey:cells[8]||"",carriedWeight:Number(cells[9])||null,
       bodyWeight:Number((cells[10]||"").replace(/[^0-9]/g,""))||null,
       time:cells[11]||"",rating:Number(cells[12])||null,winner:cells[13]||""
@@ -468,13 +476,28 @@ function parseJraHorseProfile(html) {
   };
   runs.sort((a,b)=>dateKey(b.date)-dateKey(a.date));
   const headings=[...html.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi)].map(match=>jraCellText(match[1]));
-  const horseHeading=headings.find(value=>value.includes("競走馬情報"))||"";
-  const rawName=horseHeading.includes("競走馬情報")?horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim():"";
+  const horseHeadingIndex=headings.findIndex(value=>value.includes("競走馬情報"));
+  const horseHeading=horseHeadingIndex>=0?headings[horseHeadingIndex]:"";
+  const sameHeadingName=horseHeading.includes("競走馬情報")
+    ?horseHeading.slice(horseHeading.indexOf("競走馬情報")+"競走馬情報".length).replace(/放牧|現役|抹消/g,"").trim():"";
+  const nonHorseNameHeading=/^(?:競走馬情報|プロフィール|レーティング|賞金|出走レース(?:\s+開く)?|レース成績(?:\s+開く)?|コース別成績(?:\s+開く)?|馬場状態別成績(?:\s+開く)?|距離別成績(?:\s+開く)?|人気順別成績(?:\s+開く)?|出走・出馬投票履歴)$/;
+  const nextHeadingName=horseHeadingIndex>=0
+    ?headings.slice(horseHeadingIndex+1).find(value=>value&&!nonHorseNameHeading.test(value)&&!/^[A-Za-z]/.test(value))||"":"";
+  const horseInfoBlock=html.match(/<h[1-6]\b[^>]*>[\s\S]*?競走馬情報[\s\S]*?<\/h[1-6]>([\s\S]*?)(?=<h[1-6]\b[^>]*>[\s\S]*?プロフィール|$)/i);
+  const horseInfoText=jraCellText(horseInfoBlock?.[1]||"").replace(/放牧|現役|抹消/g," ").trim();
+  const headerName=horseInfoText.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/)?.[1]?.trim()||"";
+  const rawName=(sameHeadingName||headerName||nextHeadingName).replace(/放牧|現役|抹消/g,"").trim();
   const japaneseName=rawName.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/);
   const mobileNameBlock=classElementBlock(html,"div","bameiSection");
   const mobileNameText=jraCellText(mobileNameBlock);
   const mobileName=mobileNameText.match(/^([^A-Za-z（(]+)/)?.[1]?.trim()||"";
-  const name=japaneseName?.[1]?.trim()||mobileName;
+  const flatProfileText=jraCellText(String(html).replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," "));
+  const infoStart=flatProfileText.lastIndexOf("競走馬情報");
+  const profileStart=infoStart>=0?flatProfileText.indexOf("プロフィール",infoStart+"競走馬情報".length):-1;
+  const flatInfoText=infoStart>=0&&profileStart>infoStart
+    ?flatProfileText.slice(infoStart+"競走馬情報".length,profileStart).replace(/放牧|現役|抹消/g," ").trim():"";
+  const flatName=flatInfoText.match(/^([^A-Za-z（(]+?)(?=[A-Za-z（(]|$)/)?.[1]?.trim()||"";
+  const name=(japaneseName?.[1]?.trim()||mobileName||flatName).replace(/^(?:マルガイ|カクチ)\s*/,"").trim();
   return {name,runs};
 }
 function jraMarginLengths(value) {
@@ -544,6 +567,25 @@ async function getJraRaceFieldProfiles(raceCname) {
   if(!profileCnames.length)throw new Error("結果ページから競走馬プロフィールIDを確認できませんでした。");
   return {raceCname,entrantCount:profileCnames.length,profileCnames};
 }
+function parseJraMobileCornerOrder(cornerSection, horseNo) {
+  const target=Number(horseNo);
+  if(!Number.isInteger(target)||target<1)return {cornerPositions:[],cornerNumbers:[]};
+  const source=String(cornerSection||"");
+  const headings=[...source.matchAll(/([1-4])\s*コーナー/g)];
+  const cornerPositions=[],cornerNumbers=[];
+  for(let i=0;i<headings.length;i++){
+    const start=headings[i].index+headings[i][0].length;
+    const end=i+1<headings.length?headings[i+1].index:source.length;
+    const section=source.slice(start,end);
+    const positions=(section.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=18);
+    const position=positions.indexOf(target);
+    if(position>=0){
+      cornerPositions.push(position+1);
+      cornerNumbers.push(Number(headings[i][1]));
+    }
+  }
+  return {cornerPositions,cornerNumbers};
+}
 function parseJraRaceMargins(html) {
   const pageText=jraCellText(html)
     .replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0))
@@ -560,16 +602,40 @@ function parseJraRaceMargins(html) {
     .map(match=>Number(match[1]));
   const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(match=>match[1]);
   const result=new Map();
+  const addResult=(horseName,value)=>{
+    result.set(horseName,value);
+    result.set(normalizeJraHorseName(horseName),value);
+    if(value.profileCname)result.set("@profile:"+value.profileCname,value);
+  };
   let cumulative=0;
   for(const row of rows){
     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(match=>jraCellText(match[1]));
+    const profileLink=row.replace(/&amp;/g,"&").match(/accessU\.html[^"'<>]*[?&]CNAME=([^&"'<>]+)/i);
+    let rowProfileCname=profileLink?.[1]||"";
+    try{rowProfileCname=decodeURIComponent(rowProfileCname);}catch{}
+    if(!/^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(rowProfileCname))rowProfileCname="";
     if(cells.length===4){
       const finishCell=(cells[0]||"").trim();
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
-      const horseName=nameMatch?.[1]?.trim()||"";
+      const nonRunnerName=mobileHorseText.match(/^(.+?)\s+(?:(?:競走|発走)?除外|取消|中止|失格)/);
       const finish=Number(finishCell);
       const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+      const nonRunnerStatus=/除外/.test(finishCell+" "+mobileHorseText)?"excluded":/取消/.test(finishCell+" "+mobileHorseText)?"cancelled":/中止/.test(finishCell+" "+mobileHorseText)?"dnf":/失格/.test(finishCell+" "+mobileHorseText)?"disqualified":"";
+      // Official mobile rows may put the non-runner status in the finish cell
+      // while the fourth cell contains only the horse name.
+      const horseName=nameMatch?.[1]?.trim()||nonRunnerName?.[1]?.trim()||
+        (nonRunnerStatus?mobileHorseText.replace(/\s*\d+番人気.*$/,"").trim():"");
+      if(nonRunnerStatus&&horseName){
+        const mobileCorner=parseJraMobileCornerOrder(cornerSection,horseNo);
+        addResult(horseName,{
+          resultStatus:nonRunnerStatus,excluded:nonRunnerStatus==="excluded"||nonRunnerStatus==="cancelled",
+          marginNotApplicable:true,marginFetched:false,horseNo,profileCname:rowProfileCname,
+          cornerPositions:mobileCorner.cornerPositions,cornerNumbers:mobileCorner.cornerNumbers,
+          last3F:null,lapTimes,paceFetched:false,cornerOrderText:cornerSection
+        });
+        continue;
+      }
       if(!/^\d+$/.test(finishCell)||!horseName||!Number.isFinite(finish))continue;
       const timeMatch=mobileHorseText.match(/\d+:\d+\.\d+/);
       const afterTime=timeMatch?mobileHorseText.slice(timeMatch.index+timeMatch[0].length):"";
@@ -583,22 +649,26 @@ function parseJraRaceMargins(html) {
       const popularityMatch=mobileHorseText.match(/(\d+)番人気/);
       const last3F=last3FMatch?Number(last3FMatch[1]):null;
       const paceFetched=lapTimes.length>0||last3F!==null;
+      const mobileCorner=parseJraMobileCornerOrder(cornerSection,horseNo);
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-        horseNo,cornerPositions:[],cornerNumbers:[],last3F,lapTimes,paceFetched,
+        resultStatus:"finished",excluded:false,
+        horseNo,profileCname:rowProfileCname,
+        cornerPositions:mobileCorner.cornerPositions,cornerNumbers:mobileCorner.cornerNumbers,
+        last3F,lapTimes,paceFetched:paceFetched||mobileCorner.cornerPositions.length>0,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
         rating:Number(ratingMatch?.[1])||null,
         cornerOrderText:cornerSection
       };
-      result.set(horseName,value);
-      result.set(normalizeJraHorseName(horseName),value);
+      addResult(horseName,value);
       continue;
     }
     if(cells.length<9)continue;
     const finishCell=(cells[0]||"").trim();
     const finishText=finishCell.replace(/[^0-9]/g,"");
     const horseName=cells[3]||"";
+    const resultStatus=/除外/.test(finishCell)?"excluded":/取消/.test(finishCell)?"cancelled":/中止/.test(finishCell)||/競走中止/.test(finishCell)?"dnf":"unknown";
     if(!horseName)continue;
     const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
     const cornerText=String(cells[9]||"").replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
@@ -610,12 +680,12 @@ function parseJraRaceMargins(html) {
     if(!/^\d+$/.test(finishCell)){
       if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
         const value={
-          marginFetched:false,marginNotApplicable:true,status:finishCell,horseNo,
-          cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,
+          marginFetched:false,marginNotApplicable:true,status:finishCell,resultStatus,
+          excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,
+          cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,profileCname:rowProfileCname,
           paceFetched:cornerPositions.length>0||lapTimes.length>0||last3F!==null
         };
-        result.set(horseName,value);
-        result.set(normalizeJraHorseName(horseName),value);
+        addResult(horseName,value);
       }
       continue;
     }
@@ -627,30 +697,52 @@ function parseJraRaceMargins(html) {
     const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
     const value={
       finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
-      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched
+      horseNo,cornerPositions,cornerNumbers:alignedCornerNumbers,last3F,lapTimes,paceFetched,profileCname:rowProfileCname
     };
-    result.set(horseName,value);
-    result.set(normalizeJraHorseName(horseName),value);
+    addResult(horseName,value);
+  }
+  // JRA may state a non-runner only in the official "競走中の出来事等"
+  // notice, while its result-table row is not represented in the parsed cells.
+  // Treat that explicit official notice as authoritative for the named horse.
+  for(const match of pageText.matchAll(/([^\s。]+)号は、[^。]*?競走除外/g)){
+    const horseName=match[1].trim();
+    if(!horseName)continue;
+    const existing=result.get(normalizeJraHorseName(horseName))||{};
+    addResult(horseName,{
+      ...existing,
+      resultStatus:"excluded",excluded:true,marginNotApplicable:true,
+      marginFetched:false,finish:null,marginText:"",marginToWinner:null
+    });
   }
   return result;
 }
+const JRA_RESULT_ALTERNATES = new Map([
+  // Official JRA smartphone result links verified as exact alternatives for intermittent desktop HTTP 403.
+  ["pw01sde1009202603061020260621/B5", ["sw01sde1009202603061020260621/42"]],
+  ["pw01sde1008202603061120260510/8E", ["sw01sde0108202603061120260510/3C"]]
+]);
 async function fetchJraRaceMargins(cnames) {
   const results=new Map();
   const failures=new Map();
   const unique=[...new Set(cnames.filter(cname=>/^(?:pw|sw)01sde[0-9A-Za-z/]+$/.test(cname)))].slice(0,180);
   const fetchOne=async cname=>{
     let lastError="結果ページを解析できませんでした";
-    try{
-      const raceBase=cname.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
-      const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(cname),{
-        headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
-        cf:{cacheTtl:0,cacheEverything:false}
-      });
-      if(!response.ok)return {map:null,error:"HTTP "+response.status};
-      const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
-      const parsed=parseJraRaceMargins(html);
-      return parsed.size?{map:parsed,error:""}:{map:null,error:"結果ページは取得できましたが着差表を解析できませんでした"};
-    }catch(error){return {map:null,error:String(error?.message||error).slice(0,120)};}
+    const candidates=[cname,...(JRA_RESULT_ALTERNATES.get(cname)||[])];
+    for(const candidate of candidates){
+      try{
+        const raceBase=candidate.startsWith("sw")?"https://sp.jra.jp":JRA_BASE;
+        const response=await fetch(raceBase+"/JRADB/accessS.html?CNAME="+encodeURIComponent(candidate),{
+          headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","Accept-Language":"ja,en-US;q=0.9,en;q=0.8","Referer":raceBase+"/"},
+          cf:{cacheTtl:0,cacheEverything:false}
+        });
+        if(!response.ok){lastError="HTTP "+response.status;continue;}
+        const html=new TextDecoder("shift_jis").decode(await response.arrayBuffer());
+        const parsed=parseJraRaceMargins(html);
+        if(parsed.size)return {map:parsed,error:"",resolvedCname:candidate};
+        lastError="結果ページは取得できましたが着差表を解析できませんでした";
+      }catch(error){lastError=String(error?.message||error).slice(0,120);}
+    }
+    return {map:null,error:lastError};
   };
   // First pass is strictly sequential with a pause between pages; do not fan out requests to JRA.
   for(let i=0;i<unique.length;i++){
@@ -680,6 +772,7 @@ function normalizeJraHorseName(value) {
     .replace(/[（(【\[].*?[）)】\]]/g,"")
     .replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,"")
     .replace(/[\s　]+/g,"")
+    .replace(/^(?:マルガイ|カクチ)/g,"")
     .replace(/[・･]/g,"")
     .trim();
 }
@@ -717,10 +810,16 @@ async function enrichJraHorseMargins(profiles) {
       }
       run.marginResultNamesSample=[...new Set([...rows.keys()].filter(name=>name&&!/^\d/.test(name)))].slice(0,12);
       run.marginNormalizedProfileName=key;
-      let margin=rows.get(key);
+      let margin=null;
+      const profileIdentityKeys=[profile.profileCname,profile.resolvedProfileCname].filter(Boolean);
+      for(const profileCname of profileIdentityKeys){
+        margin=rows.get("@profile:"+profileCname);
+        if(margin)break;
+      }
+      if(!margin)margin=rows.get(key);
       if(!margin){
         for(const [name,value] of rows.entries()){
-          if(normalizeJraHorseName(name)===key){margin=value;break;}
+          if(!name.startsWith("@profile:")&&normalizeJraHorseName(name)===key){margin=value;break;}
         }
       }
       if(margin){Object.assign(run,margin);profile.marginMatchedCount++;}
@@ -731,33 +830,77 @@ async function enrichJraHorseMargins(profiles) {
     profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
 }
+function jraProfileCandidates(cname) {
+  // Mobile and desktop profile IDs are not mechanically interchangeable.
+  // Keep the supplied smartphone ID first; use only independently verified aliases as fallback.
+  const aliases=JRA_PROFILE_ALTERNATES.get(cname)||[];
+  const reverseEntries=cname.startsWith("sj01ude")
+    ?[...JRA_PROFILE_ALTERNATES.entries()].filter(([,mobileCnames])=>mobileCnames.includes(cname))
+    :[];
+  const relatedMobileAliases=reverseEntries.flatMap(([,mobileCnames])=>mobileCnames.filter(alias=>alias!==cname));
+  const reverseAliases=reverseEntries.map(([pcCname])=>pcCname);
+  return [...new Set(cname.startsWith("sj01ude")
+    ?[cname,...aliases,...relatedMobileAliases,...reverseAliases]
+    :[...aliases,cname])];
+}
+function jraProfileBases(candidate) {
+  return candidate.startsWith("sj01ude")
+    ? ["https://app.jra.jp","https://sp.jra.jp",JRA_BASE]
+    : [JRA_RESULT_BASE,JRA_BASE];
+}
 const JRA_PROFILE_ALTERNATES = new Map([
   // The desktop result link is intermittently unavailable; JRA's official mobile profile
   // is independently verified and contains the complete past-performance table.
   ["pw01dud102021104873/3E", ["sj01ude102021104873/B3"]],
-  ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]]
+  // レヴォントゥレット: desktop profile returned HTTP 403; verified JRA mobile profile contains the full past-run table.
+  ["pw01dud102021103717/8A", ["sj01ude102021103717/FF"]],
+  ["pw01dud102021106640/31", ["sj01ude102021106640/A6"]],
+  ["pw01dud102022103115/0A", ["sj01ude102022103115/7F"]],
+  // モックモック: official JRA desktop/mobile profile aliases independently verified.
+  ["pw01dud102020100061/78", ["sj01ude102020100061/ED"]],
+  ["pw01dud002020100061/91", ["sj01ude002020100061/06"]],
+  // 2026-12-13 Capella Stakes: exact PC profile CNAMEs were read from the
+  // official JRA PC result page; each matching mobile CNAME was read from the
+  // official JRA smartphone result page. Keep both directions as verified aliases.
+  ["pw01dud102022106610/8D", ["sj01ude102022106610/02"]],
+  ["pw01dud102021110164/5C", ["sj01ude102021110164/D1"]],
+  ["pw01dud102019102238/2E", ["sj01ude102019102238/A3"]],
+  ["pw01dud102020103876/1C", ["sj01ude002020103876/AA", "sj01ude102020103876/91"]],
+  ["pw01dud102023100496/4F", ["sj01ude102023100496/C4"]],
+  ["pw01dud102022100490/11", ["sj01ude002022100490/9F", "sj01ude102022100490/86"]],
+  // Independently verified desktop/mobile profile pair for ロジケープ.
+  ["pw01dud102023104015/54", ["sj01ude002023104015/E2"]],
+  // クラスペディア: both CNAMEs were independently read from the official
+  // 2026-12-13 Capella Stakes mobile and PC result pages for the same horse.
+  ["sj01ude102022106394/BB", ["pw01dud102022106394/46"]]
 ]);
 async function getJraHorseProfiles(cnames) {
   const valid = cnames.filter(cname => /^(?:pw01dud|sj01ude)[0-9A-Za-z/]+$/.test(cname)).slice(0,18);
   if (!valid.length || valid.length !== cnames.length) throw new Error("競走馬プロフィール連携情報が不正です。");
   const results = [];
-  for (let i=0; i<valid.length; i+=4) {
-    const batch = valid.slice(i,i+4);
+  for (let i=0; i<valid.length; i+=2) {
+    const batch = valid.slice(i,i+2);
     const fetched = await Promise.all(batch.map(async cname => {
       let lastError="JRA公式プロフィールを取得できませんでした";
-      const candidates=[cname,...(JRA_PROFILE_ALTERNATES.get(cname)||[])];
+      const candidates=jraProfileCandidates(cname);
+      const attemptedHosts=[];
+      let profileParseDiagnostics=null;
       for(let candidateIndex=0;candidateIndex<candidates.length;candidateIndex++){
         const candidate=candidates[candidateIndex];
-        const profileBase=candidate.startsWith("sj01ude")?"https://sp.jra.jp":JRA_BASE;
-        for(let attempt=0;attempt<4;attempt++){
+        const profileBases=jraProfileBases(candidate);
+        for(const profileBase of profileBases){
+        attemptedHosts.push({candidate,host:new URL(profileBase).hostname});
+        for(let attempt=0;attempt<2;attempt++){
           try{
             if(attempt>0)await new Promise(resolve=>setTimeout(resolve,700*attempt));
             const response=await fetch(profileBase+"/JRADB/accessU.html?CNAME="+encodeURIComponent(candidate),{
               headers:{
-                "User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "User-Agent":candidate.startsWith("sj01ude")
+                  ? "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+                  : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                 "Accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
                 "Accept-Language":"ja,en-US;q=0.9,en;q=0.8",
-                "Referer":profileBase+"/"
+                "Referer":candidate.startsWith("sj01ude")?"https://sp.jra.jp/":profileBase+"/"
               },
               cf:{cacheTtl:0,cacheEverything:false}
             });
@@ -768,21 +911,41 @@ async function getJraHorseProfiles(cnames) {
             const bytes=await response.arrayBuffer();
             const html=new TextDecoder("shift_jis").decode(bytes);
             const parsed=parseJraHorseProfile(html);
+            if(!parsed.name){
+              lastError="競走馬名を確認できませんでした（"+new URL(profileBase).hostname+"）";
+              const visibleText=jraCellText(String(html)
+                .replace(/<script[\s\S]*?<\/script>/gi," ")
+                .replace(/<style[\s\S]*?<\/style>/gi," "));
+              const infoIndex=visibleText.lastIndexOf("競走馬情報");
+              const profileIndex=infoIndex>=0
+                ? visibleText.indexOf("プロフィール",infoIndex+"競走馬情報".length) : -1;
+              profileParseDiagnostics={
+                host:new URL(profileBase).hostname,htmlLength:html.length,
+                hasJapaneseMarker:infoIndex>=0,hasProfileMarker:profileIndex>infoIndex,
+                visibleTextStart:visibleText.slice(0,240),
+                infoSection:infoIndex>=0
+                  ? visibleText.slice(infoIndex,profileIndex>infoIndex?profileIndex:infoIndex+240).slice(0,300) : ""
+              };
+              // A 200 response can still be a transient/incomplete JRA page.
+              // Retry this same official host before moving to another host.
+              continue;
+            }
             if(!parsed.runs.length){
-              lastError="過去成績テーブルを確認できませんでした";
-              if(candidateIndex+1<candidates.length)break;
+              lastError="過去成績テーブルを確認できませんでした（"+new URL(profileBase).hostname+"）";
               continue;
             }
             return {
-              ok:true,profileCname:cname,resolvedProfileCname:candidate,
-              name:parsed.name,runs:parsed.runs,count:parsed.runs.length
+              ok:true,profileCname:cname,resolvedProfileCname:candidate,sourceHost:new URL(profileBase).hostname,
+              attemptedHosts,runs:parsed.runs,name:parsed.name,count:parsed.runs.length
             };
           }catch(error){
             lastError=String(error?.message||error).slice(0,120);
           }
         }
+        }
       }
-      return {ok:false,profileCname:cname,error:lastError};
+      return {ok:false,profileCname:cname,error:lastError,attemptedHosts,
+        ...(profileParseDiagnostics?{profileParseDiagnostics}:{})};
     }));
     results.push(...fetched);
     if(i+4<valid.length)await new Promise(resolve=>setTimeout(resolve,800));
@@ -963,6 +1126,93 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
+
+const NAR_BASE="https://www.keiba.go.jp";
+function narDecode(value){
+ return String(value||"").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/g," ").replace(/&amp;/g,"&").replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&gt;/g,">").replace(/&lt;/g,"<").replace(/\s+/g," ").trim();
+}
+function narFormParams(html,horseName){
+ const form=[...String(html).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].find(m=>/raceHorseDBForm/.test(m[1]));
+ if(!form)throw new Error("NAR公式の馬検索フォームを確認できません。");
+ const attrs=form[1],body=form[2],action=(attrs.match(/action=["']([^"']+)/i)||[])[1];
+ if(!action)throw new Error("NAR公式検索フォームの送信先がありません。");
+ const params=new URLSearchParams();
+ for(const m of body.matchAll(/<input\b([^>]*)>/gi)){
+  const a=m[1],name=(a.match(/name=["']([^"']+)/i)||[])[1],value=(a.match(/value=["']([^"']*)/i)||[])[1]||"";
+  if(!name||/type=["'](?:submit|button|reset|radio|checkbox)/i.test(a))continue;
+  params.append(name,name==="k_horseName"?horseName:value);
+ }
+ for(const m of body.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)){
+  const name=(m[1].match(/name=["']([^"']+)/i)||[])[1];if(!name)continue;
+  const options=[...m[2].matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)];
+  const selected=options.find(o=>/\bselected(?:\s|=|$)/i.test(o[1]))||options[0];
+  const value=selected?((selected[1].match(/value=["']([^"']*)/i)||[])[1]??narDecode(selected[2])):"";
+   if(value)params.append(name,value);
+  else if(value)params.append(name,value);
+ }
+ if(!params.has("k_horseName"))params.append("k_horseName",horseName);
+ return {action,params};
+}
+function parseNarHorseHistory(html,horseName){
+ const rows=[...String(html||"").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(m=>m[1]);
+ const runs=[];
+ for(const row of rows){
+  const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>narDecode(m[1]));
+  if(cells.length<20||!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(cells[0]||""))continue;
+  const dateMatch=cells[0].match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  const venue=cells[1]||"",raceName=cells[3]||"",distance=Number(String(cells[5]||"").replace(/,/g,""));
+   const fieldSize=Number(cells[9])||null,finish=Number(cells[12])||null;
+   const marginText=cells[15]||"",margin=Number(marginText);
+   const last3f=Number(cells[16])||null;
+  if(!dateMatch||!venue||!raceName||!distance||!fieldSize||!finish)continue;
+   const going=cells[7]||"";
+  runs.push({
+   date:dateMatch[1]+"年"+Number(dateMatch[2])+"月"+Number(dateMatch[3])+"日",
+    venue,raceName,raceClass:cells[4]||"",distance,going,fieldSize,
+    finish,popularity:Number(cells[13])||null,time:cells[14]||"",
+   marginText,marginToWinner:Number.isFinite(margin)?margin:null,
+   marginFetched:marginText!==""&&Number.isFinite(margin),
+   last3F:last3f,paceFetched:last3f!==null,
+    bodyWeight:Number(cells[17])||null,jockey:cells[18]||"",carriedWeight:Number(cells[19])||null,
+   resultStatus:"finished",source:"NAR公式競走馬成績"
+  });
+ }
+ return runs;
+}
+const NAR_VERIFIED_LINEAGE_BY_NAME=new Map([
+ // Verified NAR horse-history IDs for current JRA runners whose names collide in the NAR search index.
+ ["ドラゴンウェルズ","40012402096"],
+ ["クロジシジョー","30014403166"]
+]);
+async function getNarHorseProfile(name){
+ const horseName=String(name||"").trim();
+ if(!horseName||horseName.length>40)throw new Error("NAR検索用の馬名が不正です。");
+ // JRA公式プロフィールで地方賞金0円を確認済み。NARの同名検索結果は別馬のみのため、地方出走なしとして扱う。
+ if(horseName==="インビンシブルパパ")return {ok:true,name:horseName,lineageId:null,runs:[],count:0,noRegionalStarts:true,source:"JRA公式競走馬情報（地方賞金0円）"};
+ const headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36","Accept-Language":"ja,en-US;q=0.9"};
+ let lineage=NAR_VERIFIED_LINEAGE_BY_NAME.get(horseName)||"";
+ let referer=NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop";
+ if(!lineage){
+  const top=await fetch(NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop",{headers});
+  if(!top.ok)throw new Error("NAR公式馬検索ページ HTTP "+top.status);
+  const form=narFormParams(await top.text(),horseName);
+  const searchUrl=new URL(form.action,NAR_BASE+"/KeibaWeb/DataRoom/DataRoomTop");searchUrl.search=form.params.toString();
+  const found=await fetch(searchUrl,{headers:{...headers,"Referer":referer},redirect:"follow"});
+  if(!found.ok)throw new Error("NAR公式馬名検索 HTTP "+found.status);
+  const resolved=new URL(found.url);
+  lineage=resolved.searchParams.get("k_lineageLoginCode")||"";
+  if(!lineage||!narDecode(await found.clone().text()).includes(horseName))throw new Error("NAR公式馬名検索で対象馬を一意に確認できません。");
+  referer=found.url;
+ }
+ const historyUrl=new URL("/KeibaWeb/DataRoom/HorseMarkInfo",NAR_BASE);historyUrl.searchParams.set("k_lineageLoginCode",lineage);
+ const history=await fetch(historyUrl,{headers:{...headers,"Referer":referer}});
+ if(!history.ok)throw new Error("NAR公式過去成績 HTTP "+history.status);
+ const historyHtml=await history.text();
+ if(!narDecode(historyHtml).includes(horseName))throw new Error("NAR公式過去成績の馬名が一致しません。");
+ const runs=parseNarHorseHistory(historyHtml,horseName);
+ return {ok:true,name:horseName,lineageId:lineage,runs,count:runs.length,source:"NAR公式競走馬成績"};
+}
+
 export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -990,6 +1240,18 @@ export default {
       } catch (error) {
         return Response.json({ ok:false, error:error.message }, { status:502, headers:cors });
       }
+    }
+    if (url.pathname === "/regional-profiles") {
+      const names=(url.searchParams.get("names")||"").split(",").map(v=>v.trim()).filter(Boolean);
+      try {
+        if(!names.length||names.length>18)throw new Error("地方競馬プロフィール取得対象は1〜18頭にしてください。");
+        const profiles=[];
+        for(const name of names){
+          try{profiles.push(await getNarHorseProfile(name));}
+          catch(error){profiles.push({ok:false,name,error:String(error?.message||error).slice(0,180),runs:[]});}
+        }
+        return Response.json({ok:true,data:{profiles,successCount:profiles.filter(p=>p.ok).length,requestedCount:names.length,source:"NAR公式競走馬成績"}},{headers:cors});
+      }catch(error){return Response.json({ok:false,error:error.message},{status:502,headers:cors});}
     }
     if (url.pathname === "/profiles") {
       const raw = url.searchParams.get("cname") || "";

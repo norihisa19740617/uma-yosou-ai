@@ -1957,34 +1957,103 @@ function runGoingBacktest(){
 
 
 
+function isPriorRaceDate(value,targetDateKey){
+ const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+ const runDateKey=match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
+ return Number.isFinite(targetDateKey)&&targetDateKey>0&&runDateKey>0&&runDateKey<targetDateKey;
+}
+
 async function fetchJraHorseProfiles() {
  const button=$('fetchJraProfiles'), status=$('jraProfileStatus');
  if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
  const targets=horses.filter(h=>h.jraProfileCname);
- if(!targets.length){status.textContent='JRA公式プロフィール連携情報がありません。出馬表を再取得して登録してください。';return;}
- if(targets.length!==horses.length){
-  status.textContent='プロフィール連携情報がある馬は '+targets.length+'/'+horses.length+'頭です。不足があるため今回は取得しません。出馬表を再取得してください。';
-  return;
- }
- button.disabled=true; status.textContent='JRA公式から '+targets.length+'頭の過去成績を取得しています…';
+ const raceDateValue=String($('raceDate')?.value||'');
+ const raceDateMatch=raceDateValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ const targetDateKey=raceDateMatch?Number(raceDateMatch[1])*10000+Number(raceDateMatch[2])*100+Number(raceDateMatch[3]):0;
+ if(!targetDateKey){status.textContent='予想対象日を設定してから過去成績を取得してください。対象日が不明な状態では履歴を採点に使用しません。';return;}
+ if(!horses.length){status.textContent='先に出馬表を登録してください。';return;}
+ if(!targets.length){status.textContent='JRA公式プロフィール連携情報がありません。出馬表を再取得してください。';return;}
+ if(targets.length!==horses.length){status.textContent='JRA公式プロフィール連携情報がある馬は '+targets.length+'/'+horses.length+'頭です。不足があるため今回は取得しません。出馬表を再取得してください。';return;}
+ button.disabled=true; status.textContent='JRA・地方競馬の公式過去成績を取得しています…';
  try{
-  const query=new URLSearchParams({cname:targets.map(h=>h.jraProfileCname).join(',')});
-  const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
-  const response=await fetch(url,{cache:'no-store'});
-  const result=await response.json();
-  if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
-  const profiles=result.data.profiles;
+  let profiles=[];
+  // Workerへの一括要求を避け、2頭ずつ公式プロフィールを取得する。
+  for(let i=0;i<targets.length;i+=2){
+   const batch=targets.slice(i,i+2);
+   const query=new URLSearchParams({cname:batch.map(h=>h.jraProfileCname).join(',')});
+   const url='https://uma-baba-api.norihisa-19740617.workers.dev/profiles?'+query.toString()+'&_='+Date.now();
+   const response=await fetch(url,{cache:'no-store'});
+   const result=await response.json();
+   if(!response.ok||!result.ok||!result.data||!Array.isArray(result.data.profiles))throw new Error(result.error||'JRA公式プロフィールを取得できませんでした。');
+   profiles.push(...result.data.profiles);
+   if(i+batch.length<targets.length)await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  // JRA公式プロフィールの履歴は予想対象日より前だけを採点対象にする。
+  const jraRunDateKey=value=>{
+   const match=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);
+   return match?Number(match[1])*10000+Number(match[2])*100+Number(match[3]):0;
+  };
+  profiles.forEach(profile=>{
+   if(profile.ok&&Array.isArray(profile.runs)){
+    profile.runs=profile.runs.filter(run=>isPriorRaceDate(run.date,targetDateKey));
+    profile.runs.sort((a,b)=>jraRunDateKey(b.date)-jraRunDateKey(a.date));
+   }
+  });
+  const normalizeJraProfileHorseName=value=>String(value||'').normalize('NFKC').replace(/^(?:マルガイ|カクチ|マルチ)\\s*/,'').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
   let success=0;
   profiles.forEach(profile=>{
    if(!profile.ok||!Array.isArray(profile.runs))return;
    const horse=horses.find(h=>h.jraProfileCname===profile.profileCname);
    if(!horse)return;
+   if(normalizeJraProfileHorseName(horse.name)!==normalizeJraProfileHorseName(profile.name)){
+    profile.ok=false;
+    profile.error='出馬表とJRA公式プロフィールの馬名が一致しません（'+horse.name+' / '+(profile.name||'未確認')+'）';
+    return;
+   }
    horse.jraPastRuns=profile.runs;
    horse.jraProfileFetchedAt=new Date().toISOString();
    success++;
   });
+  // NAR公式履歴を馬名から取得し、JRA履歴と重複を除いて採点用の共通履歴へ統合する。
+  let regionalSuccess=0,regionalRunAdded=0,regionalErrors=[];
+  try{
+   const names=horses.map(h=>String(h.name||'').trim()).filter(Boolean);
+   if(names.length){
+    const regionalQuery=new URLSearchParams({names:names.join(',')});
+    const regionalUrl='https://uma-baba-api.norihisa-19740617.workers.dev/regional-profiles?'+regionalQuery.toString()+'&_='+Date.now();
+    const regionalResponse=await fetch(regionalUrl,{cache:'no-store'});
+    const regionalData=await regionalResponse.json();
+    if(!regionalResponse.ok||!regionalData.ok||!Array.isArray(regionalData.data?.profiles))throw new Error(regionalData.error||'NAR公式プロフィールを取得できませんでした。');
+    const normalizeRegionalName=value=>String(value||'').normalize('NFKC').replace(/[（(【\[].*?[）)】\]]/g,'').replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
+    const runDateKey=value=>{const m=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
+    regionalData.data.profiles.forEach(profile=>{
+     if(!profile.ok||!Array.isArray(profile.runs)) {if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
+     const horse=horses.find(h=>normalizeRegionalName(h.name)===normalizeRegionalName(profile.name));
+     if(!horse)return;
+     const priorRuns=profile.runs.filter(run=>isPriorRaceDate(run.date,targetDateKey));
+     const merged=new Map();
+     (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
+      const existingDateKey=runDateKey(run.date);
+      // 既存保存データにも対象レース当日以降の履歴が残っている場合があるため、統合前に除外する。
+      if(!isPriorRaceDate(run.date,targetDateKey))return;
+      const key=[run.date,run.venue,run.raceName,run.distance].join('|');
+      merged.set(key,run);
+     });
+     priorRuns.forEach(run=>{
+      const key=[run.date,run.venue,run.raceName,run.distance].join('|');
+      if(merged.has(key)){
+       const existing=merged.get(key);
+       merged.set(key,{...run,...existing,source:existing.source||run.source});
+      }else{merged.set(key,run);regionalRunAdded++;}
+     });
+     horse.jraPastRuns=[...merged.values()].sort((a,b)=>runDateKey(b.date)-runDateKey(a.date));
+     horse.regionalProfileFetchedAt=new Date().toISOString();
+     regionalSuccess++;
+    });
+   }
+  }catch(error){regionalErrors.push(String(error?.message||error));}
   const cnameSet=new Set();
-  profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).slice(0,15).forEach(run=>{if(run.raceCname)cnameSet.add(run.raceCname);}));
+  profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach(run=>cnameSet.add(run.raceCname)));
   const raceCnames=[...cnameSet], marginResults={}, marginFailures={};
   // 過去レース結果（着差・コーナー情報）を端末内に保存し、再取得を抑える。
   const raceCacheKey='uma_jra_race_data_cache_v1';
@@ -2020,16 +2089,16 @@ async function fetchJraHorseProfiles() {
    const cacheEntries=Object.entries(raceCache).slice(-400);
    localStorage.setItem(raceCacheKey,JSON.stringify({version:1,updatedAt:new Date().toISOString(),races:Object.fromEntries(cacheEntries)}));
   }catch{ /* キャッシュ保存に失敗しても今回の取得結果は利用する */ }
-  const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+  const normalizeHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/^(?:マルガイ|カクチ)/g,'').replace(/[・･]/g,'').trim();
   const pageCount=Object.keys(marginResults).length;
-  const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name))).slice(0,5);
+  const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)&&!name.startsWith('@profile:'))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
    const key=normalizeHorseName(profile.name);
-   profile.marginCnameCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname).length;
-   profile.paceTargetCount=(profile.runs||[]).slice(0,15).filter(run=>run.raceCname).length;
+   profile.marginCnameCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).length;
+   profile.paceTargetCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).length;
    profile.paceMatchedCount=0;
    profile.marginPageCount=pageCount;
-   profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)).map(normalizeHorseName)).size,0);
+   profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)&&!name.startsWith('@profile:')).map(normalizeHorseName)).size,0);
    profile.marginProfileName=profile.name||'';
    profile.marginResultNameSample=resultNameSample;
    profile.marginNormalizedProfileName=key;
@@ -2038,7 +2107,7 @@ async function fetchJraHorseProfiles() {
    profile.marginFetchFailureSamples=[];
    profile.marginUnmatchedRuns=[];
    profile.paceFetchFailureCount=0;
-   (profile.runs||[]).slice(0,15).forEach((run,runIndex)=>{
+   (profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach((run,runIndex)=>{
     if(!run.raceCname)return;
     const rows=marginResults[run.raceCname];
     if(!rows){
@@ -2046,15 +2115,33 @@ async function fetchJraHorseProfiles() {
      if(runIndex<10){
       profile.marginFetchFailureCount++;
       if(profile.marginFetchFailureSamples.length<3)profile.marginFetchFailureSamples.push(reason);
-      profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,reason:'結果ページ未取得（'+reason+'）'});
+      profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,raceCname:run.raceCname||'',reason:'結果ページ未取得（'+reason+'）'});
      }else profile.paceFetchFailureCount++;
      return;
     }
     run.marginResultNamesSample=Object.keys(rows).filter(name=>name&&!/^\\d/.test(name)).slice(0,12);
     run.marginNormalizedProfileName=key;
-    let margin=rows[key];
+    let margin=null;
+    // JRA公式結果表の競走馬プロフィールIDを優先し、同名馬・表記差による誤照合を防ぐ。
+    const profileIdentityKeys=[profile.profileCname,profile.resolvedProfileCname].filter(Boolean);
+    for(const profileCname of profileIdentityKeys){
+     margin=rows['@profile:'+profileCname];
+     if(margin)break;
+    }
+    if(!margin)margin=rows[key];
     if(!margin){
-     for(const [name,value] of Object.entries(rows)){if(normalizeHorseName(name)===key){margin=value;break;}}
+     for(const [name,value] of Object.entries(rows)){
+      if(!name.startsWith('@profile:')&&normalizeHorseName(name)===key){margin=value;break;}
+     }
+    }
+    // 公式結果ページで判明した競走除外・取消をプロフィール履歴にも反映する。
+    // プロフィール表にステータスが出ない場合でも、公式結果の明示判定を優先する。
+    if(margin?.resultStatus==="excluded"||margin?.resultStatus==="cancelled"){
+     run.resultStatus=margin.resultStatus;
+     run.excluded=true;
+     run.marginNotApplicable=true;
+     run.marginFetched=false;
+     run.finish=null;
     }
     if(margin?.paceFetched===true){
      Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,cornerNumbers:margin.cornerNumbers,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
@@ -2064,11 +2151,11 @@ async function fetchJraHorseProfiles() {
     if(runIndex<10){
      if(margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin.status||'着差対象外';}
      else if(margin?.marginFetched){Object.assign(run,margin);profile.marginMatchedCount++;}
-     else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
+     else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,raceCname:run.raceCname||'',resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
     }else if(!margin?.paceFetched)profile.paceFetchFailureCount++;
    });
-   profile.marginTargetCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname&&!run.marginNotApplicable).length;
-   profile.marginNotApplicableCount=(profile.runs||[]).slice(0,10).filter(run=>run.marginNotApplicable).length;
+   profile.marginTargetCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).filter(run=>!run.marginNotApplicable).length;
+   profile.marginNotApplicableCount=(profile.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,10).filter(run=>run.marginNotApplicable).length;
    profile.marginFetchedCount=(profile.runs||[]).filter(run=>run.marginFetched).length;
    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
   });
@@ -2109,8 +2196,8 @@ async function fetchJraHorseProfiles() {
   let fieldRaceProcessed=0;
   for(let pass=0;pass<3;pass++){
    const fieldRaceCandidates=[...new Set([
-    ...[...archiveMap.values()].reverse().flatMap(h=>(h.jraPastRuns||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean)),
-    ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).slice(0,15).map(run=>run.raceCname).filter(Boolean))
+    ...[...archiveMap.values()].reverse().flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).map(run=>run.raceCname)),
+    ...profiles.filter(p=>p.ok).flatMap(p=>(p.runs||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).map(run=>run.raceCname))
    ])];
    const fieldRaceTargets=fieldRaceCandidates.filter(cname=>!fieldCache[cname]).slice(0,3);
    const discoveredProfileCnames=new Set();
@@ -2152,7 +2239,7 @@ async function fetchJraHorseProfiles() {
 
   // 以前の実行で追加済みの馬も含め、アーカイブ全体の未照合データを補完する。
   const archiveProfiles=[...archiveMap.values()].filter(h=>Array.isArray(h.jraPastRuns));
-  const archiveRaceCnames=[...new Set(archiveProfiles.flatMap(h=>h.jraPastRuns.slice(0,15).filter((run,index)=>{
+  const archiveRaceCnames=[...new Set(archiveProfiles.flatMap(h=>h.jraPastRuns.filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).filter((run,index)=>{
    const needsMargin=index<10&&run.marginFetched!==true&&run.marginNotApplicable!==true&&!run.marginResultNamesSample?.length;
    const needsPace=run.paceFetched!==true&&!run.marginResultNamesSample?.length;
    return needsMargin||needsPace;
@@ -2180,12 +2267,12 @@ async function fetchJraHorseProfiles() {
   try{
    localStorage.setItem(raceCacheKey,JSON.stringify({version:1,updatedAt:new Date().toISOString(),races:Object.fromEntries(Object.entries(raceCache).slice(-400))}));
   }catch{}
-  const normalizeArchiveHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+  const normalizeArchiveHorseName=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/(ブリンカー着用|チークピーシズ着用|シャドーロール着用|ホライゾネット着用|メンコ着用|リングハミ着用|クロス鼻革着用|舌を括る|舌括り着用)/g,'').replace(/[\\s　]+/g,'').replace(/^(?:マルガイ|カクチ)/g,'').replace(/[・･]/g,'').trim();
   let fieldEnrichedProfileCount=0;
   archiveProfiles.forEach(profile=>{
    const horseKey=normalizeArchiveHorseName(profile.name);
    let profileEnriched=false;
-   profile.jraPastRuns.slice(0,15).forEach((run,runIndex)=>{
+   profile.jraPastRuns.filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,15).forEach((run,runIndex)=>{
     if(!run.raceCname)return;
     const needsMargin=runIndex<10&&!run.marginFetched&&!run.marginNotApplicable;
     if(!run.paceFetched)fieldPaceTargets++;
@@ -2224,9 +2311,9 @@ async function fetchJraHorseProfiles() {
   const sampleProfile=profiles.find(p=>p.marginProfileName);
   const profileName=sampleProfile?.marginProfileName||'未取得';
   const resultNames=(profiles.find(p=>Array.isArray(p.marginResultNameSample)&&p.marginResultNameSample.length)?.marginResultNameSample||[]).slice(0,3).join('・')||'未抽出';
-  const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
+  const unmatched=profiles.flatMap(p=>(p.marginUnmatchedRuns||[]).map(run=>(run.horseName||p.name||'馬名不明')+'：'+(run.date||'')+' '+(run.venue||'')+' '+(run.raceName||'')+'［CNAME '+(run.raceCname||'なし')+'］（'+run.reason+'／プロフィール名 '+(run.normalizedProfileName||'不明')+'／結果表例 '+(run.resultNames||[]).slice(0,4).join('・')+'）'));
   const unmatchedText=unmatched.length?' 未照合例：'+unmatched.slice(0,3).join('／')+'。':'';
-  status.textContent='JRA公式の過去成績を取得しました：'+success+'/'+targets.length+'頭。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。照合確認：プロフィール「'+profileName+'」／結果表例「'+resultNames+'」。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。'+fieldExpansionMessage;
+  status.textContent='公式過去成績：JRA '+success+'/'+targets.length+'頭・地方 '+regionalSuccess+'/'+horses.length+'頭（地方から新規統合 '+regionalRunAdded+'走）。着差照合：'+marginMatches+'/'+marginTargets+'走（未照合 '+marginUnmatched+'走、着差対象外 '+marginNotApplicable+'走、リンク '+marginCnames+'件／取得できた結果ページ '+pageCount+'件／結果表の馬名 '+parsedRows+'件）。展開データ照合：'+paceMatches+'/'+paceTargets+'走（コーナー通過順位・上がり・ハロンタイム）。地方公式履歴の取得エラー：'+(regionalErrors.length?regionalErrors.slice(0,3).join('／'):'なし')+'。着差・展開データを照合できなかった過去走は、それぞれの補正・推定に使用していません。'+unmatchedText+fieldExpansionMessage;
  }catch(error){
   status.textContent='過去成績の取得に失敗しました：'+error.message+'。既存の登録内容は保持しています。';
  }finally{button.disabled=false;}
