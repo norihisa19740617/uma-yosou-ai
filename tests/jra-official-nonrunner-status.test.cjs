@@ -40,7 +40,7 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
     ["1","テスト勝馬",5]
   ];
   const html="<html><table>"+rows.map(([status,name,no])=>
-    "<tr><td>"+status+"</td><td></td><td>"+no+"</td><td><a href='/JRADB/accessU.html?CNAME=pw01dud102026100001/0"+no+"'>"+name+"</a></td></tr>"
+    "<tr><td>"+status+"</td><td></td><td>"+no+"</td><td><a href=\"/JRADB/accessU.html?CNAME=pw01dud102026100001/0"+no+"\">"+name+"</a></td></tr>"
   ).join("")+"</table></html>";
   global.fetch=async()=>new Response(Buffer.from(html,"utf8"),{status:200,headers:{"content-type":"text/html"}});
   try{
