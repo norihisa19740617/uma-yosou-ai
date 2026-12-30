@@ -32,6 +32,7 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
 (async()=>{
   const workerModule=await import("../cloudflare-worker/src/index.js");
   const originalFetch=global.fetch;
+  const OriginalTextDecoder=global.TextDecoder;
   const rows=[
     ["除外","テスト除外馬",1],
     ["取消","テスト取消馬",2],
@@ -42,6 +43,7 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
   const html="<html><table>"+rows.map(([status,name,no])=>
     "<tr><td>"+status+"</td><td></td><td>"+no+"</td><td><a href=\"/JRADB/accessU.html?CNAME=pw01dud102026100001/0"+no+"\">"+name+"</a></td></tr>"
   ).join("")+"</table></html>";
+  global.TextDecoder=class { decode(bytes){return Buffer.from(bytes).toString("utf8");} };
   global.fetch=async()=>new Response(Buffer.from(html,"utf8"),{status:200,headers:{"content-type":"text/html"}});
   try{
     const response=await workerModule.default.fetch(new Request("https://worker.test/margins?cname=pw01sde0106202605041120261213/75"),{},{});
@@ -63,6 +65,6 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
     assert.equal(result["テスト勝馬"].resultStatus,"finished","normal finisher status");
     assert.equal(result["テスト勝馬"].excluded,false,"normal finisher must not be excluded");
     console.log("PASS: Worker margin parser reads official non-runner rows and distinguishes excluded, cancelled, DNF and disqualified.");
-  }finally{global.fetch=originalFetch;}
+  }finally{global.fetch=originalFetch;global.TextDecoder=OriginalTextDecoder;}
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
