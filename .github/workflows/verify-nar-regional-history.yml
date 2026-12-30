@@ -32,3 +32,5 @@ jobs:
         run: node tests/nar-regional-profile.test.cjs
       - name: Verify live NAR official horse search and history
         run: node tests/nar-horse-search-live.integration.cjs
+      - name: Verify Capella 16-runner JRA and NAR scoring-history integration
+        run: node tests/capella-20261213-targeted.integration.cjs
