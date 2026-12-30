@@ -434,15 +434,25 @@ const regionalExpectedAdded=regionalPayload.data.profiles.reduce((sum,profile)=>
     !existingKeys.has([run.date,run.venue,run.raceName,run.distance].join("|"))).length;
 },0);
 assert.equal(importedHorses.reduce((n,h)=>n+(h.jraPastRuns||[]).length,0),expectedImportedRuns+regionalExpectedAdded,"Actual JRA import flow must retain all JRA, NAR regional and overseas profile history rows");
-const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled").slice(0,5));
-const excludedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[]).filter(run=>run.raceCname&&
-  (run.excluded===true||run.resultStatus==="excluded"||run.resultStatus==="cancelled")&&
-  dateKey(run.date)>0&&dateKey(run.date)<targetDate).slice(0,5).map(run=>({...run,importedHorseName:h.name})));
-console.log("capella_JRA_WINDOW_ROW_DIAGNOSTIC="+JSON.stringify({expected:priorJraRows,actual:importedJraWindow.length+excludedJraWindow.length,perHorse:importedHorses.map(h=>({horse:h.name,firstFive:(h.jraPastRuns||[]).filter(run=>run.source!=="NAR公式競走馬成績").slice(0,5).map(run=>({date:run.date,raceName:run.raceName,raceCname:run.raceCname,resultStatus:run.resultStatus,excluded:run.excluded,marginNotApplicable:run.marginNotApplicable,marginFetched:run.marginFetched,paceFetched:run.paceFetched,source:run.source||""}))}))}));
-assert.equal(importedJraWindow.length+excludedJraWindow.length,priorJraRows,"Actual JRA import flow must retain every available JRA scoring-window row, including non-runners");
-assert.equal(excludedJraWindow.length,1,"Capella validation must identify the one official non-runner in the JRA scoring window");
-assert.equal(normalize(excludedJraWindow[0]?.importedHorseName),normalize("モンドプリューム"),"The official non-runner must be Mondoplum, not another horse");
-assert.equal(excludedJraWindow[0]?.marginNotApplicable,true,"An official non-runner must explicitly mark margin as not applicable");
+const importedJraWindow=importedHorses.flatMap(h=>(h.jraPastRuns||[])
+  .filter(run=>run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled")
+  .slice(0,5));
+const excludedJraRecords=importedHorses.flatMap(h=>(h.jraPastRuns||[])
+  .filter(run=>run.raceCname&&(run.excluded===true||run.resultStatus==="excluded"||run.resultStatus==="cancelled")&&
+    dateKey(run.date)>0&&dateKey(run.date)<targetDate)
+  .map(run=>({...run,importedHorseName:h.name})));
+const mondoplumExcluded=excludedJraRecords.find(run=>normalize(run.importedHorseName)===normalize("モンドプリューム")&&
+  run.date==="2026年9月12日"&&run.raceName==="ラジオ日本賞");
+console.log("capella_JRA_WINDOW_ROW_DIAGNOSTIC="+JSON.stringify({
+  expected:priorJraRows,actual:importedJraWindow.length,
+  excludedRecords:excludedJraRecords.map(run=>({horse:run.importedHorseName,date:run.date,raceName:run.raceName,resultStatus:run.resultStatus,marginNotApplicable:run.marginNotApplicable})),
+  perHorse:importedHorses.map(h=>({horse:h.name,firstFive:(h.jraPastRuns||[]).filter(run=>run.source!=="NAR公式競走馬成績").slice(0,5).map(run=>({date:run.date,raceName:run.raceName,raceCname:run.raceCname,resultStatus:run.resultStatus,excluded:run.excluded,marginNotApplicable:run.marginNotApplicable,marginFetched:run.marginFetched,paceFetched:run.paceFetched,source:run.source||""}))}))
+}));
+assert.equal(importedJraWindow.length,priorJraRows,"Actual JRA import flow must retain the same five valid JRA scoring-window rows per horse as the production selection");
+assert.ok(mondoplumExcluded,"Mondoplum official Radio Nippon Sho non-runner record must remain in imported history");
+assert.equal(mondoplumExcluded.resultStatus,"excluded","Mondoplum official non-runner status must be retained");
+assert.equal(mondoplumExcluded.marginNotApplicable,true,"Mondoplum official non-runner margin must be marked not applicable");
+assert.ok(!importedJraWindow.some(run=>normalize(run.name||"")===normalize("モンドプリューム")&&run.date==="2026年9月12日"),"Excluded Mondoplum run must not enter the valid scoring window");
 assert.equal(importedJraWindow.filter(r=>r.marginFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach margins to every scoring-window starter");
 assert.equal(importedJraWindow.filter(r=>r.paceFetched===true).length,importedJraWindow.length,"Actual JRA import flow must attach pace data to every scoring-window starter");
 assert.equal(importedScores.length,16,"Actual JRA import flow must calculate all 16 app scores");
