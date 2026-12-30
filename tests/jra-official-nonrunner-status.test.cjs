@@ -55,6 +55,7 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
       ["中止","テスト中止馬","dnf",false],
       ["失格","テスト失格馬","disqualified",false]
     ]){
+      assert.ok(result[name],"missing "+name+"; parsed keys="+JSON.stringify(Object.keys(result))+" payload="+JSON.stringify(payload));
       assert.equal(result[name].resultStatus,expected,status+" parser status");
       assert.equal(result[name].excluded,excluded,status+" parser excluded flag");
       assert.equal(result[name].marginNotApplicable,true,status+" parser margin applicability");
