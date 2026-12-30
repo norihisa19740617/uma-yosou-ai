@@ -47,6 +47,7 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
     const response=await workerModule.default.fetch(new Request("https://worker.test/margins?cname=pw01sde0106202605041120261213/75"),{},{});
     const payload=await response.json();
     assert.equal(response.status,200,JSON.stringify(payload));
+    assert.ok(payload.data?.results?.["pw01sde0106202605041120261213/75"],"Worker parser returned no rows: "+JSON.stringify(payload));
     const result=payload.data.results["pw01sde0106202605041120261213/75"];
     for(const [status,name,expected,excluded] of [
       ["除外","テスト除外馬","excluded",true],
