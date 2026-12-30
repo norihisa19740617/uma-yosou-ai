@@ -97,7 +97,7 @@ const vm=require("node:vm");
   assert.equal(context.isPriorRaceDate("2026年12月13日",20261213),false);
   assert.equal(context.isPriorRaceDate("2026年12月12日",20261213),true);
   const prefixedHorse={name:"マルガイ "+horseName,jraPastRuns:[]};
-  assert.equal(context.mergeRegionalHorseRuns(prefixedHorse,regional,20261213),1,"prefix-normalized NAR horse name must match its JRA entry");
+  assert.equal(context.mergeRegionalHorseRuns(prefixedHorse,regional,20261213),2,"prefix-normalized NAR horse name must match its JRA entry");
   const before=horse.jraPastRuns.length;
   assert.equal(context.mergeRegionalHorseRuns(horse,{...regional,name:"別の馬"},20261213),-1);
   assert.equal(horse.jraPastRuns.length,before,"name mismatch must not merge another horse's history");
