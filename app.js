@@ -1678,7 +1678,7 @@ function backtestRunKey(run){
 }
 
 function compactMarginArchive(items){
- const runFields=['raceCname','date','venue','raceName','distance','surface','going','finish','fieldSize','popularity','carriedWeight','bodyWeight','marginText','marginToWinner','marginFetched','marginNotApplicable','paceFetched','cornerNumbers','cornerPositions','last3F','lapTimes'];
+ const runFields=['raceCname','date','venue','raceName','distance','surface','going','finish','fieldSize','popularity','carriedWeight','bodyWeight','marginText','marginToWinner','marginFetched','marginNotApplicable','resultStatus','excluded','paceFetched','cornerNumbers','cornerPositions','last3F','lapTimes'];
  return (Array.isArray(items)?items:[]).map(h=>({
   profileCname:h.profileCname||'',
   name:h.name||'',
