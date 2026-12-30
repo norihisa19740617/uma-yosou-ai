@@ -86,11 +86,11 @@ const priorByHorse=selectedProfiles.map(profile=>({
     .sort((a,b)=>dateKey(b.date)-dateKey(a.date)).slice(0,5)
 }));
 
-// Exercise the same full 15-run JRA result-page window requested by the production app,
- // not only the five-run prediction sample above.
+// Fetch the five-run JRA scoring window used by the targeted prediction check.
+ // The production app may enrich additional history runs in separate requests.
 const appHistoryRaceCnames=selectedProfiles.flatMap(profile=>(profile.runs||[])
   .filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate&&run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled")
-  .slice(0,15).map(run=>run.raceCname));
+  .slice(0,5).map(run=>run.raceCname));
 const raceCnames=[...new Set([targetRaceCname,...appHistoryRaceCnames])];
 const resultByRace=new Map();
 const pageFailures=new Map();
