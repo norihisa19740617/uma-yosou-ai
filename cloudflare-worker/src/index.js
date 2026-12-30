@@ -1172,7 +1172,8 @@ function parseJraRaceMargins(html) {
       const finishCell=(cells[0]||"").trim();
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
-      const statusMatch=finishCell.match(/^(取消|除外|中止|失格|競走中止)$/);
+      // Mobile JRA result rows can place the non-runner label in the horse-text cell, not the finish cell.
+      const statusMatch=cells.map(cell=>String(cell||"").trim().match(/(?:^|\s)(取消|除外|中止|失格|競走中止)(?:$|\s)/)).find(Boolean)||null;
       // Equipment icons are emitted as image alt text before the horse-name link.
       // Prefer the official accessU anchor text to avoid contaminating horse identity.
       const horseAnchor=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
