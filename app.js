@@ -2049,7 +2049,7 @@ function mergeRegionalHorseRuns(horse,profile,targetDateKey){
 }
 function applyJraOfficialResultStatus(run, margin){
  const source=String(margin?.resultStatus||margin?.status||run?.resultStatus||run?.finishText||'');
- const resultStatus=/除外/.test(source)?'excluded':/取消/.test(source)?'cancelled':/競走中止|中止/.test(source)?'dnf':/失格/.test(source)?'disqualified':'';
+ const resultStatus=/除外|^除$/.test(source)?'excluded':/取消/.test(source)?'cancelled':/競走中止|中止/.test(source)?'dnf':/失格/.test(source)?'disqualified':'';
  if(!resultStatus)return run;
  run.resultStatus=resultStatus;
  run.excluded=resultStatus==='excluded'||resultStatus==='cancelled';
