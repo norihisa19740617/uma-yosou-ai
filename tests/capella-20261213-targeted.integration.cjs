@@ -429,6 +429,7 @@ console.log("capella_JRA_WINDOW_ROW_DIAGNOSTIC="+JSON.stringify({
 assert.equal(importedJraWindow.length,priorJraRows,"Actual JRA import flow must retain the same five valid JRA scoring-window rows per horse as the production selection");
 assert.ok(mondoplumExcluded,"Mondoplum official Radio Nippon Sho non-runner record must remain in imported history");
 // Keep this live-data assertion strict: a marginNotApplicable flag alone does not prove the official excluded status was preserved.
+// JRA profile history may abbreviate the official exclusion label; the live integration below verifies the normalized value.
 assert.equal(mondoplumExcluded.resultStatus,"excluded","Mondoplum official non-runner status must be retained");
 assert.equal(mondoplumExcluded.marginNotApplicable,true,"Mondoplum official non-runner margin must be marked not applicable");
 assert.ok(!importedJraWindow.some(run=>normalize(run.name||"")===normalize("モンドプリューム")&&run.date==="2026年9月12日"),"Excluded Mondoplum run must not enter the valid scoring window");
