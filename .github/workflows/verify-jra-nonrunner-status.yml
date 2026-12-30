@@ -1,0 +1,30 @@
+name: Verify JRA official non-runner status
+
+on:
+  push:
+    branches:
+      - "fix/**"
+    paths:
+      - "app.js"
+      - "cloudflare-worker/src/index.js"
+      - "tests/jra-official-nonrunner-status.test.cjs"
+      - ".github/workflows/verify-jra-nonrunner-status.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nonrunner-status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check app syntax
+        run: node --check app.js
+      - name: Check Worker syntax
+        run: node --check cloudflare-worker/src/index.js
+      - name: Verify official non-runner status mapping
+        run: node tests/jra-official-nonrunner-status.test.cjs
