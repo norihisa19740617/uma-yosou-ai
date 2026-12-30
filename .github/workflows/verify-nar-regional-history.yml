@@ -1,0 +1,30 @@
+name: Verify NAR regional history integration
+
+on:
+  push:
+    branches:
+      - "fix/**"
+    paths:
+      - "app.js"
+      - "cloudflare-worker/src/index.js"
+      - "tests/nar-regional-profile.test.cjs"
+      - ".github/workflows/verify-nar-regional-history.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regional-history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check app syntax
+        run: node --check app.js
+      - name: Check Worker syntax
+        run: node --check cloudflare-worker/src/index.js
+      - name: Verify NAR official profile parsing and scoring merge
+        run: node tests/nar-regional-profile.test.cjs
