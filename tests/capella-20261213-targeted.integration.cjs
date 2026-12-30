@@ -94,8 +94,8 @@ const appHistoryRaceCnames=selectedProfiles.flatMap(profile=>(profile.runs||[])
 const raceCnames=[...new Set([targetRaceCname,...appHistoryRaceCnames])];
 const resultByRace=new Map();
 const pageFailures=new Map();
-for(let offset=0;offset<raceCnames.length;offset+=12){
-  const batch=raceCnames.slice(offset,offset+12);
+for(let offset=0;offset<raceCnames.length;offset+=1){
+  const batch=raceCnames.slice(offset,offset+1);
   const query=new URLSearchParams({cname:batch.join(",")});
   const payload=await fetchLocalJson("/margins?"+query,"JRA historical result pages");
   for(const [cname,rows] of Object.entries(payload.data?.results||{}))resultByRace.set(cname,rows);
