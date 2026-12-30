@@ -37,7 +37,6 @@ const fieldPayload=await fetchJson(worker+"/race-field-profiles?"+new URLSearchP
 assert.equal(fieldPayload.data?.entrantCount,16,"Official capella result page must resolve 16 profile links");
 const profileCnames=fieldPayload.data.profileCnames;
 assert.equal(profileCnames.length,16,"Official capella result page must provide 16 profile CNAMEs");
-const profileQuery=new URLSearchParams({cname:profileCnames.join(",")});
 const localWorkerModule=await import("../cloudflare-worker/src/index.js");
 const fetchLocalJson=async(path,label)=>{
   const response=await localWorkerModule.default.fetch(new Request(worker+path));
@@ -45,7 +44,16 @@ const fetchLocalJson=async(path,label)=>{
   if(!response.ok||!payload.ok)throw new Error(label+" failed: "+JSON.stringify(payload));
   return payload;
 };
-const profilePayload=await fetchLocalJson("/profiles?"+profileQuery,"capella branch Worker JRA horse profiles");
+const fetchLocalProfiles=async(cnames,label)=>{
+  const profiles=[];
+  for(let offset=0;offset<cnames.length;offset+=2){
+    const query=new URLSearchParams({cname:cnames.slice(offset,offset+2).join(",")});
+    const payload=await fetchLocalJson("/profiles?"+query,label+" "+(offset+1)+"/"+cnames.length);
+    profiles.push(...(payload.data?.profiles||[]));
+  }
+  return {data:{profiles}};
+};
+const profilePayload=await fetchLocalProfiles(profileCnames,"capella branch Worker JRA horse profiles");
 let profiles=profilePayload.data?.profiles||[];
 const nativeFetch=globalThis.fetch;
 const forced403=async(input,init)=>{
@@ -77,11 +85,7 @@ console.log("capella_FORCED_403_FALLBACK="+JSON.stringify({
 }));
 const unresolvedProfiles=profiles.filter(profile=>!profile.ok);
 if(unresolvedProfiles.length){
-  const localQuery=new URLSearchParams({cname:unresolvedProfiles.map(profile=>profile.profileCname).join(",")});
-  const localResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/profiles?"+localQuery));
-  const localPayload=await localResponse.json();
-  assert.equal(localResponse.ok,true,"Local branch Worker fallback request must succeed");
-  assert.equal(localPayload.ok,true,"Local branch Worker fallback payload must succeed");
+  const localPayload=await fetchLocalProfiles(unresolvedProfiles.map(profile=>profile.profileCname),"local branch Worker fallback profiles");
   const recovered=new Map((localPayload.data?.profiles||[]).map(profile=>[profile.profileCname,profile]));
   profiles=profiles.map(profile=>profile.ok?profile:(recovered.get(profile.profileCname)||profile));
   console.log("capella_PROFILE_FALLBACK="+JSON.stringify({attempted:unresolvedProfiles.map(p=>p.profileCname),recovered:[...recovered.values()].map(p=>({cname:p.profileCname,resolved:p.resolvedProfileCname,ok:p.ok,name:p.name||"",error:p.error||""}))}));
