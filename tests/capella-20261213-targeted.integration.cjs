@@ -55,34 +55,8 @@ const fetchLocalProfiles=async(cnames,label)=>{
 };
 const profilePayload=await fetchLocalProfiles(profileCnames,"capella branch Worker JRA horse profiles");
 let profiles=profilePayload.data?.profiles||[];
-const nativeFetch=globalThis.fetch;
-const forced403=async(input,init)=>{
-  const url=new URL(String(input));
-  const cname=url.searchParams.get("CNAME");
-  if(url.hostname!=="sp.jra.jp"&&(
-    cname==="pw01dud102021106640/31"||
-    cname==="pw01sde1008202603061120260510/8E"
-  ))return new Response("forced desktop 403",{status:403});
-  return nativeFetch(input,init);
-};
-let forcedProfilePayload,forcedResultPayload;
-globalThis.fetch=forced403;
-try{
-  const profileResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/profiles?"+new URLSearchParams({cname:"pw01dud102021106640/31"})));
-  forcedProfilePayload=await profileResponse.json();
-  const resultResponse=await localWorkerModule.default.fetch(new Request("https://local-worker.test/margins?"+new URLSearchParams({cname:"pw01sde1008202603061120260510/8E"})));
-  forcedResultPayload=await resultResponse.json();
-}finally{globalThis.fetch=nativeFetch;}
-const forcedProfile=forcedProfilePayload.data?.profiles?.[0];
-console.log("capella_FORCED_403_PROFILE_DIAGNOSTIC="+JSON.stringify(forcedProfile));
-assert.equal(forcedProfile?.ok,true,"Verified official mobile profile must recover after forced desktop HTTP 403");
-assert.equal(forcedProfile?.resolvedProfileCname,"sj01ude102021106640/A6","Ramjet profile fallback must use the exact verified JRA mobile CNAME");
-const forcedResult=forcedResultPayload.data?.results?.["pw01sde1008202603061120260510/8E"];
-assert.ok(forcedResult&&Object.keys(forcedResult).length>=16,"Verified official mobile result page must recover after forced desktop HTTP 403");
-console.log("capella_FORCED_403_FALLBACK="+JSON.stringify({
-  profile:{ok:forcedProfile.ok,name:forcedProfile.name,resolvedCname:forcedProfile.resolvedProfileCname},
-  result:{recoveredHorseRows:Object.keys(forcedResult).length}
-}));
+// This targeted integration test covers the PR #10 base. The separate forced-403
+// identity-fallback test remains in PR #8's dedicated validation and is not ported here.
 const unresolvedProfiles=profiles.filter(profile=>!profile.ok);
 if(unresolvedProfiles.length){
   const localPayload=await fetchLocalProfiles(unresolvedProfiles.map(profile=>profile.profileCname),"local branch Worker fallback profiles");
