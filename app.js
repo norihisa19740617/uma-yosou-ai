@@ -2020,6 +2020,30 @@ function isPriorRaceDate(value,targetDateKey){
  return Number.isFinite(targetDateKey)&&targetDateKey>0&&runDateKey>0&&runDateKey<targetDateKey;
 }
 
+function mergeRegionalHorseRuns(horse,profile,targetDateKey){
+ if(!horse||!profile?.ok||!Array.isArray(profile.runs))return -1;
+ const normalize=value=>String(value||'').normalize('NFKC')
+  .replace(/[（(【\[].*?[）)】\]]/g,'')
+  .replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
+ if(normalize(horse.name)!==normalize(profile.name))return -1;
+ const key=run=>[run.date,run.venue,run.raceName,run.distance].join('|');
+ const merged=new Map();
+ (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
+  if(isPriorRaceDate(run.date,targetDateKey))merged.set(key(run),run);
+ });
+ let added=0;
+ profile.runs.forEach(run=>{
+  if(!isPriorRaceDate(run.date,targetDateKey))return;
+  const runKey=key(run);
+  if(merged.has(runKey)){
+   const existing=merged.get(runKey);
+   merged.set(runKey,{...run,...existing,source:existing.source||run.source});
+  }else{merged.set(runKey,run);added++;}
+ });
+ horse.jraPastRuns=[...merged.values()].sort((a,b)=>jraDateKey(b.date)-jraDateKey(a.date));
+ horse.regionalProfileFetchedAt=new Date().toISOString();
+ return added;
+}
 function applyJraOfficialResultStatus(run, margin){
  const source=String(margin?.resultStatus||margin?.status||run?.resultStatus||run?.finishText||'');
  const resultStatus=/除外/.test(source)?'excluded':/取消/.test(source)?'cancelled':/競走中止|中止/.test(source)?'dnf':/失格/.test(source)?'disqualified':'';
@@ -2085,30 +2109,16 @@ async function fetchJraHorseProfiles() {
     const regionalResponse=await fetch(regionalUrl,{cache:'no-store'});
     const regionalData=await regionalResponse.json();
     if(!regionalResponse.ok||!regionalData.ok||!Array.isArray(regionalData.data?.profiles))throw new Error(regionalData.error||'NAR公式プロフィールを取得できませんでした。');
-    const normalizeRegionalName=value=>String(value||'').normalize('NFKC').replace(/[（(【\[].*?[）)】\]]/g,'').replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
-    const runDateKey=value=>{const m=String(value||'').match(/^(\d{4})年(\d{1,2})月(\d{1,2})日$/);return m?Number(m[1])*10000+Number(m[2])*100+Number(m[3]):0;};
     regionalData.data.profiles.forEach(profile=>{
-     if(!profile.ok||!Array.isArray(profile.runs)) {if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
-     const horse=horses.find(h=>normalizeRegionalName(h.name)===normalizeRegionalName(profile.name));
+     if(!profile.ok||!Array.isArray(profile.runs)){if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
+     const horse=horses.find(h=>{
+      const normalize=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
+      return normalize(h.name)===normalize(profile.name);
+     });
      if(!horse)return;
-     const priorRuns=profile.runs.filter(run=>isPriorRaceDate(run.date,targetDateKey));
-     const merged=new Map();
-     (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
-      const existingDateKey=runDateKey(run.date);
-      // 既存保存データにも対象レース当日以降の履歴が残っている場合があるため、統合前に除外する。
-      if(!isPriorRaceDate(run.date,targetDateKey))return;
-      const key=[run.date,run.venue,run.raceName,run.distance].join('|');
-      merged.set(key,run);
-     });
-     priorRuns.forEach(run=>{
-      const key=[run.date,run.venue,run.raceName,run.distance].join('|');
-      if(merged.has(key)){
-       const existing=merged.get(key);
-       merged.set(key,{...run,...existing,source:existing.source||run.source});
-      }else{merged.set(key,run);regionalRunAdded++;}
-     });
-     horse.jraPastRuns=[...merged.values()].sort((a,b)=>runDateKey(b.date)-runDateKey(a.date));
-     horse.regionalProfileFetchedAt=new Date().toISOString();
+     const added=mergeRegionalHorseRuns(horse,profile,jraDateKey(targetRaceDate));
+     if(added<0)return;
+     regionalRunAdded+=added;
      regionalSuccess++;
     });
    }
