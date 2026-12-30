@@ -1226,6 +1226,7 @@ function parseJraRaceMargins(html) {
       const paceFetched=cornerPositions.length>0||lapTimes.length>0||last3F!==null;
       const value={
         finish,marginText,marginToWinner:Number(cumulative.toFixed(2)),marginFetched:true,
+        resultStatus:"finished",excluded:false,
         horseNo,jockeyCname,cornerPositions,cornerNumbers:horseCornerNumbers,last3F,lapTimes,paceFetched,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,
         popularity:Number(popularityMatch?.[1])||null,
