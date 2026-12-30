@@ -2020,12 +2020,15 @@ function isPriorRaceDate(value,targetDateKey){
  return Number.isFinite(targetDateKey)&&targetDateKey>0&&runDateKey>0&&runDateKey<targetDateKey;
 }
 
-function mergeRegionalHorseRuns(horse,profile,targetDateKey){
- if(!horse||!profile?.ok||!Array.isArray(profile.runs))return -1;
- const normalize=value=>String(value||'').normalize('NFKC')
+function normalizeRegionalHorseName(value){
+ return String(value||'').normalize('NFKC')
+  .replace(/^(?:マルガイ|カクチ|マルチ)\s*/,'')
   .replace(/[（(【\[].*?[）)】\]]/g,'')
   .replace(/[\s　]+/g,'').replace(/[・･]/g,'').trim();
- if(normalize(horse.name)!==normalize(profile.name))return -1;
+}
+function mergeRegionalHorseRuns(horse,profile,targetDateKey){
+ if(!horse||!profile?.ok||!Array.isArray(profile.runs))return -1;
+ if(normalizeRegionalHorseName(horse.name)!==normalizeRegionalHorseName(profile.name))return -1;
  const key=run=>[run.date,run.venue,run.raceName,run.distance].join('|');
  const merged=new Map();
  (Array.isArray(horse.jraPastRuns)?horse.jraPastRuns:[]).forEach(run=>{
@@ -2111,10 +2114,7 @@ async function fetchJraHorseProfiles() {
     if(!regionalResponse.ok||!regionalData.ok||!Array.isArray(regionalData.data?.profiles))throw new Error(regionalData.error||'NAR公式プロフィールを取得できませんでした。');
     regionalData.data.profiles.forEach(profile=>{
      if(!profile.ok||!Array.isArray(profile.runs)){if(profile.error)regionalErrors.push(profile.name+': '+profile.error);return;}
-     const horse=horses.find(h=>{
-      const normalize=value=>String(value||'').normalize('NFKC').replace(/[（(【\\[].*?[）)】\\]]/g,'').replace(/[\\s　]+/g,'').replace(/[・･]/g,'').trim();
-      return normalize(h.name)===normalize(profile.name);
-     });
+     const horse=horses.find(h=>normalizeRegionalHorseName(h.name)===normalizeRegionalHorseName(profile.name));
      if(!horse)return;
      const added=mergeRegionalHorseRuns(horse,profile,jraDateKey(targetRaceDate));
      if(added<0)return;
