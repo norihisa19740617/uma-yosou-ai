@@ -1237,6 +1237,27 @@ function parseJraRaceMargins(html) {
       result.set(normalizeJraHorseName(horseName),value);
       continue;
     }
+    if(cells.length!==4){
+      const statusCell=cells.map(cell=>String(cell||"").trim())
+        .find(cell=>/^(取消|除外|中止|失格|競走中止)$/.test(cell));
+      if(statusCell){
+        const horseAnchor=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+          .find(match=>/accessU\.html/i.test((match[1].match(/href="([^"]+)"/i)||[])[1]||""));
+        const horseName=horseAnchor?jraCellText(horseAnchor[2]):"";
+        const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
+        if(horseName){
+          const resultStatus=/除外/.test(statusCell)?"excluded":/取消/.test(statusCell)?"cancelled":/競走中止|中止/.test(statusCell)?"dnf":/失格/.test(statusCell)?"disqualified":"unknown";
+          const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
+          const value={marginFetched:false,marginNotApplicable:true,status:statusCell,resultStatus,
+            excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,jockeyCname:extractJraJockeyCname(row),
+            cornerPositions:corners.cornerPositions,cornerNumbers:corners.cornerNumbers,
+            last3F:null,lapTimes,paceFetched:corners.cornerPositions.length>0||lapTimes.length>0};
+          result.set(horseName,value);
+          result.set(normalizeJraHorseName(horseName),value);
+        }
+        continue;
+      }
+    }
     if(cells.length<9)continue;
     const finishCell=(cells[0]||"").trim();
     const finishText=finishCell.replace(/[^0-9]/g,"");
