@@ -965,7 +965,7 @@ function parseJraHorseProfile(html) {
       const raceCname=raceAnchor?raceAnchor[1].replace(/&amp;/g,"&"):"";
       const raceName=raceAnchor?jraCellText(raceAnchor[2]):first.slice(dateVenue[0].length).split(/\s+(?:芝|ダ|障害)/)[0].trim();
       const finishMatch=second.match(/(\d+)着/);
-      const statusMatch=second.match(/(除外|取消|競走中止|中止|失格)/);
+      const statusMatch=second.match(/(除外|除|取消|競走中止|中止|失格)/);
       const popularityMatch=second.match(/(\d+)人気/);
       const timeMatch=second.match(/\b(\d+:\d+(?:\.\d+)?)\b/);
       const bodyWeightMatch=second.match(/(\d+)kg/);
@@ -986,8 +986,8 @@ function parseJraHorseProfile(html) {
         fieldSize:Number(distanceMatch[4])||null,
         popularity:Number(popularityMatch?.[1])||null,finish:Number(finishMatch?.[1])||null,
         finishText:statusMatch?.[1]||"",nonStarter:Boolean(statusMatch),
-        resultStatus:/除外/.test(statusMatch?.[1]||"")?"excluded":/取消/.test(statusMatch?.[1]||"")?"cancelled":/競走中止|中止/.test(statusMatch?.[1]||"")?"dnf":/失格/.test(statusMatch?.[1]||"")?"disqualified":finishMatch?"finished":"unknown",
-        excluded:/除外|取消/.test(statusMatch?.[1]||""),marginNotApplicable:Boolean(statusMatch),
+        resultStatus:/除外|^除$/.test(statusMatch?.[1]||"")?"excluded":/取消/.test(statusMatch?.[1]||"")?"cancelled":/競走中止|中止/.test(statusMatch?.[1]||"")?"dnf":/失格/.test(statusMatch?.[1]||"")?"disqualified":finishMatch?"finished":"unknown",
+        excluded:/除外|^除$|取消/.test(statusMatch?.[1]||""),marginNotApplicable:Boolean(statusMatch),
         jockey,jockeyCname,carriedWeight:Number(weightMatch?.[1])||null,
         bodyWeight:Number(bodyWeightMatch?.[1])||null,time:timeMatch?.[1]||"",
         rating:Number(ratingText)||null,winner:first.slice(winnerStart).trim()
@@ -1009,7 +1009,7 @@ function parseJraHorseProfile(html) {
       finishText:/除外|取消|競走中止|中止|失格/.test(String(cells[7]||""))?String(cells[7]):"",
       nonStarter:/除外|取消|競走中止|中止|失格/.test(String(cells[7]||"")),
       resultStatus:/除外/.test(String(cells[7]||""))?"excluded":/取消/.test(String(cells[7]||""))?"cancelled":/競走中止|中止/.test(String(cells[7]||""))?"dnf":/失格/.test(String(cells[7]||""))?"disqualified":/^\d+$/.test(String(cells[7]||""))?"finished":"unknown",
-      excluded:/除外|取消/.test(String(cells[7]||"")),marginNotApplicable:/除外|取消|競走中止|中止|失格/.test(String(cells[7]||"")),
+      excluded:/除外|^除$|取消/.test(String(cells[7]||"")),marginNotApplicable:/除外|取消|競走中止|中止|失格/.test(String(cells[7]||"")),
       jockey:cells[8]||"",jockeyCname:extractJraJockeyCname(rawCells[8]||""),carriedWeight:Number(cells[9])||null,
       bodyWeight:Number((cells[10]||"").replace(/[^0-9]/g,""))||null,
       time:cells[11]||"",rating:Number(cells[12])||null,winner:cells[13]||""
@@ -1173,7 +1173,7 @@ function parseJraRaceMargins(html) {
       const mobileHorseText=cells[3]||"";
       const nameMatch=mobileHorseText.match(/^(.+?)\s+\d+番人気/);
       // Mobile JRA result rows can place the non-runner label in the horse-text cell, not the finish cell.
-      const statusMatch=cells.map(cell=>String(cell||"").trim().match(/(?:^|\s)(取消|除外|中止|失格|競走中止)(?:$|\s)/)).find(Boolean)||null;
+      const statusMatch=cells.map(cell=>String(cell||"").trim().match(/(?:^|\s)(取消|除外|除|中止|失格|競走中止)(?:$|\s)/)).find(Boolean)||null;
       // Equipment icons are emitted as image alt text before the horse-name link.
       // Prefer the official accessU anchor text to avoid contaminating horse identity.
       const horseAnchor=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
@@ -1190,7 +1190,7 @@ function parseJraRaceMargins(html) {
       if(horseNo&&horseName&&!/^(取消|除外)$/.test(finishCell))starterHorseNos.add(horseNo);
       if(statusMatch&&horseName){
         const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
-        const resultStatus=/除外/.test(statusMatch[1])?"excluded":/取消/.test(statusMatch[1])?"cancelled":/競走中止|中止/.test(statusMatch[1])?"dnf":/失格/.test(statusMatch[1])?"disqualified":"unknown";
+        const resultStatus=/除外|^除$/.test(statusMatch[1])?"excluded":/取消/.test(statusMatch[1])?"cancelled":/競走中止|中止/.test(statusMatch[1])?"dnf":/失格/.test(statusMatch[1])?"disqualified":"unknown";
         const value={marginFetched:false,marginNotApplicable:true,status:statusMatch[1],resultStatus,
           excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,jockeyCname,
           cornerPositions:corners.cornerPositions,cornerNumbers:corners.cornerNumbers,
@@ -1240,14 +1240,14 @@ function parseJraRaceMargins(html) {
     }
     if(cells.length!==4){
       const statusCell=cells.map(cell=>String(cell||"").trim())
-        .find(cell=>/^(取消|除外|中止|失格|競走中止)$/.test(cell));
+        .find(cell=>/^(取消|除外|除|中止|失格|競走中止)$/.test(cell));
       if(statusCell){
         const horseAnchor=[...row.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
           .find(match=>/accessU\.html/i.test((match[1].match(/href="([^"]+)"/i)||[])[1]||""));
         const horseName=horseAnchor?jraCellText(horseAnchor[2]):"";
         const horseNo=Number(String(cells[2]||"").replace(/[^0-9]/g,""))||null;
         if(horseName){
-          const resultStatus=/除外/.test(statusCell)?"excluded":/取消/.test(statusCell)?"cancelled":/競走中止|中止/.test(statusCell)?"dnf":/失格/.test(statusCell)?"disqualified":"unknown";
+          const resultStatus=/除外|^除$/.test(statusCell)?"excluded":/取消/.test(statusCell)?"cancelled":/競走中止|中止/.test(statusCell)?"dnf":/失格/.test(statusCell)?"disqualified":"unknown";
           const corners=parseJraCornerPositionsForHorse(cornerSection,horseNo);
           const value={marginFetched:false,marginNotApplicable:true,status:statusCell,resultStatus,
             excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,jockeyCname:extractJraJockeyCname(row),
@@ -1275,7 +1275,7 @@ function parseJraRaceMargins(html) {
     // 取消・除外・競走中止馬も、取得できるコーナー通過順位は保持する。
     if(!/^\d+$/.test(finishCell)){
       if(/^(取消|除外|中止|失格|競走中止)$/.test(finishCell)){
-        const resultStatus=/除外/.test(finishCell)?"excluded":/取消/.test(finishCell)?"cancelled":/競走中止|中止/.test(finishCell)?"dnf":/失格/.test(finishCell)?"disqualified":"unknown";
+        const resultStatus=/除外|^除$/.test(finishCell)?"excluded":/取消/.test(finishCell)?"cancelled":/競走中止|中止/.test(finishCell)?"dnf":/失格/.test(finishCell)?"disqualified":"unknown";
         const value={
           marginFetched:false,marginNotApplicable:true,status:finishCell,resultStatus,
           excluded:resultStatus==="excluded"||resultStatus==="cancelled",horseNo,jockeyCname,
