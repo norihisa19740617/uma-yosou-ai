@@ -42,10 +42,10 @@ jobs:
         run: node --check cloudflare-worker/src/index.js
       - name: Test JRA mobile and desktop profile fallback
         run: node tests/jra-profile-identity-fallback.test.cjs
-      - name: Inspect official NAR horse search form
-        run: node tests/nar-horse-search-probe.cjs
       - name: Verify Capella 16-runner official JRA history, margin, pace and corner data
         run: node tests/capella-20261213-targeted.integration.cjs
+      - name: Inspect official NAR horse search form
+        run: node tests/nar-horse-search-probe.cjs
 
 # NAR history field inspection probe updated.
 
