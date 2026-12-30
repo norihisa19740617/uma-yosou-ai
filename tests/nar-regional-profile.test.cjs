@@ -15,6 +15,7 @@ const vm=require("node:vm");
   const row="<tr>"+cells.map(value=>"<td>"+value+"</td>").join("")+"</tr>";
   const searchForm='<form name="raceHorseDBForm" action="/KeibaWeb/DataRoom/DataRoomTop"><input name="k_horseName" value=""><input name="k_birthYear" value="2023"></form>';
   let requests=0;
+  let parsedRun=null;
   global.fetch=async input=>{
     const url=new URL(String(input));
     requests++;
@@ -44,15 +45,15 @@ const vm=require("node:vm");
     assert.equal(profile.name,horseName);
     assert.equal(profile.lineageId,"123456");
     assert.equal(profile.runs.length,1);
-    const run=profile.runs[0];
-    assert.equal(run.date,"2026年11月4日");
-    assert.equal(run.venue,"園田");
-    assert.equal(run.finish,1);
-    assert.equal(run.popularity,1);
-    assert.equal(run.distance,1400);
-    assert.equal(run.marginToWinner,1.8);
-    assert.equal(run.last3F,37.1);
-    assert.equal(run.source,"NAR公式競走馬成績");
+    parsedRun=profile.runs[0];
+    assert.equal(parsedRun.date,"2026年11月4日");
+    assert.equal(parsedRun.venue,"園田");
+    assert.equal(parsedRun.finish,1);
+    assert.equal(parsedRun.popularity,1);
+    assert.equal(parsedRun.distance,1400);
+    assert.equal(parsedRun.marginToWinner,1.8);
+    assert.equal(parsedRun.last3F,37.1);
+    assert.equal(parsedRun.source,"NAR公式競走馬成績");
     assert.equal(requests,3);
   }finally{global.fetch=originalFetch;}
 
@@ -73,7 +74,7 @@ const vm=require("node:vm");
   };
   const regional={
     ok:true,name:horseName,runs:[
-      {...run,finish:1},
+      {...parsedRun,finish:1},
       {date:"2026年11月1日",venue:"園田",raceName:"地方追加",distance:1400,finish:3,source:"NAR公式競走馬成績"},
       {date:"2026年12月13日",venue:"中山",raceName:"対象日混入",distance:1200},
       {date:"2026年12月15日",venue:"園田",raceName:"未来混入",distance:1400},
