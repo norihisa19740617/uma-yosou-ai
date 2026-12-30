@@ -28,4 +28,39 @@ const worker = fs.readFileSync("cloudflare-worker/src/index.js", "utf8");
 assert.match(worker, /resultStatus:.*statusMatch/, "JRA profile rows carry normalized result status");
 assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|resultStatus===\"cancelled\"/,
   "JRA official result rows carry excluded/cancelled status");
-console.log("PASS: JRA official excluded, cancelled, DNF and disqualified statuses are normalized and propagated.");
+
+(async()=>{
+  const workerModule=await import("../cloudflare-worker/src/index.js");
+  const originalFetch=global.fetch;
+  const rows=[
+    ["除外","テスト除外馬",1],
+    ["取消","テスト取消馬",2],
+    ["中止","テスト中止馬",3],
+    ["失格","テスト失格馬",4],
+    ["1","テスト勝馬",5]
+  ];
+  const html="<html><table>"+rows.map(([status,name,no])=>
+    "<tr><td>"+status+"</td><td></td><td>"+no+"</td><td><a href='/JRADB/accessU.html?CNAME=pw01dud102026100001/0"+no+"'>"+name+"</a></td></tr>"
+  ).join("")+"</table></html>";
+  global.fetch=async()=>new Response(Buffer.from(html,"utf8"),{status:200,headers:{"content-type":"text/html"}});
+  try{
+    const response=await workerModule.default.fetch(new Request("https://worker.test/margins?cname=pw01sde0106202605041120261213/75"),{},{});
+    const payload=await response.json();
+    assert.equal(response.status,200,JSON.stringify(payload));
+    const result=payload.data.results["pw01sde0106202605041120261213/75"];
+    for(const [status,name,expected,excluded] of [
+      ["除外","テスト除外馬","excluded",true],
+      ["取消","テスト取消馬","cancelled",true],
+      ["中止","テスト中止馬","dnf",false],
+      ["失格","テスト失格馬","disqualified",false]
+    ]){
+      assert.equal(result[name].resultStatus,expected,status+" parser status");
+      assert.equal(result[name].excluded,excluded,status+" parser excluded flag");
+      assert.equal(result[name].marginNotApplicable,true,status+" parser margin applicability");
+    }
+    assert.equal(result["テスト勝馬"].resultStatus,"finished","normal finisher status");
+    assert.equal(result["テスト勝馬"].excluded,false,"normal finisher must not be excluded");
+    console.log("PASS: Worker margin parser reads official non-runner rows and distinguishes excluded, cancelled, DNF and disqualified.");
+  }finally{global.fetch=originalFetch;}
+})().catch(error=>{console.error(error);process.exitCode=1;});
+
