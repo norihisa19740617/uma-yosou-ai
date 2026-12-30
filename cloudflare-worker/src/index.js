@@ -704,7 +704,7 @@ function parseJraRaceMargins(html) {
   // JRA may state a non-runner only in the official "競走中の出来事等"
   // notice, while its result-table row is not represented in the parsed cells.
   // Treat that explicit official notice as authoritative for the named horse.
-  for(const match of pageText.matchAll(/([^\\s。]+)号は、[^。]*?競走除外/g)){
+  for(const match of pageText.matchAll(/([^\s。]+)号は、[^。]*?競走除外/g)){
     const horseName=match[1].trim();
     if(!horseName)continue;
     const existing=result.get(normalizeJraHorseName(horseName))||{};
