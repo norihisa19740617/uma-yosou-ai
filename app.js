@@ -2134,6 +2134,15 @@ async function fetchJraHorseProfiles() {
       if(!name.startsWith('@profile:')&&normalizeHorseName(name)===key){margin=value;break;}
      }
     }
+    // 公式結果ページで判明した競走除外・取消をプロフィール履歴にも反映する。
+    // プロフィール表にステータスが出ない場合でも、公式結果の明示判定を優先する。
+    if(margin?.resultStatus==="excluded"||margin?.resultStatus==="cancelled"){
+     run.resultStatus=margin.resultStatus;
+     run.excluded=true;
+     run.marginNotApplicable=true;
+     run.marginFetched=false;
+     run.finish=null;
+    }
     if(margin?.paceFetched===true){
      Object.assign(run,{horseNo:margin.horseNo,cornerPositions:margin.cornerPositions,cornerNumbers:margin.cornerNumbers,last3F:margin.last3F,lapTimes:margin.lapTimes,paceFetched:true});
      profile.paceMatchedCount++;
