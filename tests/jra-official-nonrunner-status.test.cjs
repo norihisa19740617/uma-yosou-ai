@@ -11,6 +11,7 @@ vm.runInContext(app.slice(start, end), context);
 
 for (const [source, expected, excluded] of [
   ["除外", "excluded", true],
+  ["除", "excluded", true],
   ["取消", "cancelled", true],
   ["中止", "dnf", false],
   ["競走中止", "dnf", false],
@@ -71,6 +72,15 @@ assert.match(worker, /resultStatus,\s*excluded:resultStatus===\"excluded\"\|\|re
     const multiResult=multiPayload.data?.results?.["pw01sde0106202605041120261213/76"]?.["セル位置違い除外馬"];
     assert.equal(multiResult?.resultStatus,"excluded","official non-runner status must be found when the table puts the status in a non-leading cell");
     assert.equal(multiResult?.marginNotApplicable,true,"multi-cell non-runner margin must be not applicable");
+    // JRA mobile horse profiles abbreviate the official "除外" label to a standalone "除".
+    const profileHtml="<html><h1>競走馬情報</h1><div class=\"bameiSection\">モンドプリューム</div><h2>プロフィール</h2><table><tr><td>2026年9月12日 中山 <a href=\"/JRADB/accessS.html?CNAME=pw01sde1006202604031120260912/C5\">ラジオ日本賞</a> ダ1200 重 15頭 ユキマル</td><td>除 506kg 58.0</td></tr></table></html>";
+    global.fetch=async()=>new Response(Buffer.from(profileHtml,"utf8"),{status:200,headers:{"content-type":"text/html"}});
+    const profileResponse=await workerModule.default.fetch(new Request("https://worker.test/profiles?cname=sj01ude102020103876/91"),{},{});
+    const profilePayload=await profileResponse.json();
+    const mondoplumRun=profilePayload.data?.profiles?.[0]?.runs?.find(run=>run.date==="2026年9月12日"&&run.raceName==="ラジオ日本賞");
+    assert.equal(mondoplumRun?.resultStatus,"excluded","JRA mobile profile abbreviation 除 must normalize to excluded");
+    assert.equal(mondoplumRun?.excluded,true,"JRA mobile profile abbreviation 除 must set excluded true");
+    assert.equal(mondoplumRun?.marginNotApplicable,true,"JRA mobile profile abbreviation 除 must mark margin not applicable");
     console.log("PASS: Worker margin parser reads official non-runner rows and distinguishes excluded, cancelled, DNF and disqualified.");
   }finally{global.fetch=originalFetch;global.TextDecoder=OriginalTextDecoder;}
 })().catch(error=>{console.error(error);process.exitCode=1;});
