@@ -57,6 +57,12 @@ const vm=require("node:vm");
     assert.equal(requests,3);
   }finally{global.fetch=originalFetch;}
 
+  const prefixedNoStart=await worker.default.fetch(new Request("https://worker.test/regional-profiles?"+new URLSearchParams({names:"マルガイ インビンシブルパパ"})));
+  const prefixedPayload=await prefixedNoStart.json();
+  assert.equal(prefixedPayload.data?.profiles?.[0]?.ok,true,"NAR no-local-start verification must accept the JRA prefix");
+  assert.equal(prefixedPayload.data?.profiles?.[0]?.name,"マルガイ インビンシブルパパ","NAR profile must retain the requested display name");
+  assert.equal(prefixedPayload.data?.profiles?.[0]?.noRegionalStarts,true,"verified no-local-start horse must not be sent through ambiguous NAR name search");
+
   const app=fs.readFileSync("app.js","utf8");
   const start=app.indexOf("function jraDateKey(value){");
   const end=app.indexOf("function applyJraOfficialResultStatus(run, margin){",start);
@@ -90,6 +96,8 @@ const vm=require("node:vm");
   assert.equal(duplicate.source,"JRA保存履歴");
   assert.equal(context.isPriorRaceDate("2026年12月13日",20261213),false);
   assert.equal(context.isPriorRaceDate("2026年12月12日",20261213),true);
+  const prefixedHorse={name:"マルガイ "+horseName,jraPastRuns:[]};
+  assert.equal(context.mergeRegionalHorseRuns(prefixedHorse,regional,20261213),1,"prefix-normalized NAR horse name must match its JRA entry");
   const before=horse.jraPastRuns.length;
   assert.equal(context.mergeRegionalHorseRuns(horse,{...regional,name:"別の馬"},20261213),-1);
   assert.equal(horse.jraPastRuns.length,before,"name mismatch must not merge another horse's history");
