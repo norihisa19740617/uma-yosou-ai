@@ -2148,7 +2148,7 @@ async function fetchJraHorseProfiles() {
     }
     // 着差補正の対象範囲は従来どおり直近10走。11〜15走目は展開データだけを追加する。
     if(runIndex<10){
-     if(margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin.status||'着差対象外';}
+     if(run.marginNotApplicable||margin?.marginNotApplicable){run.marginFetched=false;run.marginNotApplicable=true;run.marginStatus=margin?.status||run.finishText||'着差対象外';}
      else if(margin?.marginFetched){Object.assign(run,margin);profile.marginMatchedCount++;}
      else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
     }else if(!margin?.paceFetched)profile.paceFetchFailureCount++;
