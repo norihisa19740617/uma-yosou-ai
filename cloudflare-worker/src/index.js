@@ -1715,7 +1715,7 @@ async function getJraTrifectaOdds(date,venue,raceNo) {
   };
 }
 
-export { parseNetkeibaRaceEntries, parseJraRaceEntries, parseJraHorseProfile, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceEntryBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins };
+export { parseNetkeibaRaceEntries, parseJraRaceEntries, parseJraHorseProfile, getNetkeibaRaceData, jraProfileCandidates, jraProfileBases, jraRaceResultBases, jraRaceEntryBases, jraRaceResultTargets, jraRaceResultBase, getJraHorseProfiles, parseJraRaceMargins, getRaceInfo };
 
 const NAR_BASE="https://www.keiba.go.jp";
 function narDecode(value){
