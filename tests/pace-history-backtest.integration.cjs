@@ -79,17 +79,37 @@ if (!miyakoFieldPayload.ok || miyakoFieldPayload.data?.entrantCount !== 16 ||
   throw new Error("JRA Miyako official result page did not resolve all 16 profile links: " +
     JSON.stringify(miyakoFieldPayload));
 }
-const heianRaceCname = "pw01sde1008202603091120260523/78";
-// Resolve the 2026 Heian Stakes' complete field directly from the official
-// result-page horse links instead of relying on a hand-maintained CNAME list.
-const heianFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:heianRaceCname}), {}, "JRA Heian field-profile lookup");
-if (!heianFieldResponse.ok) throw new Error("JRA Heian field-profile lookup HTTP " + heianFieldResponse.status);
-const heianFieldPayload = await heianFieldResponse.json();
-if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
-    heianFieldPayload.data?.profileCnames?.length !== 16) {
-  throw new Error("JRA Heian official result page did not resolve all 16 profile links: " +
-    JSON.stringify(heianFieldPayload));
+const heianRaceCnames = [
+  "pw01sde1008202603091120260523/78",
+  "sw01sde0108202603091120260523/26" // JRA公式スマホ結果ページで確認した同一レースの別CNAME
+];
+// Resolve the 2026 Heian Stakes' complete field directly from official JRA
+// result-page horse links. Try the official smartphone result page if the PC
+// result-page route is unavailable; accept only a verified 16-runner field.
+let heianFieldPayload = null;
+const heianFieldFailures = [];
+for (const cname of heianRaceCnames) {
+  const response = await fetchTransientRetry(worker + "/race-field-profiles?" +
+    new URLSearchParams({cname}), {}, "JRA Heian field-profile lookup " + cname);
+  if (!response.ok) {
+    heianFieldFailures.push({cname, httpStatus:response.status});
+    continue;
+  }
+  const payload = await response.json();
+  if (payload.ok && payload.data?.entrantCount === 16 &&
+      payload.data?.profileCnames?.length === 16) {
+    heianFieldPayload = payload;
+    console.log("PASS: Heian official field links resolved from " + cname +
+      " via " + payload.data.sourceHost);
+    break;
+  }
+  heianFieldFailures.push({cname, error:payload.error || "field count mismatch",
+    entrantCount:payload.data?.entrantCount,
+    profileCount:payload.data?.profileCnames?.length});
+}
+if (!heianFieldPayload) {
+  throw new Error("JRA Heian official result pages did not resolve all 16 profile links: " +
+    JSON.stringify(heianFieldFailures));
 }
 // タイトニット has multiple official JRA desktop/mobile profile links.
 // Keep independently verified alternatives because the result-page link can resolve to a profile
