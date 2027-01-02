@@ -90,7 +90,7 @@ const priorByHorse=selectedProfiles.map(profile=>({
  // The production app may enrich additional history runs in separate requests.
 const appHistoryRaceCnames=selectedProfiles.flatMap(profile=>(profile.runs||[])
   .filter(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate&&run.raceCname&&!run.excluded&&run.resultStatus!=="excluded"&&run.resultStatus!=="cancelled")
-  .slice(0,5).map(run=>run.raceCname));
+  .slice(0,15).map(run=>run.raceCname));
 const raceCnames=[...new Set([targetRaceCname,...appHistoryRaceCnames])];
 const resultByRace=new Map();
 const pageFailures=new Map();
