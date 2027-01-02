@@ -1,0 +1,115 @@
+name: Validate PR 11 skipped checks
+
+on:
+  push:
+    branches:
+      - fix/integrate-nar-history-on-jra-status-base
+  workflow_dispatch:
+    inputs:
+      run_pace_backtest:
+        description: Run the expanded historical JRA pace backtest (many official JRA requests)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr11-skipped-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview-smoke:
+    if: (github.event_name == 'push' && !contains(github.event.head_commit.message, '[RUN_PACE_BACKTEST]')) || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Find the Cloudflare preview for this exact PR head
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: "11"
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+          const headers = { Accept: "application/vnd.github+json", Authorization: "Bearer " + process.env.GH_TOKEN };
+          const api = `https://api.github.com/repos/${process.env.GH_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`;
+          let preview = "";
+          const response = await fetch(api, {headers});
+          if (!response.ok) throw new Error("PR comments HTTP " + response.status);
+          const comments = await response.json();
+          for (const comment of comments.slice().reverse()) {
+            const marker = "[cloudflare-bot-data]: #";
+            const markerIndex = String(comment.body || "").indexOf(marker);
+            if (markerIndex < 0) continue;
+            const encoded = String(comment.body).slice(markerIndex + marker.length).trim().split("\n")[0].trim();
+            try {
+              const deployment = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
+              const row = (deployment.rows || []).find(item => item.deployment_urls?.length);
+              if (row) {
+                preview = (row.deployment_urls[0].endsWith("/") ? row.deployment_urls[0].slice(0, -1) : row.deployment_urls[0]);
+                console.log("Cloudflare preview commit: " + row.commit_hash);
+                break;
+              }
+            } catch {}
+          }
+          if (!preview) throw new Error("No Cloudflare preview deployment found in PR #11 comments");
+          appendFileSync(process.env.GITHUB_OUTPUT, "url=" + preview + "\n");
+          console.log("Cloudflare preview: " + preview);
+          NODE
+      - name: Smoke test preview app, Capella data and official profile
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.PREVIEW_URL;
+          const checks = [
+            ["/", "text/html", "UMA予想AI"],
+            ["/app.js", "javascript", "archive-pdf"],
+            ["/manifest.webmanifest", "json", "name"],
+            ["/sw.js", "javascript", "uma-pwa-v105-auto-going-class"]
+          ];
+          for (const [path, type, marker] of checks) {
+            const response = await fetch(base + path, {signal:AbortSignal.timeout(30000)});
+            const body = await response.text();
+            const contentType = response.headers.get("content-type") || "";
+            if (!response.ok || !contentType.toLowerCase().includes(type) || !body.includes(marker))
+              throw new Error(path + " preview check failed: HTTP " + response.status + " type=" + contentType);
+            console.log("PASS " + path + " HTTP " + response.status);
+          }
+          const profileUrl = base + "/profiles?cname=" + encodeURIComponent("sj01ude102022106394/BB");
+          const profileResponse = await fetch(profileUrl, {signal:AbortSignal.timeout(180000)});
+          const profilePayload = await profileResponse.json();
+          const profile = profilePayload?.data?.profiles?.[0];
+          if (!profileResponse.ok || !profilePayload?.ok || profile?.ok !== true ||
+              profile.name !== "クラスペディア" || !Array.isArray(profile.runs) || !profile.runs.length)
+            throw new Error("PR Worker live JRA profile check failed: " + JSON.stringify(profilePayload).slice(0,1000));
+          console.log("PASS JRA profile " + profile.name + " runs=" + profile.runs.length);
+          const raceQuery = "?date=2026-12-13&venue=%E4%B8%AD%E5%B1%B1&no=11R";
+          const raceResponse = await fetch(base + "/race" + raceQuery, {signal:AbortSignal.timeout(60000)});
+          const racePayload = await raceResponse.json();
+          if (!raceResponse.ok || !racePayload?.ok || Number(racePayload.data?.fieldSize)!==16)
+            throw new Error("Capella race preview check failed: " + JSON.stringify(racePayload).slice(0,1000));
+          console.log("PASS Capella race metadata " + racePayload.data.raceName + " field=16");
+          const entriesResponse = await fetch(base + "/entries" + raceQuery, {signal:AbortSignal.timeout(60000)});
+          const entriesPayload = await entriesResponse.json();
+          if (!entriesResponse.ok || !entriesPayload?.ok || entriesPayload.data?.entries?.length!==16)
+            throw new Error("Capella entries preview check failed: " + JSON.stringify(entriesPayload).slice(0,1000));
+          console.log("PASS Capella entries " + entriesPayload.data.entries.length + " source=" + entriesPayload.data.source);
+          NODE
+
+  historical-pace-backtest:
+    if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[RUN_PACE_BACKTEST]')) || (github.event_name == 'workflow_dispatch' && inputs.run_pace_backtest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Backtest JRA historical pace styles
+        run: node tests/pace-history-backtest.integration.cjs

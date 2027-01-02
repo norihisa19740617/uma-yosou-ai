@@ -6,7 +6,7 @@ const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
 // Retry only transient gateway/rate-limit responses from the data Worker.
 // Persistent failures remain hard failures; missing race data is never inferred.
 const fetchTransientRetry = async (url, options = {}, label = "Worker request") => {
-  const delays = [0, 5000, 15000];
+  const delays = [0, 10000, 30000, 60000];
   let lastResponse = null;
   let lastError = null;
   for (let attempt = 0; attempt < delays.length; attempt++) {
@@ -58,6 +58,8 @@ const additionalProfileCnames = [
   "pw01dud102021104411/34",
   "pw01dud102021105630/32",
   "pw01dud102021106640/31",
+  "sj01ude102021106640/A6", // ラムジェット: official JRA mobile profile alias (app.jra.jp)
+  "sj01ude002021106640/BF", // ラムジェット: official JRA mobile profile alias (sp.jra.jp)
   "pw01dud102020101694/16",
   "pw01dud102021103717/8A",
   "pw01dud102021104094/49",
@@ -79,23 +81,46 @@ if (!miyakoFieldPayload.ok || miyakoFieldPayload.data?.entrantCount !== 16 ||
   throw new Error("JRA Miyako official result page did not resolve all 16 profile links: " +
     JSON.stringify(miyakoFieldPayload));
 }
-const heianRaceCname = "pw01sde1008202603091120260523/78";
-// Resolve the 2026 Heian Stakes' complete field directly from the official
-// result-page horse links instead of relying on a hand-maintained CNAME list.
-const heianFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:heianRaceCname}), {}, "JRA Heian field-profile lookup");
-if (!heianFieldResponse.ok) throw new Error("JRA Heian field-profile lookup HTTP " + heianFieldResponse.status);
-const heianFieldPayload = await heianFieldResponse.json();
-if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
-    heianFieldPayload.data?.profileCnames?.length !== 16) {
-  throw new Error("JRA Heian official result page did not resolve all 16 profile links: " +
-    JSON.stringify(heianFieldPayload));
+const heianRaceCnames = [
+  "pw01sde1008202603091120260523/78",
+  "sw01sde0108202603091120260523/26" // JRA公式スマホ結果ページで確認した同一レースの別CNAME
+];
+// Resolve the 2026 Heian Stakes' complete field directly from official JRA
+// result-page horse links. [RUN_PACE_BACKTEST] Try the official smartphone result page if the PC
+// result-page route is unavailable; accept only a verified 16-runner field.
+let heianFieldPayload = null;
+let heianRaceCname = null;
+const heianFieldFailures = [];
+for (const cname of heianRaceCnames) {
+  const response = await fetchTransientRetry(worker + "/race-field-profiles?" +
+    new URLSearchParams({cname}), {}, "JRA Heian field-profile lookup " + cname);
+  if (!response.ok) {
+    heianFieldFailures.push({cname, httpStatus:response.status});
+    continue;
+  }
+  const payload = await response.json();
+  if (payload.ok && payload.data?.entrantCount === 16 &&
+      payload.data?.profileCnames?.length === 16) {
+    heianFieldPayload = payload;
+    heianRaceCname = cname;
+    console.log("PASS: Heian official field links resolved from " + cname +
+      " via " + payload.data.sourceHost);
+    break;
+  }
+  heianFieldFailures.push({cname, error:payload.error || "field count mismatch",
+    entrantCount:payload.data?.entrantCount,
+    profileCount:payload.data?.profileCnames?.length});
+}
+if (!heianFieldPayload) {
+  throw new Error("JRA Heian official result pages did not resolve all 16 profile links: " +
+    JSON.stringify(heianFieldFailures));
 }
 // タイトニット has multiple official JRA desktop/mobile profile links.
 // Keep independently verified alternatives because the result-page link can resolve to a profile
 // variant that is intermittently unavailable; the horse is deduplicated by normalized name below.
 const heianProfileCnames = [...new Set([
   ...heianFieldPayload.data.profileCnames,
+  "pw01dud102022105702/A5", // リアライズカミオン: confirmed official JRA profile CNAME (own.jra.jp)
   "pw01dud102020102750/2A",
   "pw01dud002020102750/43",
   "sj01ude002020102750/B8",
@@ -139,6 +164,7 @@ const kokura7ProfileCnames = [
   "pw01dud102022100725/73",
   "pw01dud102023107059/2D",
   "pw01dud102023103677/D1",
+  "sj01ude102023103677/46", // ヴィエントデコラ: verified official JRA smartphone profile alias
   "pw01dud102019103506/9A",
   "pw01dud102021103316/53",
   "pw01dud102022104403/96",
@@ -172,15 +198,33 @@ const turfProfileCnames = turfProfileEntries.map(([cname]) => cname);
 const expectedTurfProfileNames = new Map(turfProfileEntries);
 // Add a recent, independent 16-runner dirt G1 field (2026 Champions Cup).
 // The complete runner list is resolved from the official JRA result page, not manually inferred.
-const championsCupRaceCname = "pw01sde1007202604021120261206/64";
-const championsCupFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:championsCupRaceCname}), {}, "JRA Champions Cup field-profile lookup");
-if (!championsCupFieldResponse.ok) throw new Error("JRA Champions Cup field-profile lookup HTTP " + championsCupFieldResponse.status);
-const championsCupFieldPayload = await championsCupFieldResponse.json();
-if (!championsCupFieldPayload.ok || championsCupFieldPayload.data?.entrantCount !== 16 ||
-    championsCupFieldPayload.data?.profileCnames?.length !== 16) {
-  throw new Error("JRA Champions Cup official result page did not resolve all 16 profile links: " +
-    JSON.stringify(championsCupFieldPayload));
+// [RUN_PACE_BACKTEST] Exact CNAMEs independently checked against JRA official PC and smartphone
+// result pages. Their check digits differ; never derive one by prefix substitution.
+const championsCupRaceCnames = [
+  "pw01sde0107202604021120261206/85",
+  "sw01sde1007202604021120261206/F1"
+];
+let championsCupFieldPayload = null;
+const championsCupFieldFailures = [];
+for (const cname of championsCupRaceCnames) {
+  const response = await fetchTransientRetry(worker + "/race-field-profiles?" +
+    new URLSearchParams({cname}), {}, "JRA Champions Cup field-profile lookup " + cname);
+  if (!response.ok) {
+    championsCupFieldFailures.push({cname,httpStatus:response.status});
+    continue;
+  }
+  const payload = await response.json();
+  if (payload.ok && payload.data?.entrantCount === 16 &&
+      payload.data?.profileCnames?.length === 16) {
+    championsCupFieldPayload = payload;
+    console.log("PASS: Champions Cup official field links resolved from " + cname);
+    break;
+  }
+  championsCupFieldFailures.push({cname,error:payload.error || "field count mismatch"});
+}
+if (!championsCupFieldPayload) {
+  throw new Error("JRA Champions Cup official result pages did not resolve all 16 profile links: " +
+    JSON.stringify(championsCupFieldFailures));
 }
 const championsCupProfileCnames = [...new Set(championsCupFieldPayload.data.profileCnames)];
 const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...miyakoFieldPayload.data.profileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames, ...championsCupProfileCnames])];
@@ -353,11 +397,10 @@ const marginFailures = [];
 const blockedRacePages = new Set();
 const fetchRacePages=async cnames=>{
   const unique=[...new Set(cnames)];
-  // The Worker endpoint accepts up to 12 race IDs and performs bounded two-page
-  // JRA fetches internally. Send larger groups to avoid hundreds of sequential
-  // test requests while preserving the Worker-side JRA throttling and retries.
-  for(let index=0;index<unique.length;index+=12){
-    const batch=unique.slice(index,index+12);
+  // The deployed Worker contract accepts exactly one race CNAME per /margins
+  // request. Keep requests sequential and paced; never send multi-race batches.
+  for(let index=0;index<unique.length;index+=1){
+    const batch=unique.slice(index,index+1);
     if(index>0)await new Promise(resolve=>setTimeout(resolve,1500));
     console.log("JRA result pages: "+Math.min(index+batch.length,unique.length)+"/"+unique.length+" requested");
     const query=new URLSearchParams({cname:batch.join(",")});
