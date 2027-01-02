@@ -58,6 +58,8 @@ const additionalProfileCnames = [
   "pw01dud102021104411/34",
   "pw01dud102021105630/32",
   "pw01dud102021106640/31",
+  "sj01ude102021106640/A6", // ラムジェット: official JRA mobile profile alias (app.jra.jp)
+  "sj01ude002021106640/BF", // ラムジェット: official JRA mobile profile alias (sp.jra.jp)
   "pw01dud102020101694/16",
   "pw01dud102021103717/8A",
   "pw01dud102021104094/49",
