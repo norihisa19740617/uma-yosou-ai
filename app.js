@@ -2164,8 +2164,8 @@ async function fetchJraHorseProfiles() {
   const resultNameSample=Object.values(marginResults).flatMap(rows=>Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name))).slice(0,5);
   profiles.filter(p=>p.ok).forEach(profile=>{
    const key=normalizeHorseName(profile.name);
-   profile.marginCnameCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname).length;
-   profile.paceTargetCount=(profile.runs||[]).slice(0,15).filter(run=>run.raceCname).length;
+   profile.marginCnameCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,10).length;
+   profile.paceTargetCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,15).length;
    profile.paceMatchedCount=0;
    profile.marginPageCount=pageCount;
    profile.marginParsedRowCount=Object.values(marginResults).reduce((sum,rows)=>sum+new Set(Object.keys(rows||{}).filter(name=>name&&!/^\\d/.test(name)).map(normalizeHorseName)).size,0);
@@ -2177,7 +2177,7 @@ async function fetchJraHorseProfiles() {
    profile.marginFetchFailureSamples=[];
    profile.marginUnmatchedRuns=[];
    profile.paceFetchFailureCount=0;
-   (profile.runs||[]).slice(0,15).forEach((run,runIndex)=>{
+   (profile.runs||[]).filter(run=>run.raceCname).slice(0,15).forEach((run,runIndex)=>{
     if(!run.raceCname)return;
     const rows=marginResults[run.raceCname];
     if(!rows){
@@ -2207,7 +2207,7 @@ async function fetchJraHorseProfiles() {
      else profile.marginUnmatchedRuns.push({horseName:profile.name||'',normalizedProfileName:key,date:run.date,venue:run.venue,raceName:run.raceName,resultNames:run.marginResultNamesSample||[],reason:'結果表に馬名なし'});
     }else if(!margin?.paceFetched)profile.paceFetchFailureCount++;
    });
-   profile.marginTargetCount=(profile.runs||[]).slice(0,10).filter(run=>run.raceCname&&!run.marginNotApplicable).length;
+   profile.marginTargetCount=(profile.runs||[]).filter(run=>run.raceCname).slice(0,10).filter(run=>!run.marginNotApplicable).length;
    profile.marginNotApplicableCount=(profile.runs||[]).slice(0,10).filter(run=>run.marginNotApplicable).length;
    profile.marginFetchedCount=(profile.runs||[]).filter(run=>run.marginFetched).length;
    profile.marginFetchFailureSamples=[...new Set(profile.marginFetchFailureSamples)];
