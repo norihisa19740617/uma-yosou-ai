@@ -35,6 +35,7 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
         run: |
           node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
           const headers = { Accept: "application/vnd.github+json", Authorization: "Bearer " + process.env.GH_TOKEN };
           const api = `https://api.github.com/repos/${process.env.GH_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`;
           let preview = "";
@@ -55,7 +56,7 @@ jobs:
             if (!preview) await new Promise(resolve=>setTimeout(resolve,10000));
           }
           if (!preview) throw new Error("No Cloudflare preview deployment found for PR head " + process.env.EXPECTED_SHA);
-          core.setOutput("url", preview);
+          appendFileSync(process.env.GITHUB_OUTPUT, "url=" + preview + "\\n");
           console.log("Exact-head Cloudflare preview: " + preview);
           NODE
       - name: Smoke test preview app, Capella data and official profile
