@@ -6,7 +6,7 @@ const worker = "https://uma-baba-api.norihisa-19740617.workers.dev";
 // Retry only transient gateway/rate-limit responses from the data Worker.
 // Persistent failures remain hard failures; missing race data is never inferred.
 const fetchTransientRetry = async (url, options = {}, label = "Worker request") => {
-  const delays = [0, 5000, 15000];
+  const delays = [0, 10000, 30000, 60000];
   let lastResponse = null;
   let lastError = null;
   for (let attempt = 0; attempt < delays.length; attempt++) {
