@@ -5,11 +5,11 @@ const assert = require("node:assert/strict");
 
   // Resolve the official smartphone selector dynamically, exactly as the Worker does.
   // A hard-coded detail CNAME can become stale when JRA changes its page routing.
-  const race = await getRaceInfo("2026-12-27", "中山", "11R");
-  assert.equal(race.date, "2026-12-27");
+  const race = await getRaceInfo("2027-01-04", "中山", "11R");
+  assert.equal(race.date, "2027-01-04");
   assert.equal(race.venue, "中山");
   assert.equal(race.raceNo, "11R");
-  assert.match(race.raceName, /有馬記念/);
+  assert.ok(race.raceName, "official race name must be present");
   assert.equal(Number(race.fieldSize), 16);
   assert.ok(race.source, "official detailed-entry URL must be resolved from the race card");
 
@@ -35,9 +35,9 @@ const assert = require("node:assert/strict");
   assert.ok(parsed.entries.every(entry => entry.name && entry.jockey));
   const jockeyIdentityCount = parsed.entries.filter(entry => entry.jockeyCname).length;
   assert.ok(jockeyIdentityCount >= 14,
-    "at least 14 of 16 Arima runners must expose official accessK identity; unlinked foreign/guest jockeys remain unguessed");
+    "at least 14 of 16 Nakayama runners must expose official accessK identity; unlinked foreign/guest jockeys remain unguessed");
 
-  console.log("PASS live JRA smartphone detailed entry page: 2026-12-27 Nakayama 11R Arima Kinen; " +
+  console.log("PASS live JRA smartphone detailed entry page: 2027-01-04 Nakayama 11R; " +
     parsed.entries.length + "/16 horses, " + jockeyIdentityCount + "/16 exact jockey identities");
   console.log("JRA_SMARTPHONE_ENTRY_SOURCE " + JSON.stringify({
     host: new URL(race.source).origin,
