@@ -193,15 +193,33 @@ const turfProfileCnames = turfProfileEntries.map(([cname]) => cname);
 const expectedTurfProfileNames = new Map(turfProfileEntries);
 // Add a recent, independent 16-runner dirt G1 field (2026 Champions Cup).
 // The complete runner list is resolved from the official JRA result page, not manually inferred.
-const championsCupRaceCname = "pw01sde1007202604021120261206/64";
-const championsCupFieldResponse = await fetchTransientRetry(worker + "/race-field-profiles?" +
-  new URLSearchParams({cname:championsCupRaceCname}), {}, "JRA Champions Cup field-profile lookup");
-if (!championsCupFieldResponse.ok) throw new Error("JRA Champions Cup field-profile lookup HTTP " + championsCupFieldResponse.status);
-const championsCupFieldPayload = await championsCupFieldResponse.json();
-if (!championsCupFieldPayload.ok || championsCupFieldPayload.data?.entrantCount !== 16 ||
-    championsCupFieldPayload.data?.profileCnames?.length !== 16) {
-  throw new Error("JRA Champions Cup official result page did not resolve all 16 profile links: " +
-    JSON.stringify(championsCupFieldPayload));
+// Exact CNAMEs independently checked against JRA official PC and smartphone
+// result pages. Their check digits differ; never derive one by prefix substitution.
+const championsCupRaceCnames = [
+  "pw01sde0107202604021120261206/85",
+  "sw01sde1007202604021120261206/F1"
+];
+let championsCupFieldPayload = null;
+const championsCupFieldFailures = [];
+for (const cname of championsCupRaceCnames) {
+  const response = await fetchTransientRetry(worker + "/race-field-profiles?" +
+    new URLSearchParams({cname}), {}, "JRA Champions Cup field-profile lookup " + cname);
+  if (!response.ok) {
+    championsCupFieldFailures.push({cname,httpStatus:response.status});
+    continue;
+  }
+  const payload = await response.json();
+  if (payload.ok && payload.data?.entrantCount === 16 &&
+      payload.data?.profileCnames?.length === 16) {
+    championsCupFieldPayload = payload;
+    console.log("PASS: Champions Cup official field links resolved from " + cname);
+    break;
+  }
+  championsCupFieldFailures.push({cname,error:payload.error || "field count mismatch"});
+}
+if (!championsCupFieldPayload) {
+  throw new Error("JRA Champions Cup official result pages did not resolve all 16 profile links: " +
+    JSON.stringify(championsCupFieldFailures));
 }
 const championsCupProfileCnames = [...new Set(championsCupFieldPayload.data.profileCnames)];
 const allProfileCnames = [...new Set([...profileCnames, ...additionalProfileCnames, ...miyakoFieldPayload.data.profileCnames, ...heianProfileCnames, ...asoProfileCnames, ...kokura7ProfileCnames, ...turfProfileCnames, ...championsCupProfileCnames])];
