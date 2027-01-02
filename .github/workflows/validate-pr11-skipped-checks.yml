@@ -56,7 +56,7 @@ jobs:
             if (!preview) await new Promise(resolve=>setTimeout(resolve,10000));
           }
           if (!preview) throw new Error("No Cloudflare preview deployment found for PR head " + process.env.EXPECTED_SHA);
-          appendFileSync(process.env.GITHUB_OUTPUT, "url=" + preview + "\\n");
+          appendFileSync(process.env.GITHUB_OUTPUT, "url=" + preview + "\n");
           console.log("Exact-head Cloudflare preview: " + preview);
           NODE
       - name: Smoke test preview app, Capella data and official profile
