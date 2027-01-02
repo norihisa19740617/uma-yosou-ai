@@ -46,12 +46,12 @@ jobs:
             const marker = "[cloudflare-bot-data]: #";
             const markerIndex = String(comment.body || "").indexOf(marker);
             if (markerIndex < 0) continue;
-            const encoded = String(comment.body).slice(markerIndex + marker.length).trim().split(/\\s/)[0];
+            const encoded = String(comment.body).slice(markerIndex + marker.length).trim().split("\n")[0].trim();
             try {
               const deployment = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
               const row = (deployment.rows || []).find(item => item.deployment_urls?.length);
               if (row) {
-                preview = row.deployment_urls[0].replace(/\\/$/, "");
+                preview = (row.deployment_urls[0].endsWith("/") ? row.deployment_urls[0].slice(0, -1) : row.deployment_urls[0]);
                 console.log("Cloudflare preview commit: " + row.commit_hash);
                 break;
               }
