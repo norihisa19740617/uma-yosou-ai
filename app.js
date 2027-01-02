@@ -2124,7 +2124,7 @@ async function fetchJraHorseProfiles() {
    }
   }catch(error){regionalErrors.push(String(error?.message||error));}
   const cnameSet=new Set();
-  profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).slice(0,15).forEach(run=>{if(run.raceCname)cnameSet.add(run.raceCname);}));
+  profiles.filter(p=>p.ok).forEach(p=>(p.runs||[]).filter(run=>run.raceCname).slice(0,15).forEach(run=>cnameSet.add(run.raceCname)));
   const raceCnames=[...cnameSet], marginResults={}, marginFailures={};
   // 過去レース結果（着差・コーナー情報）を端末内に保存し、再取得を抑える。
   const raceCacheKey='uma_jra_race_data_cache_v1';
