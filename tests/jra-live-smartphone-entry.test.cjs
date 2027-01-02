@@ -40,7 +40,7 @@ const assert = require("node:assert/strict");
     "at least " + Math.min(14, expectedCount) + " of " + expectedCount + " Nakayama runners must expose official accessK identity; unlinked foreign/guest jockeys remain unguessed");
 
   console.log("PASS live JRA smartphone detailed entry page: 2027-01-04 Nakayama 11R; " +
-    parsed.entries.length + "/" + expectedCount + " horses, " + jockeyIdentityCount + "/" + expectedCount + " exact jockey identities);
+    parsed.entries.length + "/" + expectedCount + " horses, " + jockeyIdentityCount + "/" + expectedCount + " exact jockey identities");
   console.log("JRA_SMARTPHONE_ENTRY_SOURCE " + JSON.stringify({
     host: new URL(race.source).origin,
     raceCardCname: race.raceCardCname,
