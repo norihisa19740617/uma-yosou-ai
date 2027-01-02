@@ -396,11 +396,10 @@ const marginFailures = [];
 const blockedRacePages = new Set();
 const fetchRacePages=async cnames=>{
   const unique=[...new Set(cnames)];
-  // The Worker endpoint accepts up to 12 race IDs and performs bounded two-page
-  // JRA fetches internally. Send larger groups to avoid hundreds of sequential
-  // test requests while preserving the Worker-side JRA throttling and retries.
-  for(let index=0;index<unique.length;index+=12){
-    const batch=unique.slice(index,index+12);
+  // The deployed Worker contract accepts exactly one race CNAME per /margins
+  // request. Keep requests sequential and paced; never send multi-race batches.
+  for(let index=0;index<unique.length;index+=1){
+    const batch=unique.slice(index,index+1);
     if(index>0)await new Promise(resolve=>setTimeout(resolve,1500));
     console.log("JRA result pages: "+Math.min(index+batch.length,unique.length)+"/"+unique.length+" requested");
     const query=new URLSearchParams({cname:batch.join(",")});
