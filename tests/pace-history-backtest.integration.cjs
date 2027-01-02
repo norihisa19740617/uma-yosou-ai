@@ -96,6 +96,7 @@ if (!heianFieldPayload.ok || heianFieldPayload.data?.entrantCount !== 16 ||
 // variant that is intermittently unavailable; the horse is deduplicated by normalized name below.
 const heianProfileCnames = [...new Set([
   ...heianFieldPayload.data.profileCnames,
+  "pw01dud002022105702/BE", // リアライズカミオン: independently verified alternate official JRA profile CNAME
   "pw01dud102020102750/2A",
   "pw01dud002020102750/43",
   "sj01ude002020102750/B8",
