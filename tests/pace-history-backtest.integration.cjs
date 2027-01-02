@@ -193,7 +193,7 @@ const turfProfileCnames = turfProfileEntries.map(([cname]) => cname);
 const expectedTurfProfileNames = new Map(turfProfileEntries);
 // Add a recent, independent 16-runner dirt G1 field (2026 Champions Cup).
 // The complete runner list is resolved from the official JRA result page, not manually inferred.
-// Exact CNAMEs independently checked against JRA official PC and smartphone
+// [RUN_PACE_BACKTEST] Exact CNAMEs independently checked against JRA official PC and smartphone
 // result pages. Their check digits differ; never derive one by prefix substitution.
 const championsCupRaceCnames = [
   "pw01sde0107202604021120261206/85",
