@@ -89,6 +89,7 @@ const heianRaceCnames = [
 // result-page horse links. [RUN_PACE_BACKTEST] Try the official smartphone result page if the PC
 // result-page route is unavailable; accept only a verified 16-runner field.
 let heianFieldPayload = null;
+let heianRaceCname = null;
 const heianFieldFailures = [];
 for (const cname of heianRaceCnames) {
   const response = await fetchTransientRetry(worker + "/race-field-profiles?" +
@@ -101,6 +102,7 @@ for (const cname of heianRaceCnames) {
   if (payload.ok && payload.data?.entrantCount === 16 &&
       payload.data?.profileCnames?.length === 16) {
     heianFieldPayload = payload;
+    heianRaceCname = cname;
     console.log("PASS: Heian official field links resolved from " + cname +
       " via " + payload.data.sourceHost);
     break;
