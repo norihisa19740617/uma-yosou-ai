@@ -164,6 +164,7 @@ const kokura7ProfileCnames = [
   "pw01dud102022100725/73",
   "pw01dud102023107059/2D",
   "pw01dud102023103677/D1",
+  "sj01ude102023103677/46", // ヴィエントデコラ: verified official JRA smartphone profile alias
   "pw01dud102019103506/9A",
   "pw01dud102021103316/53",
   "pw01dud102022104403/96",
