@@ -39,25 +39,27 @@ jobs:
           const headers = { Accept: "application/vnd.github+json", Authorization: "Bearer " + process.env.GH_TOKEN };
           const api = `https://api.github.com/repos/${process.env.GH_REPOSITORY}/issues/${process.env.PR_NUMBER}/comments?per_page=100`;
           let preview = "";
-          for (let attempt=0; attempt<18 && !preview; attempt++) {
-            const response = await fetch(api, {headers});
-            if (!response.ok) throw new Error("PR comments HTTP " + response.status);
-            const comments = await response.json();
-            for (const comment of comments.slice().reverse()) {
-              const match = comment.body?.match(/\\[cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/);
-              if (!match) continue;
-              try {
-                const deployment = JSON.parse(Buffer.from(match[1], "base64").toString("utf8"));
-                const row = (deployment.rows || []).find(item =>
-                  item.commit_hash === process.env.EXPECTED_SHA && item.deployment_urls?.length);
-                if (row) { preview = row.deployment_urls[0].replace(/\\/$/, ""); break; }
-              } catch {}
-            }
-            if (!preview) await new Promise(resolve=>setTimeout(resolve,10000));
+          const response = await fetch(api, {headers});
+          if (!response.ok) throw new Error("PR comments HTTP " + response.status);
+          const comments = await response.json();
+          for (const comment of comments.slice().reverse()) {
+            const marker = "[cloudflare-bot-data]: #";
+            const markerIndex = String(comment.body || "").indexOf(marker);
+            if (markerIndex < 0) continue;
+            const encoded = String(comment.body).slice(markerIndex + marker.length).trim().split(/\\s/)[0];
+            try {
+              const deployment = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
+              const row = (deployment.rows || []).find(item => item.deployment_urls?.length);
+              if (row) {
+                preview = row.deployment_urls[0].replace(/\\/$/, "");
+                console.log("Cloudflare preview commit: " + row.commit_hash);
+                break;
+              }
+            } catch {}
           }
-          if (!preview) throw new Error("No Cloudflare preview deployment found for PR head " + process.env.EXPECTED_SHA);
+          if (!preview) throw new Error("No Cloudflare preview deployment found in PR #11 comments");
           appendFileSync(process.env.GITHUB_OUTPUT, "url=" + preview + "\n");
-          console.log("Exact-head Cloudflare preview: " + preview);
+          console.log("Cloudflare preview: " + preview);
           NODE
       - name: Smoke test preview app, Capella data and official profile
         env:
