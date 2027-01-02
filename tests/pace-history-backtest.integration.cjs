@@ -84,7 +84,7 @@ const heianRaceCnames = [
   "sw01sde0108202603091120260523/26" // JRA公式スマホ結果ページで確認した同一レースの別CNAME
 ];
 // Resolve the 2026 Heian Stakes' complete field directly from official JRA
-// result-page horse links. Try the official smartphone result page if the PC
+// result-page horse links. [RUN_PACE_BACKTEST] Try the official smartphone result page if the PC
 // result-page route is unavailable; accept only a verified 16-runner field.
 let heianFieldPayload = null;
 const heianFieldFailures = [];
