@@ -362,9 +362,16 @@ assert.equal(invinciblePapaRegional?.ok,true,"Invincible Papa must be resolved w
 assert.equal(invinciblePapaRegional?.noRegionalStarts,true,"Invincible Papa must be marked as having no regional starts only after official JRA local-prize verification");
 assert.equal(invinciblePapaRegional?.runs?.length,0,"No invented NAR runs may be attached to Invincible Papa");
 importWindow.document.getElementById("raceDate").value="2026-12-13";
+const mockProfileBatchSizes=[];
 importWindow.fetch=async input=>{
   const url=new URL(String(input));
-  if(url.pathname.endsWith("/profiles"))return {ok:true,json:async()=>({ok:true,data:{profiles}})};
+  if(url.pathname.endsWith("/profiles")){
+    const requestedCnames=(url.searchParams.get("cname")||"").split(",").filter(Boolean);
+    const requestedProfiles=profiles.filter(profile=>requestedCnames.includes(profile.profileCname));
+    mockProfileBatchSizes.push({requested:requestedCnames.length,returned:requestedProfiles.length});
+    if(!requestedCnames.length||requestedProfiles.length!==requestedCnames.length)throw new Error("Mock JRA profile response did not match requested CNAME batch");
+    return {ok:true,json:async()=>({ok:true,data:{profiles:requestedProfiles}})};
+  }
   if(url.pathname.endsWith("/margins")){
     const cnames=(url.searchParams.get("cname")||"").split(",").filter(Boolean),results={};
     cnames.forEach(cname=>{if(resultByRace.has(cname))results[cname]=resultByRace.get(cname);});
@@ -386,6 +393,9 @@ const importedHorses=JSON.parse(importWindow.localStorage.getItem("uma_horses")|
 const importedScores=importWindow.__getImportedScores();
 const regionalScoreImpact=importWindow.__getRegionalScoreImpact();
 assert.equal(importedHorses.length,16,"Actual JRA import flow must save all 16 capella runners");
+assert.equal(mockProfileBatchSizes.length,8,"JRA profile import must make eight two-horse requests for 16 runners");
+assert.ok(mockProfileBatchSizes.every(batch=>batch.requested===2&&batch.returned===2),"Each mocked JRA response must contain only its requested two profiles");
+assert.ok(importWindow.document.getElementById("jraProfileStatus").textContent.includes("JRA公式の過去成績を取得しました：16/16頭"),"JRA profile success counter must report 16/16 unique runners");
 assert.ok(importedHorses.every(h=>(h.jraPastRuns||[]).every(run=>dateKey(run.date)>0&&dateKey(run.date)<targetDate)),"Actual app import must exclude target-day and later JRA results from scoring history");
 const bestGreenScoreImpact=regionalScoreImpact.find(row=>normalize(row.name)===normalize("ベストグリーン"));
 assert.ok(bestGreenScoreImpact&&bestGreenScoreImpact.regionalRuns>=5,"Best Green regional runs must reach the production scoring input");
